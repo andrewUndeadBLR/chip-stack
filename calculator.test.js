@@ -220,3 +220,25 @@ test('full rebuy honors the original relaxed stack if permitted',()=>{
  const base=M.solve([5,10],15,1,{strict:false,limits:{5:1,10:1}});
  assert.deepEqual(M.solveRebuy([5,10],15,1,{},true,base.rows).rows,base.rows);
 });
+test('join and rebuy preserve initial rows and affect player count differently',()=>{
+ const base={p:7,cents:2000,rate:2,rows:[{denom:5,count:9},{denom:10,count:8},{denom:25,count:7},{denom:50,count:6},{denom:100,count:4}]};
+ const stock={5:80,10:80,25:80,50:80,100:80};
+ const before=JSON.stringify(base);
+ const entries=[];
+ for(const kind of ['join','rebuy']){
+   const r=M.solveRebuy([5,10,25,50,100],1000,2,M.remainingStock(stock,base.rows,7,entries),false,base.rows);
+   assert.ok(r.ok);entries.push({kind,amount:r.total,rows:r.rows});
+   const t=M.gameTotals(base,entries);assert.equal(t.players,8);assert.equal(t.bank,14000+entries.length*1000);
+   assert.equal(M.stackValue(base,entries,t.issued).cents,t.bank);
+   for(const d in stock)assert.equal(t.issued[d]+M.remainingStock(stock,base.rows,7,entries)[d],80);
+ }
+ entries.pop();assert.equal(M.gameTotals(base,entries).players,8);
+ entries.pop();assert.equal(M.gameTotals(base,entries).players,7);
+ assert.equal(JSON.stringify(base),before);
+});
+test('stack value validates physical counts against issued chips and uses game rate',()=>{
+ const base={p:2,cents:40,rate:2,rows:[{denom:5,count:2},{denom:10,count:1}]};
+ assert.deepEqual(M.stackValue(base,[],{5:'3',10:'2'}),{ok:true,chips:5,nominal:35,cents:70});
+ for(const bad of ['5','1.5','-1','abc'])assert.equal(M.stackValue(base,[],{5:bad}).ok,false);
+ assert.equal(M.stackValue(base,[],{}).cents,0);
+});

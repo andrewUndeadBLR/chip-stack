@@ -19,6 +19,17 @@
   <div class="brand"><div class="brand-icon" aria-hidden="true">♠</div><div><h1>Chip Stack</h1><p>Калькулятор фишек</p></div></div>
   <button id="install" class="icon-button" aria-label="Как установить приложение" type="button"><span aria-hidden="true">↧</span></button>
 </header>
+<section id="game" class="panel" hidden>
+  <div class="section-head"><h2>Игра идёт</h2><button id="end" class="quiet">Завершить</button></div>
+  <div class="game-totals"><div>Игроков<strong id="live-players"></strong></div><div>Банк<strong id="live-bank"></strong></div></div>
+  <p id="live-rate" class="small muted"></p>
+  <nav id="modes" aria-label="Действия в игре">
+    <button data-view="deal">Раздача</button><button data-view="rebuy">Докупка</button>
+    <button data-view="join">+ Игрок</button><button data-view="count">Мой стек</button>
+  </nav>
+  <p id="notice" role="status"></p>
+</section>
+
 <section class="panel setup" aria-labelledby="setup-title">
   <h2 id="setup-title">Настройки игры</h2>
   <div class="fields">
@@ -49,6 +60,7 @@
   <div class="section-head"><h2 id="result-title">Распределение</h2><span id="status" class="status"></span></div>
   <div id="summary" class="distribution-summary"><div class="nominal-line"><span>Номинал стека игрока</span><strong id="nominal-stack">—</strong></div><div class="count-line"><div><span>На одного игрока</span><strong id="per-player-count">—</strong></div><div><span>На всех игроков</span><strong id="all-count">—</strong></div></div></div>
   <div id="output"></div>
+  <button class="primary-action" id="start" disabled>Начать игру</button>
 </section>
 <section class="panel rebuy" aria-labelledby="rebuy-title">
   <div class="section-head"><h2 id="rebuy-title">Докупка</h2><span class="status" id="rebuy-status"></span></div>
@@ -56,9 +68,18 @@
   <div class="rebuy-input"><label for="rebuy-amount">Сумма дополнительного взноса</label><div class="money-input"><input id="rebuy-amount" type="text" value="" placeholder="Например, 10,50" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
   <div class="rebuy-presets" id="rebuy-presets"></div>
   <div id="rebuy-output" aria-live="polite"></div>
-  <div id="rebuy-ledger"></div>
+
 </section>
-<footer><span>Расчёт на устройстве · v6</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<section id="counter" class="panel" hidden>
+  <div class="section-head"><h2>Мой стек</h2><button class="quiet" id="clear-count">Обнулить</button></div>
+  <p class="small muted">Введи количество фишек каждого номинала у одного игрока.</p>
+  <div id="count-fields"></div>
+  <div class="nominal-line" aria-live="polite"><span>Стоимость стека</span><strong id="value"></strong></div>
+  <p id="count-details" class="small muted"></p>
+</section>
+<section class="panel" id="history" hidden><div id="rebuy-ledger"></div></section>
+<dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Текущая история выдач и подсчёт стека будут очищены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить историю</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
+<footer><span>Расчёт на устройстве · v7</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="install-dialog">
   <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>

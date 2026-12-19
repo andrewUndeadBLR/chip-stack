@@ -287,6 +287,24 @@
     if(left!==0||total!==amountCents||chips!==prev[target])throw new Error('Invalid exact change total');
     return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows),pyramid:'exact',omitted:d.filter(v=>!rows.some(r=>r.denom===v))};
   }
-  const api={DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  function gameTotals(base,entries){
+    const players=base.p+entries.filter(e=>e.kind==='join').length;
+    const bank=base.p*base.cents+entries.reduce((s,e)=>s+e.amount,0);
+    const issued={};
+    for(const r of base.rows)issued[r.denom]=r.count*base.p;
+    for(const e of entries)for(const r of e.rows)issued[r.denom]+=r.count;
+    return {players,bank,issued};
+  }
+  function stackValue(base,entries,counts){
+    const {issued}=gameTotals(base,entries);
+    let nominal=0,chips=0;
+    for(const {denom} of base.rows){
+      const raw=String(counts[denom]??'').trim(),n=Number(raw);
+      if(!/^\d*$/.test(raw)||!Number.isSafeInteger(n)||n>issued[denom])return {ok:false,denom,max:issued[denom]};
+      nominal+=denom*n;chips+=n;
+    }
+    return {ok:true,nominal,chips,cents:nominal*base.rate};
+  }
+  const api={gameTotals,stackValue,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

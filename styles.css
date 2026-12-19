@@ -110,3 +110,24 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 }
 
 .initial-bank .bank-main span{font-size:clamp(16px,4.2vw,19px);font-weight:700;line-height:1.2;color:var(--text)}
+[hidden]{display:none!important}
+.quiet{color:var(--accent);background:transparent;border:0;font-size:14px;padding:9px 0}
+#game .section-head{margin-bottom:7px}
+.game-totals{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px}
+.game-totals>div+div{text-align:right}
+.game-totals strong{display:block;font-size:clamp(21px,6vw,29px);color:var(--text);letter-spacing:-.6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#live-bank{color:var(--green)}
+#live-rate{margin:8px 0 15px}
+#modes{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#modes button{background:var(--surface);border:1px solid var(--line);border-radius:11px;min-height:46px;color:var(--text);font-weight:600;font-size:15px}
+#modes [aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+#notice:not(:empty){margin-top:12px;font-size:14px;color:var(--green)}
+#count-fields{margin:12px 0 16px}
+.count-row{display:grid;grid-template-columns:40px minmax(70px,1fr) minmax(90px,1.3fr);align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.count-row .chip{width:36px;height:36px;font-size:12px}
+.count-row input{width:100%;padding:10px 6px;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;font-size:17px}
+.count-row output{text-align:right;font-size:14px;white-space:nowrap}
+.count-row input[aria-invalid=true]{border-color:var(--err)}
+#history .rebuy-ledger{margin:0;padding:0;border:0}
+#finish button{width:100%;min-height:44px}
+#counter .nominal-line strong{white-space:nowrap;font-size:clamp(17px,5vw,22px)}
