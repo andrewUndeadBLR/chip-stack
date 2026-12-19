@@ -47,8 +47,16 @@
 </section>
 <section class="panel result" aria-labelledby="result-title" aria-live="polite">
   <div class="section-head"><h2 id="result-title">Распределение</h2><span id="status" class="status"></span></div>
-  <div id="summary" class="summary"><div><span>Общий банк</span><strong id="bank">—</strong></div><div><span>На игрока</span><strong id="stack">—</strong></div><div><span>Всего фишек</span><strong id="chips-total">—</strong></div></div>
+  <div id="summary" class="summary summary-game"><div><span>Начальный банк</span><strong id="bank">—</strong></div><div><span>Взнос на игрока</span><strong id="stack">—</strong></div><div class="nominal-summary"><span>Номинал стека игрока</span><strong id="nominal-stack">—</strong><small>сумма номиналов</small></div><div><span>Всего физических фишек</span><strong id="chips-total">—</strong></div></div>
   <div id="output"></div>
+</section>
+<section class="panel rebuy" aria-labelledby="rebuy-title">
+  <div class="section-head"><h2 id="rebuy-title">Докупка</h2><span class="status" id="rebuy-status"></span></div>
+  <p id="rebuy-context" class="muted small">Сначала рассчитай основную раздачу.</p>
+  <div class="rebuy-input"><label for="rebuy-amount">Сумма дополнительного взноса</label><div class="money-input"><input id="rebuy-amount" type="text" value="" placeholder="Например, 10" inputmode="decimal" maxlength="8" autocomplete="off"><span>₾ GEL</span></div></div>
+  <div class="rebuy-presets" id="rebuy-presets"></div>
+  <div id="rebuy-output" aria-live="polite"></div>
+  <div id="rebuy-ledger"></div>
 </section>
 <footer><span>Расчёт выполняется на устройстве.</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>

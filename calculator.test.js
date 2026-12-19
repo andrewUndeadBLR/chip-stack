@@ -86,3 +86,45 @@ test('bounded solver matches brute force for randomized caps and every small tar
   }
  }
 });
+test('nominal stack differs from physical chip count and exact money',()=>{
+ const r=M.solve([5,10,20,25,50,100],2000,2);
+ assert.equal(r.ok,true);
+ assert.equal(M.nominalTotal(r.rows),1000);
+ assert.equal(r.total,2000);
+ assert.notEqual(r.chips,M.nominalTotal(r.rows));
+});
+test('partial buy-in keeps the original rate and uses available denominations',()=>{
+ const r=M.solveRebuy([5,10,20,25,50,100],700,2,{100:3,50:2});
+ assert.equal(r.ok,true);assert.equal(r.nominal,350);assert.equal(r.total,700);assert.equal(r.chips,4);
+ assert.deepEqual(r.rows.map(x=>[x.denom,x.count]),[[50,1],[100,3]]);
+ assert.equal(M.solveRebuy([5,10],7,2).reason,'step');
+ assert.equal(M.solveRebuy([5,10],30,2,{5:1,10:0}).ok,false);
+});
+test('remaining stock accounts for initial stack and several recorded rebuys',()=>{
+ const initial=M.solve([5,10,20,25],2000,5,{limits:M.stockLimits({5:100,10:80,20:60,25:50},7)});
+ const stock={5:100,10:80,20:60,25:50};
+ const before=M.remainingStock(stock,initial.rows,7);
+ assert.deepEqual(before,{5:2,10:17,20:11,25:22});
+ const r=M.solveRebuy([5,10,20,25],1000,initial.rate,before);
+ assert.ok(r.ok);assert.equal(r.total,1000);assert.equal(r.nominal,200);
+ const after=M.remainingStock(stock,initial.rows,7,[{amount:r.total,rows:r.rows}]);
+ assert.ok(r.rows.every(row=>after[row.denom]===before[row.denom]-row.count));
+ assert.equal(M.remainingStock({5:100},initial.rows,7)[10],undefined);
+});
+test('rebuy solver finds minimum physical chip count under finite stock',()=>{
+ let seed=12; const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
+ for(let run=0;run<100;run++){
+  const ds=M.DENOMINATIONS.filter(()=>rnd(3)>0);if(!ds.length)continue;
+  const limits=Object.fromEntries(ds.map(d=>[d,rnd(5)])),best=new Map();
+  function enumerate(i,sum,count){
+   if(i===ds.length){best.set(sum,Math.min(best.get(sum)??Infinity,count));return}
+   for(let n=0;n<=limits[ds[i]];n++)enumerate(i+1,sum+n*ds[i],count+n);
+  }
+  enumerate(0,0,0);
+  for(let t=5;t<=300;t+=5){
+   const r=M.solveRebuy(ds,t,1,limits);
+   assert.equal(r.ok,best.has(t),JSON.stringify({ds,limits,t,r}));
+   if(r.ok){assert.equal(r.chips,best.get(t));assert.equal(r.nominal,t);assert.ok(r.rows.every(x=>x.count<=limits[x.denom]))}
+  }
+ }
+});

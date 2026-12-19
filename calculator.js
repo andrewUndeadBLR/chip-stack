@@ -148,6 +148,74 @@
     }
     return limits;
   }
-  const api={DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,alternatives};
+  // Sum of printed denominations; this is NOT the number of physical chips.
+  function nominalTotal(rows){
+    return rows.reduce((sum,row)=>sum+row.denom*row.count,0);
+  }
+  // Remaining bank chips after the initial identical stacks and optional recorded buy-ins.
+  // Unspecified stock remains unknown, rather than being treated as zero.
+  function remainingStock(stock,baseRows,players,entries=[]){
+    const limits={};
+    for(const d of DENOMINATIONS){
+      const available=parseStock(stock?.[d]);
+      if(available===null)continue;
+      if(Number.isNaN(available))return null;
+      const initial=(baseRows.find(row=>row.denom===d)?.count??0)*players;
+      const added=entries.reduce((sum,e)=>sum+(e.rows.find(row=>row.denom===d)?.count??0),0);
+      limits[d]=available-initial-added;
+    }
+    return limits;
+  }
+  // Exact bounded change for an additional buy-in. Any subset of the active
+  // denominations may be used. Minimize the number of physical chips using
+  // a monotone-queue dynamic program, one scan per denomination.
+  function solveRebuy(denoms,amountCents,rate,limits={}){
+    const d=[...new Set(denoms)].sort((a,b)=>a-b);
+    if(!d.length||!d.every(v=>DENOMINATIONS.includes(v)))return {ok:false,reason:'denoms'};
+    if(!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>500000)return {ok:false,reason:'amount'};
+    if(!RATES.includes(rate))return {ok:false,reason:'rate'};
+    const raw=d.map(v=>v*rate);
+    const caps=d.map((v,i)=>Math.min(Math.floor(amountCents/raw[i]),limits[v]??Infinity));
+    if(caps.some(v=>!Number.isSafeInteger(v)||v<0))return {ok:false,reason:'stock'};
+    const g=raw.reduce(gcd);
+    if(amountCents%g)return {ok:false,reason:'step',step:g};
+    const target=amountCents/g,values=raw.map(v=>v/g),INF=2147483647;
+    let prev=new Int32Array(target+1).fill(INF);prev[0]=0;
+    const takes=[];
+    for(let i=0;i<d.length;i++){
+      const v=values[i],cap=caps[i],next=new Int32Array(target+1).fill(INF),take=new Int32Array(target+1).fill(-1);
+      for(let r=0;r<v&&r<=target;r++){
+        const len=Math.floor((target-r)/v)+1;
+        const queue=new Int32Array(len);
+        let head=0,tail=0;
+        for(let k=0;k<len;k++){
+          while(head<tail&&queue[head]<k-cap)head++;
+          const a=r+k*v;
+          if(prev[a]!==INF){
+            const score=prev[a]-k;
+            while(head<tail&&prev[r+queue[tail-1]*v]-queue[tail-1]>score)tail--;
+            queue[tail++]=k;
+          }
+          if(head<tail){
+            const j=queue[head];next[a]=prev[r+j*v]+k-j;take[a]=k-j;
+          }
+        }
+      }
+      prev=next;takes.push(take);
+    }
+    if(prev[target]===INF)return {ok:false,reason:'exact'};
+    let left=target;const rows=[];
+    for(let i=d.length-1;i>=0;i--){
+      const count=takes[i][left];
+      if(count<0||count>caps[i])throw new Error('Internal rebuy reconstruction error');
+      if(count)rows.push({denom:d[i],count,unitCents:raw[i],subtotalCents:count*raw[i]});
+      left-=count*values[i];
+    }
+    rows.reverse();
+    const total=rows.reduce((sum,r)=>sum+r.subtotalCents,0),chips=rows.reduce((sum,r)=>sum+r.count,0);
+    if(left!==0||total!==amountCents||chips!==prev[target])throw new Error('Internal rebuy validation error');
+    return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows)};
+  }
+  const api={DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,alternatives,nominalTotal,remainingStock,solveRebuy};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
