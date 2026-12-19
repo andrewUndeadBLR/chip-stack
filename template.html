@@ -24,7 +24,7 @@
   <div class="fields">
     <div class="field"><label for="players">Игроков</label><div class="stepper"><button id="minus" type="button" aria-label="Уменьшить число игроков">−</button><input id="players" type="number" min="1" max="30" step="1" value="5" inputmode="numeric"><button id="plus" type="button" aria-label="Увеличить число игроков">+</button></div></div>
     <div class="field"><label for="buyin">Взнос на игрока</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
-    <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div><small id="bank-nominal"></small></div>
+    <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div></div>
   </div>
   <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери все номиналы, которые будут использоваться.</p><div id="denoms" class="chips"></div></fieldset>
   <details class="inventory" open>
@@ -58,7 +58,7 @@
   <div id="rebuy-output" aria-live="polite"></div>
   <div id="rebuy-ledger"></div>
 </section>
-<footer><span>Расчёт на устройстве · v5</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v6</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="install-dialog">
   <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>

@@ -63,7 +63,7 @@ $('denoms').addEventListener('click',e=>{
 function status(ok,msg){$('status').textContent=msg;$('status').classList.toggle('bad',!ok)}
 function error(title,message,options=[]){
   status(false,'Нужна корректировка');
-  $('nominal-stack').textContent='—';$('per-player-count').textContent='—';$('all-count').textContent='—';$('bank-nominal').textContent='';currentBase=null;renderRebuy();
+  $('nominal-stack').textContent='—';$('per-player-count').textContent='—';$('all-count').textContent='—';currentBase=null;renderRebuy();
   actions=options;
   $('output').innerHTML='<div class="error"><strong>'+title+'</strong><p>'+message+'</p></div>'+
     options.map((o,i)=>'<button type="button" class="suggest" data-action="'+i+'">'+o.label+'</button>').join('');
@@ -123,7 +123,6 @@ function calc(){
   $('nominal-stack').textContent=number(nominal);
   $('per-player-count').textContent=number(r.chips)+' шт.';
   $('all-count').textContent=number(r.chips*p)+' шт.';
-  $('bank-nominal').textContent='Общий номинал: '+number(nominal*p);
   currentBase={p,cents,rate:r.rate,rows:r.rows,nominal,reserve,chips:r.chips,strict:r.strict,key:JSON.stringify([p,cents,r.rate,r.rows.map(row=>[row.denom,row.count])])};
   if(rate==='auto')$('rate-help').textContent='Подобрано: 1 единица = '+money(r.rate)+' (фишка 5 = '+money(r.rate*5)+').';
   renderDistribution();
@@ -137,20 +136,13 @@ function renderDistribution(){
   const {p,cents,rows,reserve,chips}=b;
   const entries=ledgerEntries(),limits=M.remainingStock(config.stock,rows,p,entries)||{};
   const allKnown=rows.every(row=>limits[row.denom]!=null);
-  const stockColumn=rows.some(row=>limits[row.denom]!=null)||reserve>0;
   const negative=rows.some(row=>limits[row.denom]<0);
   const max=rows[0].count;
-  const knownRemaining=rows.reduce((sum,row)=>sum+(limits[row.denom]??0),0);
-  $('output').innerHTML='<table class="result-table distribution-table'+(stockColumn?' with-stock':'')+'"><thead><tr><th scope="col">Фишка</th><th scope="col">На игрока<span class="th-unit">шт. / сумма</span></th><th scope="col">На всех<span class="th-unit">шт.</span></th>'+(stockColumn?'<th scope="col">Остаток<span class="th-unit">шт.</span></th>':'')+'</tr></thead><tbody>'+
-    rows.map(row=>{
-      const remaining=limits[row.denom],reserved=reserve&&!entries.length?'<span class="reserve-label">рез. '+number(row.count*reserve)+'</span>':'';
-      return '<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td>'+
-        '<td>'+countHTML(row,max,true)+'</td><td class="all-quantity"><strong class="quantity">'+number(row.count*p)+'</strong></td>'+
-        (stockColumn?'<td class="stock-remaining'+(remaining<0?' negative':'')+'">'+(remaining==null?'—':number(remaining))+reserved+'</td>':'')+'</tr>';
-    }).join('')+
-    '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(chips*p)+'</td>'+
-    (stockColumn?'<td>'+ (allKnown?number(knownRemaining):'—')+(reserve&&!entries.length?'<span class="reserve-label">рез. '+number(chips*reserve)+'</span>':'')+'</td>':'')+'</tr></tfoot></table>'+
-    '<p class="result-note">'+(rows.length===1?'Используется один номинал.':b.strict!==false?'Строгая пирамида.':'Мягкая пирамида: соседние номиналы могут иметь одинаковое количество.')+(entries.length?' Остаток учитывает докупки.':reserve?' Остаток до использования резерва.':'')+'</p>'+
+  $('output').innerHTML='<table class="result-table distribution-table"><thead><tr><th scope="col">Фишка</th><th scope="col">На игрока<span class="th-unit">шт. / сумма</span></th><th scope="col">На всех<span class="th-unit">шт.</span></th></tr></thead><tbody>'+
+    rows.map(row=>'<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td>'+
+      '<td>'+countHTML(row,max,true)+'</td><td class="all-quantity"><strong class="quantity">'+number(row.count*p)+'</strong></td></tr>').join('')+
+    '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(chips*p)+'</td></tr></tfoot></table>'+
+    '<p class="result-note">'+(rows.length===1?'Используется один номинал.':b.strict!==false?'Строгая пирамида.':'Мягкая пирамида: соседние номиналы могут иметь одинаковое количество.')+(reserve&&!entries.length?' В резерве '+number(chips*reserve)+' шт.':'')+'</p>'+
     (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'')+
     (allKnown?'':'<p class="inventory-alert">Не все запасы указаны. Проверь наличие фишек перед раздачей.</p>');
 }
@@ -195,7 +187,7 @@ function renderRebuy(){
   const limits=M.remainingStock(config.stock,b.rows,b.p,entries);
   if(!limits){output.innerHTML='<div class="error">Проверь запасы фишек.</div>';return}
   const denoms=b.rows.map(row=>row.denom);
-  const r=allowExactRebuy?M.solveExactChange(denoms,amount,b.rate,limits):M.solveRebuy(denoms,amount,b.rate,limits,config.allowEqual);
+  const r=allowExactRebuy?M.solveExactChange(denoms,amount,b.rate,limits):M.solveRebuy(denoms,amount,b.rate,limits,config.allowEqual,b.rows);
   if(!r.ok){
     statusEl.textContent='Нет точной суммы';statusEl.classList.add('bad');
     const msg=r.reason==='step'?'При текущем курсе сумма должна быть кратна '+money(r.step)+'.':r.reason==='stock'?'Проверь количество уже выданных фишек и запасы набора.':'Не удалось набрать эту сумму пирамидой из оставшихся фишек. Попробуй другую сумму'+(!config.allowEqual?' или разреши равное количество соседних номиналов в настройках.':'.')+' Курс игры не изменяется.';

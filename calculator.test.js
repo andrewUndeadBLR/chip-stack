@@ -199,3 +199,24 @@ test('production HTML includes the exact current calculation code and stylesheet
  assert.ok(html.includes(fs.readFileSync(__dirname+'/styles.css','utf8')));
  assert.ok(!/<script[^>]+src=|<link[^>]+rel="stylesheet"/i.test(html));
 });
+test('seven players, 80 each: scale half and reproduce the full stack',()=>{
+ const d=[5,10,25,50,100],stock=Object.fromEntries(d.map(v=>[v,80]));
+ const base=M.solve(d,2000,2,{limits:M.stockLimits(stock,7)});
+ const limits=M.remainingStock(stock,base.rows,7);
+ assert.deepEqual(Object.values(limits),[17,24,31,38,52]);
+ const half=M.solveRebuy(d,1000,2,limits,false,base.rows);
+ assert.deepEqual(half.rows.map(r=>r.count),[9,8,5,3,1]);
+ assert.equal(half.nominal,500);assert.equal(half.chips,26);
+ assert.deepEqual(M.solveRebuy(d,2000,2,limits,false,base.rows).rows,base.rows);
+ const after=M.remainingStock(stock,base.rows,7,[half]);
+ assert.equal(after[5],8);
+ for(const amount of [1000,2000]){
+ const next=M.solveRebuy(d,amount,2,after,false,base.rows);
+ assert.ok(next.ok);assert.equal(M.nominalTotal(next.rows)*2,amount);
+ assert.ok(next.rows.every((r,i)=>r.count<=after[r.denom]&&(!i||r.count<next.rows[i-1].count)));
+ }
+});
+test('full rebuy honors the original relaxed stack if permitted',()=>{
+ const base=M.solve([5,10],15,1,{strict:false,limits:{5:1,10:1}});
+ assert.deepEqual(M.solveRebuy([5,10],15,1,{},true,base.rows).rows,base.rows);
+});

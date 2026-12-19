@@ -166,10 +166,46 @@
     }
     return limits;
   }
+  // Start with an exact, inventory-safe solution. Search near the initial
+  // proportions, minimizing squared count deviations. Bound work on large inputs.
+  function fitStack(result,baseRows,limits,strict){
+    const {rows,total,rate}=result,n=rows.length;
+    const original=new Map(baseRows.map(r=>[r.denom,r.count]));
+    const baseValue=nominalTotal(baseRows)*rate;
+    if(!baseValue||!rows.every(r=>original.has(r.denom)))return result;
+    const ideal=rows.map(r=>original.get(r.denom)*total/baseValue);
+    const gap=strict?1:0;
+    let best=rows.map(r=>r.count),score=best.reduce((s,x,i)=>s+(x-ideal[i])**2,0);
+    let budget=60000;
+    const counts=[];
+    function visit(i,left,upper,cost){
+      if(cost>=score||budget<=0)return;
+      const {denom,unitCents:v}=rows[i];
+      const lo=i===n-1?left/v:1+gap*(n-i-1);
+      const hi=Math.min(upper,limits[denom]??Infinity,Math.floor(left/v));
+      if(!Number.isInteger(lo)||lo>hi||lo<1)return;
+      const center=Math.max(lo,Math.min(hi,Math.round(ideal[i])));
+      for(let k=0;center-k>=lo||center+k<=hi;k++){
+        if(k>Math.sqrt(score-cost)+1||budget<=0)return;
+        for(const x of k?[center-k,center+k]:[center]){
+          if(x<lo||x>hi)continue;
+          budget--;
+          const next=cost+(x-ideal[i])**2;
+          if(next>=score)continue;
+          counts[i]=x;
+          if(i===n-1){score=next;best=counts.slice()}
+          else visit(i+1,left-x*v,x-gap,next);
+        }
+      }
+    }
+    visit(0,total,Infinity,0);
+    return {...result,rows:rows.map((r,i)=>({...r,count:best[i],subtotalCents:r.unitCents*best[i]})),
+      chips:best.reduce((s,c)=>s+c,0),strict:best.every((x,i)=>!i||best[i-1]>x)};
+  }
   // Rebuys use the same exact pyramid solver as the initial stack.
   // Try strict pyramids using as many active denominations as possible first.
   // Smaller subsets are allowed when the amount or remaining inventory is too small.
-  function solveRebuy(denoms,amountCents,rate,limits={},allowEqual=false){
+  function solveRebuy(denoms,amountCents,rate,limits={},allowEqual=false,baseRows=[]){
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
     if(!d.length||!d.every(v=>DENOMINATIONS.includes(v)))return {ok:false,reason:'denoms'};
     if(!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>500000)return {ok:false,reason:'amount'};
@@ -190,10 +226,16 @@
     subsets.sort((a,b)=>b.length-a.length||a.reduce((s,v)=>s+v,0)-b.reduce((s,v)=>s+v,0));
     const finish=r=>({...r,nominal:nominalTotal(r.rows),omitted:d.filter(v=>!r.rows.some(row=>row.denom===v)),
       pyramid:r.rows.length>1?(r.strict===false?'relaxed':'strict'):'single'});
+    if(baseRows.length===d.length&&nominalTotal(baseRows)*rate===amountCents&&
+       baseRows.every((r,i)=>r.denom===d[i]&&r.count>0&&r.count<=caps[r.denom]&&(!i||baseRows[i-1].count-r.count>=(allowEqual?0:1)))){
+      return finish({ok:true,rate,total:amountCents,chips:baseRows.reduce((s,r)=>s+r.count,0),
+        strict:baseRows.every((r,i)=>!i||baseRows[i-1].count>r.count),
+        rows:baseRows.map(({denom,count})=>({denom,count,unitCents:denom*rate,subtotalCents:denom*rate*count}))});
+    }
     for(const strict of allowEqual?[true,false]:[true]){
       for(const subset of subsets){
         const r=solve(subset,amountCents,rate,{limits:caps,strict});
-        if(r.ok)return finish(r);
+        if(r.ok)return finish(baseRows.length?fitStack(r,baseRows,caps,strict):r);
       }
     }
     // A single denomination is an exact fallback, not a pyramid.

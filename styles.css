@@ -29,8 +29,8 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .initial-bank>div{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .initial-bank span,.nominal-line span{font-size:13px;color:var(--muted)}
 .initial-bank strong{font-size:21px;color:var(--green)}
-.initial-bank small{font-size:11px;color:var(--muted)}
-.initial-bank small:empty{display:none}
+
+
 .nominal-line{margin:0 0 16px;padding:10px 13px}
 .nominal-line strong{font-size:24px;color:var(--accent);line-height:1.15;overflow-wrap:anywhere}
 
@@ -46,8 +46,8 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .initial-bank{display:block;min-width:0;padding:12px 13px}
 .initial-bank>.bank-main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
 .initial-bank strong{font-size:clamp(17px,5vw,24px);line-height:1.2;white-space:nowrap;letter-spacing:-.4px}
-.initial-bank small{display:block;margin-top:4px}
-.initial-bank small:empty{display:none}
+
+
 .distribution-summary{margin-bottom:16px}
 .distribution-summary .nominal-line{margin:0;padding:10px 12px;border-radius:12px 12px 0 0}
 .count-line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:10px 12px;gap:12px}
@@ -108,3 +108,5 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
   .count-line strong{font-size:17px}
   .result-table .cell-amount,.result-table.with-stock .cell-amount{font-size:11px}
 }
+
+.initial-bank .bank-main span{font-size:clamp(16px,4.2vw,19px);font-weight:700;line-height:1.2;color:var(--text)}
