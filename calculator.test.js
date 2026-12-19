@@ -158,3 +158,44 @@ test('rebuy picks the widest feasible strict pyramid, or authorized relaxed pyra
   }
  }
 });
+test('money input accepts three and four digits, decimal separator, pasted grouping and an unfinished decimal',()=>{
+ for(const [s,cents] of [['100',10000],['100,25',10025],['1234.56',123456],['5 000',500000],['1\u202f234,50',123450],['20,',2000],['.5',50]])assert.equal(M.parseMoney(s),cents,s);
+ for(const s of ['5000,01','12345678','1,2,3','1,234','0','-100'])assert.equal(M.parseMoney(s),null,s);
+});
+test('exact fallback is bounded and never represented as a pyramid',()=>{
+ const caps={5:1,10:2};
+ assert.equal(M.solveRebuy([5,10],25,1,caps).ok,false);
+ const r=M.solveExactChange([5,10],25,1,caps);
+ assert.equal(r.ok,true);assert.equal(r.pyramid,'exact');assert.equal(r.total,25);
+ assert.deepEqual(r.rows.map(x=>[x.denom,x.count]),[[5,1],[10,2]]);
+ assert.equal(M.solveExactChange([5,10],30,1,caps).ok,false);
+});
+test('exact fallback agrees with exhaustive bounded change',()=>{
+ let seed=17;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
+ for(let run=0;run<80;run++){
+   const d=M.DENOMINATIONS.filter(()=>random(3)>0);if(!d.length)continue;
+   const caps=Object.fromEntries(d.map(v=>[v,random(5)])),best=new Map();
+   function brute(i,sum,n){if(i===d.length){best.set(sum,Math.min(best.get(sum)??Infinity,n));return}for(let c=0;c<=caps[d[i]];c++)brute(i+1,sum+c*d[i],n+c)}
+   brute(0,0,0);
+   for(let t=5;t<=300;t+=5){
+     const r=M.solveExactChange(d,t,1,caps);assert.equal(r.ok,best.has(t));
+     if(r.ok){assert.equal(r.chips,best.get(t));assert.equal(r.total,t);assert.ok(r.rows.every(x=>x.count<=caps[x.denom]))}
+   }
+ }
+});
+test('large partial buy-ins preserve exact total at the original rate',()=>{
+ for(const amount of [10000,10025,123450,500000]){
+  const r=M.solveRebuy([5,10,20,25,50,100],amount,5);
+  assert.ok(r.ok);assert.equal(r.total,amount);assert.equal(r.nominal,amount/5);
+  assert.ok(r.rows.every((x,i)=>!i||r.rows[i-1].count>x.count));
+ }
+});
+test('production HTML includes the exact current calculation code and stylesheet',()=>{
+ const fs=require('node:fs');const {execFileSync}=require('node:child_process');
+ execFileSync(process.execPath,['build.cjs','--check'],{cwd:__dirname});
+ const html=fs.readFileSync(__dirname+'/index.html','utf8');
+ assert.ok(html.includes(fs.readFileSync(__dirname+'/calculator.js','utf8')));
+ assert.ok(html.includes(fs.readFileSync(__dirname+'/app.js','utf8')));
+ assert.ok(html.includes(fs.readFileSync(__dirname+'/styles.css','utf8')));
+ assert.ok(!/<script[^>]+src=|<link[^>]+rel="stylesheet"/i.test(html));
+});

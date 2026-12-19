@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102c25">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Точное распределение покерных фишек по номиналам для каждого игрока.">
+<title>Chip Stack — калькулятор фишек</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<!-- INLINE_STYLE -->
+</head>
+<body>
+<main class="shell">
+<header class="masthead">
+  <div class="brand"><div class="brand-icon" aria-hidden="true">♠</div><div><h1>Chip Stack</h1><p>Калькулятор фишек</p></div></div>
+  <button id="install" class="icon-button" aria-label="Как установить приложение" type="button"><span aria-hidden="true">↧</span></button>
+</header>
+<section class="panel setup" aria-labelledby="setup-title">
+  <h2 id="setup-title">Настройки игры</h2>
+  <div class="fields">
+    <div class="field"><label for="players">Игроков</label><div class="stepper"><button id="minus" type="button" aria-label="Уменьшить число игроков">−</button><input id="players" type="number" min="1" max="30" step="1" value="5" inputmode="numeric"><button id="plus" type="button" aria-label="Увеличить число игроков">+</button></div></div>
+    <div class="field"><label for="buyin">Взнос на игрока</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
+    <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div><small id="bank-nominal"></small></div>
+  </div>
+  <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери все номиналы, которые будут использоваться.</p><div id="denoms" class="chips"></div></fieldset>
+  <details class="inventory" open>
+    <summary><span>Мой набор фишек</span><span id="inventory-summary" class="inventory-summary"></span></summary>
+    <p class="muted small">Укажи общее количество фишек каждого номинала в наборе. Пустое поле означает, что запас неизвестен; 0 — фишек нет.</p>
+    <div id="inventory-fields" class="inventory-grid"></div>
+    <div class="reserve-row"><div><label for="reserve">Резервных стеков</label><p class="muted small">Оставить такие же стеки для новых игроков или повторных взносов.</p></div><input id="reserve" type="number" min="0" max="10" step="1" inputmode="numeric" value="0"></div>
+  </details>
+  <div class="rate-block"><label for="rate">Цена 1 единицы номинала</label><select id="rate">
+    <option value="auto">Авто — подобрать подходящий масштаб</option>
+    <option value="1">1 тетри (фишка 5 = 0,05 ₾)</option>
+    <option value="2">2 тетри (фишка 5 = 0,10 ₾)</option>
+    <option value="5">5 тетри (фишка 5 = 0,25 ₾)</option>
+    <option value="10">10 тетри (фишка 5 = 0,50 ₾)</option>
+    <option value="20">20 тетри (фишка 5 = 1,00 ₾)</option>
+    <option value="50">50 тетри (фишка 5 = 2,50 ₾)</option>
+    <option value="100">1 лари (фишка 5 = 5,00 ₾)</option>
+  </select><p id="rate-help" class="muted small"></p></div>
+  <label class="equal-option"><input id="allow-equal" type="checkbox"><span>Если строгая пирамида невозможна, разрешить равное количество соседних номиналов.</span></label>
+</section>
+<section class="panel result" aria-labelledby="result-title" aria-live="polite">
+  <div class="section-head"><h2 id="result-title">Распределение</h2><span id="status" class="status"></span></div>
+  <div id="summary" class="distribution-summary"><div class="nominal-line"><span>Номинал стека игрока</span><strong id="nominal-stack">—</strong></div><div class="count-line"><div><span>На одного игрока</span><strong id="per-player-count">—</strong></div><div><span>На всех игроков</span><strong id="all-count">—</strong></div></div></div>
+  <div id="output"></div>
+</section>
+<section class="panel rebuy" aria-labelledby="rebuy-title">
+  <div class="section-head"><h2 id="rebuy-title">Докупка</h2><span class="status" id="rebuy-status"></span></div>
+  <p id="rebuy-context" class="muted small">Сначала рассчитай основную раздачу.</p>
+  <div class="rebuy-input"><label for="rebuy-amount">Сумма дополнительного взноса</label><div class="money-input"><input id="rebuy-amount" type="text" value="" placeholder="Например, 10,50" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
+  <div class="rebuy-presets" id="rebuy-presets"></div>
+  <div id="rebuy-output" aria-live="polite"></div>
+  <div id="rebuy-ledger"></div>
+</section>
+<footer><span>Расчёт на устройстве · v5</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+</main>
+<dialog id="install-dialog">
+  <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+  <h2>На экран «Домой»</h2>
+  <p>Открой приложение в Safari на iPhone, нажми «Поделиться», затем «На экран Домой». На Android выбери установку приложения в меню браузера.</p>
+  <p>После первой успешной загрузки через HTTPS калькулятор доступен без интернета, если браузер сохранил офлайн-копию.</p>
+</dialog>
+<!-- INLINE_SCRIPTS -->
+<script>try{if('serviceWorker' in navigator && location.protocol!=='file:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));}catch(e){}</script>
+</body></html>

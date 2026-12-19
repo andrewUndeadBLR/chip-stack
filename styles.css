@@ -33,3 +33,78 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .initial-bank small:empty{display:none}
 .nominal-line{margin:0 0 16px;padding:10px 13px}
 .nominal-line strong{font-size:24px;color:var(--accent);line-height:1.15;overflow-wrap:anywhere}
+
+/* v5: responsive numeric columns, compact controls and unbroken currency. */
+.fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field{min-width:0}
+.money-input{min-width:0}
+.money-input input{flex:1 1 0;width:0;min-width:0;padding:10px 5px 10px 12px;font-size:20px}
+.money-input span{flex:0 0 auto;padding:0 12px 0 4px;font-size:16px}
+.stepper{min-width:0}
+.stepper input{flex:1 1 0;width:0;min-width:0}
+.stepper button{flex:0 0 clamp(30px,9vw,39px)}
+.initial-bank{display:block;min-width:0;padding:12px 13px}
+.initial-bank>.bank-main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.initial-bank strong{font-size:clamp(17px,5vw,24px);line-height:1.2;white-space:nowrap;letter-spacing:-.4px}
+.initial-bank small{display:block;margin-top:4px}
+.initial-bank small:empty{display:none}
+.distribution-summary{margin-bottom:16px}
+.distribution-summary .nominal-line{margin:0;padding:10px 12px;border-radius:12px 12px 0 0}
+.count-line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:10px 12px;gap:12px}
+.count-line>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.count-line>div+div{border-left:1px solid var(--line);padding-left:12px}
+.count-line span{font-size:12px;color:var(--muted)}
+.count-line strong{font-size:20px;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap;letter-spacing:-.4px}
+.count-line>div+div strong{color:var(--green)}
+.result-table{width:100%;table-layout:fixed;border-collapse:collapse}
+.result-table th{font-size:12px;white-space:normal;vertical-align:bottom;text-align:right;padding:2px 3px 8px}
+.result-table th:first-child,.result-table.with-stock th:first-child{width:23%;text-align:left}
+.result-table th:nth-child(2),.result-table.with-stock th:nth-child(2){text-align:right;width:38%;padding-left:3px}
+.result-table.with-stock th:first-child{width:22%}
+.result-table.with-stock th:nth-child(2){width:30%}
+.result-table.with-stock th:nth-child(3){width:25%}
+.result-table td,.result-table.with-stock td:not(:first-child){text-align:right;padding:10px 3px;vertical-align:middle;font-size:14px;font-variant-numeric:tabular-nums}
+.result-table td:first-child{padding-left:0;text-align:left}
+.result-table td:nth-child(2),.result-table.with-stock td:nth-child(2){text-align:right;padding:10px 3px}
+.result-table td:last-child,.result-table th:last-child{padding-right:0}
+.result-table .denom-cell{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.result-table .chip{width:36px;height:36px}
+.th-unit{display:block;font-weight:400;font-size:10px;color:var(--muted)}
+.result-table .quantity{display:block;font-size:18px;font-weight:750;white-space:nowrap;line-height:1.15}
+.result-table .all-quantity{color:var(--green);font-weight:750;white-space:nowrap}
+.result-table .cell-money{display:block;font-size:11px;color:var(--muted);white-space:nowrap;line-height:1.3;margin-top:4px}
+.result-table tfoot .cell-money{color:var(--accent)}
+.result-table .bar{height:4px;margin:5px 0 0}
+.result-table .stock-remaining,.result-table .cell-amount,.result-table .denom-value,.result-table tfoot td{white-space:nowrap}
+.result-table .stock-remaining.negative{color:var(--err)}
+.rebuy-table th:first-child,.rebuy-table.with-stock th:first-child{width:23%}
+.rebuy-table th:nth-child(2),.rebuy-table.with-stock th:nth-child(2){width:25%}
+.rebuy-table.with-stock th:nth-child(3){width:31%}
+.rebuy-table .cell-amount{font-size:13px}
+.game-bank{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.game-bank strong{white-space:nowrap;font-size:clamp(15px,4vw,19px)}
+.ledger-item{align-items:flex-start}
+.ledger-item strong{white-space:nowrap}
+.ledger-item span{text-align:right;overflow-wrap:anywhere}
+@media(max-width:430px){
+  .panel{padding:14px}
+  .shell{padding-left:10px;padding-right:10px}
+  .fields{gap:9px}
+  .initial-bank span{font-size:12px}
+  .result-table th{font-size:11px}
+  .result-table .quantity{font-size:16px}
+  .result-table .denom-value,.result-table .cell-money{font-size:10px}
+  .result-table .cell-amount,.result-table.with-stock .cell-amount{font-size:12px}
+}
+@media(max-width:360px){
+  .panel{padding:12px}
+  .shell{padding-left:8px;padding-right:8px}
+  .chip-select .chip{width:42px;height:42px}
+  .inventory{padding:10px}
+  .stock-field{gap:4px;padding:5px}
+  .stock-field .chip{width:29px;height:29px}
+  .result-table .quantity{font-size:14px}
+  .result-table td,.result-table.with-stock td:not(:first-child){font-size:12px}
+  .count-line strong{font-size:17px}
+  .result-table .cell-amount,.result-table.with-stock .cell-amount{font-size:11px}
+}

@@ -4,8 +4,8 @@
   const RATES = [1,2,5,10,20,50,100];
   const gcd = (a,b) => b ? gcd(b,a%b) : a;
   function parseMoney(s){
-    const v=String(s).trim().replace(',', '.');
-    if(!/^\d+(?:\.\d{1,2})?$/.test(v)) return null;
+    const v=String(s).trim().replace(/[ \u00a0\u202f]/g,'').replace(',', '.');
+    if(!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(v)) return null;
     const [whole,frac='']=v.split('.');
     const cents=Number(whole)*100+Number(frac.padEnd(2,'0'));
     return Number.isSafeInteger(cents)&&cents>0&&cents<=500000 ? cents : null;
@@ -203,6 +203,48 @@
     }
     return {ok:false,reason:'pyramid'};
   }
-  const api={DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,alternatives,nominalTotal,remainingStock,solveRebuy};
+  // Exact change when a pyramid is impossible: offered only after explicit choice.
+  function solveExactChange(denoms,amountCents,rate,limits={}){
+    const d=[...new Set(denoms)].sort((a,b)=>a-b);
+    if(!d.length||!d.every(v=>DENOMINATIONS.includes(v))||!RATES.includes(rate)||!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>500000)return {ok:false};
+    const raw=d.map(v=>v*rate),caps=d.map((v,i)=>Math.min(Math.floor(amountCents/raw[i]),limits[v]??Infinity));
+    if(caps.some(v=>!Number.isSafeInteger(v)||v<0))return {ok:false};
+    const g=raw.reduce(gcd);
+    if(amountCents%g)return {ok:false};
+    const target=amountCents/g,values=raw.map(v=>v/g),INF=2147483647;
+    let prev=new Int32Array(target+1).fill(INF);prev[0]=0;
+    const takes=[];
+    for(let i=0;i<d.length;i++){
+      const v=values[i],cap=caps[i],next=new Int32Array(target+1).fill(INF),take=new Int32Array(target+1).fill(-1);
+      for(let r=0;r<v&&r<=target;r++){
+        const len=Math.floor((target-r)/v)+1,queue=new Int32Array(len);
+        let head=0,tail=0;
+        for(let k=0;k<len;k++){
+          while(head<tail&&queue[head]<k-cap)head++;
+          const a=r+k*v;
+          if(prev[a]!==INF){
+            const score=prev[a]-k;
+            while(head<tail&&prev[r+queue[tail-1]*v]-queue[tail-1]>score)tail--;
+            queue[tail++]=k;
+          }
+          if(head<tail){const j=queue[head];next[a]=prev[r+j*v]+k-j;take[a]=k-j;}
+        }
+      }
+      prev=next;takes.push(take);
+    }
+    if(prev[target]===INF)return {ok:false};
+    let left=target;const rows=[];
+    for(let i=d.length-1;i>=0;i--){
+      const count=takes[i][left];
+      if(count<0||count>caps[i])throw new Error('Invalid exact change reconstruction');
+      if(count)rows.push({denom:d[i],count,unitCents:raw[i],subtotalCents:count*raw[i]});
+      left-=count*values[i];
+    }
+    rows.reverse();
+    const total=rows.reduce((sum,r)=>sum+r.subtotalCents,0),chips=rows.reduce((sum,r)=>sum+r.count,0);
+    if(left!==0||total!==amountCents||chips!==prev[target])throw new Error('Invalid exact change total');
+    return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows),pyramid:'exact',omitted:d.filter(v=>!rows.some(r=>r.denom===v))};
+  }
+  const api={DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
