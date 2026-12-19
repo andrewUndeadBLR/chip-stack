@@ -63,7 +63,7 @@ $('denoms').addEventListener('click',e=>{
 function status(ok,msg){$('status').textContent=msg;$('status').classList.toggle('bad',!ok)}
 function error(title,message,options=[]){
   status(false,'Нужна корректировка');
-  $('stack').textContent='—';$('chips-total').textContent='—';$('nominal-stack').textContent='—';currentBase=null;renderRebuy();
+  $('nominal-stack').textContent='—';$('bank-nominal').textContent='';currentBase=null;renderRebuy();
   actions=options;
   $('output').innerHTML='<div class="error"><strong>'+title+'</strong><p>'+message+'</p></div>'+
     options.map((o,i)=>'<button type="button" class="suggest" data-action="'+i+'">'+o.label+'</button>').join('');
@@ -111,27 +111,20 @@ function calc(){
     const detail=r.reason==='minimum'?'Для такой пирамиды требуется минимум '+money(r.minimum)+' на игрока при выбранной цене единицы.':specified?'Точная раскладка невозможна с выбранными номиналами, запасами и резервом. Попробуй один из вариантов ниже или скорректируй запасы.':'Невозможно набрать точную сумму с выбранными номиналами. Измени масштаб или набор номиналов.';
     return error('Нет точного распределения',detail,suggestions);
   }
-  status(true,'✓ Сумма точная');$('stack').textContent=money(r.total);$('chips-total').textContent=number(r.chips*p);
-  const nominal=M.nominalTotal(r.rows);$('nominal-stack').textContent=number(nominal);
+  status(true,'✓ Сумма точная');
+  const nominal=M.nominalTotal(r.rows);$('nominal-stack').textContent=number(nominal);$('bank-nominal').textContent=number(nominal*p)+' суммарный номинал';
   currentBase={p,cents,rate:r.rate,rows:r.rows,nominal,reserve,key:JSON.stringify([p,cents,r.rate,r.rows.map(row=>[row.denom,row.count])])};
   if(rate==='auto')$('rate-help').textContent='Подобрано: 1 единица = '+money(r.rate)+' (фишка 5 = '+money(r.rate*5)+').';
   const max=r.rows[0].count, stockColumn=specified||reserve>0;
   const knownRemaining=r.rows.reduce((s,row)=>s+(M.parseStock(config.stock[row.denom])??0)-row.count*p,0);
-  $('output').innerHTML='<p class="rate-note">Цена одной единицы номинала: <strong>'+money(r.rate)+'</strong> · Общий номинал начального банка: <strong>'+number(nominal*p)+'</strong></p><table class="result-table'+(stockColumn?' with-stock':'')+'"><thead><tr><th>Фишка</th><th>На игрока</th><th>Сумма</th><th>На всех</th>'+(stockColumn?'<th>Остаток</th>':'')+'</tr></thead><tbody>'+
+  $('output').innerHTML='<table class="result-table'+(stockColumn?' with-stock':'')+'"><thead><tr><th>Фишка</th><th>На игрока</th><th>Сумма</th><th>На всех</th>'+(stockColumn?'<th>Остаток</th>':'')+'</tr></thead><tbody>'+
   r.rows.map(row=>{
     const available=M.parseStock(config.stock[row.denom]),remaining=available===null?'—':number(available-row.count*p);
     return '<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td><td><strong>'+number(row.count)+' шт.</strong><div class="bar"><div class="bar-fill" style="width:'+row.count/max*100+'%;--chip-color:'+colors[row.denom]+'"></div></div></td><td>'+money(row.subtotalCents)+'</td><td>'+number(row.count*p)+'</td>'+(stockColumn?'<td class="stock-remaining">'+remaining+(reserve?'<span class="reserve-label">рез. '+number(row.count*reserve)+'</span>':'')+'</td>':'')+'</tr>';
   }).join('')+
   '</tbody><tfoot><tr><td>Итого</td><td>'+number(r.chips)+' шт.</td><td>'+money(r.total)+'</td><td>'+number(r.chips*p)+'</td>'+(stockColumn?'<td>'+ (allKnown?number(knownRemaining):'—')+(reserve?'<span class="reserve-label">рез. '+number(r.chips*reserve)+'</span>':'')+'</td>':'')+'</tr></tfoot></table>'+
   '<p class="result-note">'+(r.rows.length===1?'Выбран один номинал: пирамиду сформировать нельзя, но сумма точная.':r.strict!==false?'Количество фишек строго уменьшается с ростом номинала.':'Использована мягкая пирамида: соседние номиналы могут иметь одинаковое количество.')+' Расчёт одинаков для каждого игрока.'+(reserve?' Остаток указан до использования '+reserve+' резервных стеков.':'')+'</p>'+
-  (allKnown?'':'<p class="inventory-alert">Запас некоторых выбранных номиналов не задан. Проверь их количество перед раздачей.</p>')+
-  '<button class="copy" type="button" id="copy">Скопировать раскладку</button>';
-  $('copy').addEventListener('click',async()=>{
-    const text=['Chip Stack',p+' игроков · Взнос '+money(cents)+' · Банк '+money(cents*p),'Номинал стека: '+number(nominal)+' · Общий номинал: '+number(nominal*p),'На игрока / на всех / остаток:',...r.rows.map(x=>x.denom+' ('+money(x.unitCents)+'): '+x.count+' / '+x.count*p+' / '+(M.parseStock(config.stock[x.denom])===null?'—':M.parseStock(config.stock[x.denom])-x.count*p)+' шт.'),'Итого '+r.chips+' / '+r.chips*p+' фишек',...(reserve?['Резерв: '+reserve+' стеков ('+r.chips*reserve+' фишек)']:[])].join('\n');
-    try{await navigator.clipboard.writeText(text);$('copy').textContent='✓ Скопировано'}catch{
-      const el=document.createElement('textarea');el.value=text;el.style.position='fixed';el.style.opacity='0';document.body.append(el);el.select();const copied=document.execCommand('copy');el.remove();$('copy').textContent=copied?'✓ Скопировано':'Не удалось скопировать';
-    }
-  });
+  (allKnown?'':'<p class="inventory-alert">Запас некоторых выбранных номиналов не задан. Проверь их количество перед раздачей.</p>');
   renderRebuy();
 }
 function ledgerEntries(){
@@ -160,12 +153,12 @@ function renderRebuy(){
     presets.innerHTML='';output.innerHTML='';return;
   }
   const b=currentBase,entries=ledgerEntries();
-  $('rebuy-context').textContent='Курс основной игры: 1 единица = '+money(b.rate)+'. Можно купить любую точную сумму из оставшихся фишек.';
+  $('rebuy-context').textContent='Курс основной игры: 1 единица = '+money(b.rate)+'. Подбор пирамиды из оставшихся фишек.';
   const half=Math.floor(b.cents/2);
   const choices=[...new Set([half,b.cents].filter(v=>v>0))];
   presets.innerHTML=choices.map(c=>'<button type="button" data-rebuy-cents="'+c+'">'+money(c)+(c===b.cents?' · полный стек':'')+'</button>').join('');
   if(!input.value.trim()){
-    output.innerHTML='<p class="rebuy-note">Введи сумму докупки. Приложение подберёт точное количество фишек; при докупке необязательно использовать все номиналы.</p>';return;
+    output.innerHTML='<p class="rebuy-note">Введи сумму докупки.</p>';return;
   }
   const amount=M.parseMoney(input.value);
   if(amount===null){
@@ -174,10 +167,10 @@ function renderRebuy(){
   }
   const limits=M.remainingStock(config.stock,b.rows,b.p,entries);
   if(!limits){output.innerHTML='<div class="error">Проверь запасы фишек.</div>';return}
-  const r=M.solveRebuy(b.rows.map(row=>row.denom),amount,b.rate,limits);
+  const r=M.solveRebuy(b.rows.map(row=>row.denom),amount,b.rate,limits,config.allowEqual);
   if(!r.ok){
     statusEl.textContent='Нет точной суммы';statusEl.classList.add('bad');
-    const msg=r.reason==='step'?'При текущем курсе сумма должна быть кратна '+money(r.step)+'.':r.reason==='stock'?'Проверь количество уже выданных фишек и запасы набора.':'Из оставшихся выбранных номиналов эту сумму точно набрать нельзя. Курс игры не изменяется.';
+    const msg=r.reason==='step'?'При текущем курсе сумма должна быть кратна '+money(r.step)+'.':r.reason==='stock'?'Проверь количество уже выданных фишек и запасы набора.':'Не удалось набрать эту сумму пирамидой из оставшихся фишек. Попробуй другую сумму'+(!config.allowEqual?' или разреши равное количество соседних номиналов в настройках.':'.')+' Курс игры не изменяется.';
     output.innerHTML='<div class="error"><strong>Нет подходящей докупки</strong><p>'+msg+'</p></div>';return;
   }
   rebuyPreview=r;
@@ -185,13 +178,15 @@ function renderRebuy(){
   const mismatch=ledger.entries.length&&ledger.key!==b.key;
   const allKnown=b.rows.every(row=>limits[row.denom]!=null);
   const stockColumn=b.rows.some(row=>limits[row.denom]!=null);
-  output.innerHTML='<div class="rebuy-summary"><div><span>Взнос</span><strong>'+money(r.total)+'</strong></div><div><span>Номинал докупки</span><strong>'+number(r.nominal)+'</strong></div><div><span>Фишек, шт.</span><strong>'+number(r.chips)+'</strong></div></div>'+
+  const max=r.rows[0].count;
+  output.innerHTML='<div class="nominal-line"><span>Номинал докупки</span><strong>'+number(r.nominal)+'</strong></div>'+
     '<table class="result-table rebuy-table"><thead><tr><th>Фишка</th><th>Выдать</th><th>Сумма</th>'+(stockColumn?'<th>Остаток</th>':'')+'</tr></thead><tbody>'+
-    r.rows.map(row=>'<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td><td>'+number(row.count)+' шт.</td><td>'+money(row.subtotalCents)+'</td>'+(stockColumn?'<td class="stock-remaining">'+(limits[row.denom]==null?'—':number(limits[row.denom]-row.count))+'</td>':'')+'</tr>').join('')+
-    '</tbody></table><p class="rebuy-note">Компактная выдача: минимальное количество фишек. Основная раздача не меняется.'+(b.reserve?' Для докупки можно использовать резерв.':'')+'</p>'+
+    r.rows.map(row=>'<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td><td><strong>'+number(row.count)+' шт.</strong><div class="bar"><div class="bar-fill" style="width:'+row.count/max*100+'%;--chip-color:'+colors[row.denom]+'"></div></div></td><td>'+money(row.subtotalCents)+'</td>'+(stockColumn?'<td class="stock-remaining">'+(limits[row.denom]==null?'—':number(limits[row.denom]-row.count))+'</td>':'')+'</tr>').join('')+
+    '</tbody><tfoot><tr><td>Итого</td><td>'+number(r.chips)+' шт.</td><td>'+money(r.total)+'</td>'+(stockColumn?'<td>—</td>':'')+'</tr></tfoot></table>' +
+    '<p class="rebuy-note">'+(r.pyramid==='single'?'Точная сумма доступна одним номиналом; пирамиду составить не удалось.':r.pyramid==='relaxed'?'Мягкая пирамида: соседние номиналы могут иметь одинаковое количество.':'Количество фишек уменьшается с ростом номинала.')+(r.omitted.length?' Без номиналов: '+r.omitted.join(', ')+'.':'')+(b.reserve?' Для докупки можно использовать резерв.':'')+'</p>'+
     (!allKnown?'<p class="inventory-alert">Не все запасы заданы — проверь наличие фишек перед выдачей.</p>':'')+
     (mismatch?'<p class="inventory-alert">Для учёта этой докупки сначала верни прежнюю раскладку или очисти учёт предыдущей игры.</p>':'')+
-    '<button type="button" class="copy" id="record-rebuy"'+(mismatch?' disabled':'')+'>Учесть докупку в банке</button>';
+    '<button type="button" class="primary-action" id="record-rebuy"'+(mismatch?' disabled':'')+'>Учесть докупку в банке</button>';
 }
 $('rebuy-amount').addEventListener('input',renderRebuy);
 $('rebuy-presets').addEventListener('click',e=>{

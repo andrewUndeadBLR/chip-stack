@@ -93,12 +93,30 @@ test('nominal stack differs from physical chip count and exact money',()=>{
  assert.equal(r.total,2000);
  assert.notEqual(r.chips,M.nominalTotal(r.rows));
 });
-test('partial buy-in keeps the original rate and uses available denominations',()=>{
- const r=M.solveRebuy([5,10,20,25,50,100],700,2,{100:3,50:2});
- assert.equal(r.ok,true);assert.equal(r.nominal,350);assert.equal(r.total,700);assert.equal(r.chips,4);
- assert.deepEqual(r.rows.map(x=>[x.denom,x.count]),[[50,1],[100,3]]);
+test('partial buy-in keeps the original rate and forms a strict pyramid',()=>{
+ const r=M.solveRebuy([5,10,20,25],1000,2);
+ assert.equal(r.ok,true);assert.equal(r.nominal,500);assert.equal(r.total,1000);
+ assert.equal(r.pyramid,'strict');assert.deepEqual(r.rows.map(x=>[x.denom,x.count]),[[5,24],[10,12],[20,8],[25,4]]);
  assert.equal(M.solveRebuy([5,10],7,2).reason,'step');
  assert.equal(M.solveRebuy([5,10],30,2,{5:1,10:0}).ok,false);
+});
+test('rebuy uses fewer denominations if the full pyramid is impossible',()=>{
+ const r=M.solveRebuy([5,10,20,25],1000,5,{5:2,10:17,20:11,25:22});
+ assert.ok(r.ok);assert.equal(r.pyramid,'strict');assert.deepEqual(r.omitted,[5]);
+ assert.deepEqual(r.rows.map(x=>[x.denom,x.count]),[[10,7],[20,4],[25,2]]);
+ assert.equal(r.total,1000);
+ const zero=M.solveRebuy([5,10,20],100,1,{5:0,10:8,20:4});
+ assert.ok(zero.ok);assert.deepEqual(zero.omitted,[5]);assert.equal(zero.pyramid,'strict');
+});
+test('rebuy explicitly distinguishes relaxed, single-denomination and impossible layouts',()=>{
+ assert.equal(M.solveRebuy([5,10],15,1,{5:1,10:1}).ok,false);
+ const relaxed=M.solveRebuy([5,10],15,1,{5:1,10:1},true);
+ assert.equal(relaxed.pyramid,'relaxed');assert.deepEqual(relaxed.rows.map(x=>x.count),[1,1]);
+ const single=M.solveRebuy([5,10],10,1,{5:0,10:1});
+ assert.equal(single.pyramid,'single');assert.deepEqual(single.rows.map(x=>x.denom),[10]);
+ // An exact but inverted combination is never labeled a pyramid or returned as such.
+ assert.equal(M.solveRebuy([5,10],25,1,{5:1,10:2}).ok,false);
+ assert.equal(M.solveRebuy([5,10],25,1,{5:1,10:2},true).ok,false);
 });
 test('remaining stock accounts for initial stack and several recorded rebuys',()=>{
  const initial=M.solve([5,10,20,25],2000,5,{limits:M.stockLimits({5:100,10:80,20:60,25:50},7)});
@@ -111,20 +129,32 @@ test('remaining stock accounts for initial stack and several recorded rebuys',()
  assert.ok(r.rows.every(row=>after[row.denom]===before[row.denom]-row.count));
  assert.equal(M.remainingStock({5:100},initial.rows,7)[10],undefined);
 });
-test('rebuy solver finds minimum physical chip count under finite stock',()=>{
+test('rebuy picks the widest feasible strict pyramid, or authorized relaxed pyramid, or single denomination',()=>{
  let seed=12; const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
- for(let run=0;run<100;run++){
+ for(let run=0;run<120;run++){
   const ds=M.DENOMINATIONS.filter(()=>rnd(3)>0);if(!ds.length)continue;
-  const limits=Object.fromEntries(ds.map(d=>[d,rnd(5)])),best=new Map();
-  function enumerate(i,sum,count){
-   if(i===ds.length){best.set(sum,Math.min(best.get(sum)??Infinity,count));return}
-   for(let n=0;n<=limits[ds[i]];n++)enumerate(i+1,sum+n*ds[i],count+n);
+  const limits=Object.fromEntries(ds.map(d=>[d,rnd(5)])),strictBest=new Map(),relaxedBest=new Map(),single=new Set();
+  function enumerate(i,sum,counts){
+   if(i===ds.length){
+    const used=counts.filter(c=>c>0),n=used.length;
+    if(n===1)single.add(sum);
+    if(n>1&&used.every((c,j)=>!j||used[j-1]>c))strictBest.set(sum,Math.max(strictBest.get(sum)??0,n));
+    if(n>1&&used.every((c,j)=>!j||used[j-1]>=c))relaxedBest.set(sum,Math.max(relaxedBest.get(sum)??0,n));
+    return
+   }
+   for(let n=0;n<=limits[ds[i]];n++)enumerate(i+1,sum+n*ds[i],[...counts,n]);
   }
-  enumerate(0,0,0);
-  for(let t=5;t<=300;t+=5){
-   const r=M.solveRebuy(ds,t,1,limits);
-   assert.equal(r.ok,best.has(t),JSON.stringify({ds,limits,t,r}));
-   if(r.ok){assert.equal(r.chips,best.get(t));assert.equal(r.nominal,t);assert.ok(r.rows.every(x=>x.count<=limits[x.denom]))}
+  enumerate(0,0,[]);
+  for(const allowEqual of [false,true])for(let t=5;t<=300;t+=5){
+   const r=M.solveRebuy(ds,t,1,limits,allowEqual);
+   const strict=strictBest.get(t),relaxed=allowEqual&&relaxedBest.get(t);
+   const width=strict||relaxed||(single.has(t)?1:0);
+   assert.equal(r.ok,!!width,JSON.stringify({ds,limits,t,r,allowEqual}));
+   if(r.ok){
+    assert.equal(r.rows.length,width);assert.equal(r.nominal,t);assert.equal(r.total,t);
+    assert.equal(r.pyramid,strict?'strict':relaxed?'relaxed':'single');
+    assert.ok(r.rows.every((x,i)=>x.count<=limits[x.denom]&&x.count>0&&(!i||r.rows[i-1].count-x.count>=(allowEqual?0:1))));
+   }
   }
  }
 });
