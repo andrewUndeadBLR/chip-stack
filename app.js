@@ -173,6 +173,7 @@ function renderRebuy(){
   const input=$('rebuy-amount'),output=$('rebuy-output'),statusEl=$('rebuy-status'),presets=$('rebuy-presets');
   statusEl.textContent='';statusEl.classList.remove('bad');
   renderLedger();
+  if(!playing||buy.hidden){presets.innerHTML=output.innerHTML="";return}
   if(!currentBase){
     $('rebuy-context').textContent='Сначала рассчитай точную основную раздачу.';
     presets.innerHTML='';output.innerHTML=input.value.trim()?'<p class="inventory-alert">Сумма сохранена. Расчёт появится после исправления начальной раздачи.</p>':'';return;
@@ -223,6 +224,7 @@ $('rebuy-presets').addEventListener('click',e=>{
  allowExactRebuy=false;$('rebuy-amount').value=(Number(button.dataset.rebuyCents)/100).toFixed(2).replace(/\.00$/,'').replace('.',',');renderRebuy();
 });
 $('rebuy-output').addEventListener('click',e=>{
+ if(!playing||buy.hidden)return;
  if(e.target.closest('#exact-rebuy')){allowExactRebuy=true;renderRebuy();return}
  if(!e.target.closest('#record-rebuy')||!currentBase||!rebuyPreview)return;
  if(ledger.entries.length&&ledger.key!==currentBase.key)return;
@@ -336,7 +338,7 @@ $('confirm-end').onclick=()=>{
  try{localStorage.removeItem(sessionKey)}catch{}
  playing=false;view='deal';counts={};ledger={key:null,entries:[]};saveLedger();
  setup.hidden=false;setup.inert=false;$('game').hidden=true;$('counter').hidden=true;
- $('reset').hidden=false;$('start').hidden=false;deal.hidden=false;buy.hidden=false;
+ $('reset').hidden=false;$('start').hidden=false;deal.hidden=false;buy.hidden=true;
  $('result-title').textContent='Распределение';$('all-count').previousElementSibling.textContent='На всех игроков';
  $('rebuy-title').textContent='Докупка';document.querySelector('[for="rebuy-amount"]').textContent='Сумма дополнительного взноса';
  $('rebuy-amount').value='';$('notice').textContent='';setInputs();calc();window.scrollTo(0,0);
