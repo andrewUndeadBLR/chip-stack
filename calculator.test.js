@@ -37,3 +37,52 @@ test('exhaustive small targets match brute-force for each denomination subset',(
    }
  }
 });
+test('seven players: respects inventory and leaves exact remainders',()=>{
+ const stock={5:100,10:80,20:60,25:50}, p=7, limits=M.stockLimits(stock,p);
+ const r=M.solve([5,10,20,25],2000,5,{limits});
+ assert.equal(r.ok,true);assert.equal(r.total,2000);
+ assert.ok(r.rows.every((x,i)=>x.count*p<=stock[x.denom]&&(!i||r.rows[i-1].count>x.count)));
+ assert.deepEqual(r.rows.map(x=>x.count),[14,9,7,4]);
+});
+test('reserve stacks respect the same stock constraint',()=>{
+ const stock={5:100,10:80,20:60,25:50}, p=7,reserve=1;
+ const result=M.alternatives([5,10,20,25],2000,'auto',{limits:M.stockLimits(stock,p,reserve)})[0];
+ assert.ok(result);
+ assert.ok(result.rows.every(x=>x.count*(p+reserve)<=stock[x.denom]));
+ assert.equal(result.total,2000);
+});
+test('stock parser distinguishes zero from unknown',()=>{
+ assert.equal(M.parseStock(''),null);assert.equal(M.parseStock('0'),0);assert.equal(M.parseStock('100'),100);
+ for(const s of ['-1','1.5','foo','100000'])assert.ok(Number.isNaN(M.parseStock(s)));
+ assert.deepEqual(M.stockLimits({5:'0',10:'100',20:''},7,1),{5:0,10:12});
+ assert.equal(M.stockLimits({5:'x'},7),null);
+ assert.equal(M.solve([5,10],100,1,{limits:{5:0}}).ok,false);
+});
+test('relaxed pyramid is explicit and can solve an otherwise impossible stack',()=>{
+ assert.equal(M.solve([5,10],15,1,{limits:{5:1,10:1}}).ok,false);
+ const r=M.solve([5,10],15,1,{limits:{5:1,10:1},strict:false});
+ assert.equal(r.ok,true);assert.equal(r.strict,false);assert.deepEqual(r.rows.map(x=>x.count),[1,1]);
+});
+test('bounded solver matches brute force for randomized caps and every small target',()=>{
+ let seed=42;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
+ for(let run=0;run<140;run++){
+  const ds=M.DENOMINATIONS.filter(()=>random(3)>0);if(!ds.length)continue;
+  const caps=Object.fromEntries(ds.map(d=>[d,random(9)]));
+  for(const strict of [true,false]){
+   const gap=strict?1:0, sums=new Set();
+   function enumerate(i,previous,sum){
+    if(i===ds.length){sums.add(sum);return}
+    for(let c=1;c<=Math.min(caps[ds[i]],previous-gap);c++)enumerate(i+1,c,sum+c*ds[i]);
+   }
+   enumerate(0,Infinity,0);
+   for(let t=5;t<=400;t+=5){
+    const r=M.solve(ds,t,1,{limits:caps,strict});
+    assert.equal(r.ok,sums.has(t),JSON.stringify({ds,caps,strict,t,r}));
+    if(r.ok){
+     assert.equal(r.total,t);
+     assert.ok(r.rows.every((x,i)=>x.count<=caps[x.denom]&&x.count>=1&&(!i||r.rows[i-1].count-x.count>=gap)));
+    }
+   }
+  }
+ }
+});

@@ -14,7 +14,7 @@
   // counts[i] = (n-i) + sum(q[j], j>=i), where every q[j] is a nonnegative integer.
   // The exact residual value is a sum of prefix denominations. Reachability DP
   // guarantees that no feasible strict pyramid is missed within supported bounds.
-  function solve(denoms, amountCents, rate){
+  function solveUnbounded(denoms, amountCents, rate){
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
     if(!d.length || !d.every(v=>DENOMINATIONS.includes(v))) return {ok:false,reason:'denoms'};
     if(!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>500000) return {ok:false,reason:'amount'};
@@ -60,10 +60,94 @@
     if(total!==amountCents||rows.some((r,i)=>i>0&&rows[i-1].count<=r.count)) throw new Error('Internal validation error');
     return {ok:true,rows,total, chips,rate};
   }
-  function alternatives(denoms, cents, rate){
-    return RATES.filter(r=>r!==rate).map(r=>solve(denoms,cents,r)).filter(r=>r.ok)
-      .sort((a,b)=>Math.abs(a.chips-45)-Math.abs(b.chips-45));
+  // Exact bounded pyramid. Process denominations largest to smallest.
+  // For each subtotal keep the minimum count of the last denomination:
+  // any larger count is dominated when adding the next smaller denomination.
+  // A residue scan activates each predecessor once, avoiding combinatorial search.
+  function solve(denoms, amountCents, rate, options={}){
+    const standard=solveUnbounded(denoms,amountCents,rate);
+    const d=[...new Set(denoms)].sort((a,b)=>a-b);
+    const strict=options.strict!==false, gap=strict?1:0;
+    if(['denoms','amount','rate'].includes(standard.reason)) return standard;
+    if(strict&&!standard.ok) return standard;
+    const caps=d.map(v=>Math.min(Math.floor(amountCents/(v*rate)),options.limits?.[v]??Infinity));
+    if(caps.some(v=>!Number.isSafeInteger(v)||v<0))return {ok:false,reason:'stock'};
+    if(standard.ok&&standard.rows.every((r,i)=>r.count<=caps[i]))return {...standard,strict:true};
+    const n=d.length, raw=d.map(v=>v*rate), minValue=raw.reduce((s,v,i)=>s+v*(1+gap*(n-1-i)),0);
+    if(amountCents<minValue)return {ok:false,reason:'minimum',minimum:minValue};
+    for(let i=0;i<n;i++)if(caps[i]<1+gap*(n-1-i))return {ok:false,reason:'stock'};
+    // Upper bounds tightened by monotonicity.
+    const maxCounts=caps.slice();
+    for(let i=1;i<n;i++)maxCounts[i]=Math.min(maxCounts[i],maxCounts[i-1]-gap);
+    if(maxCounts.some(v=>v<1)||raw.reduce((s,v,i)=>s+v*maxCounts[i],0)<amountCents)return {ok:false,reason:'stock'};
+    const g=raw.reduce(gcd);
+    if(amountCents%g)return {ok:false,reason:'exact',minimum:minValue};
+    const target=amountCents/g, values=raw.map(v=>v/g);
+    const states=Array(n);
+    let previous=new Int32Array(target+1).fill(-1);previous[0]=0;
+    for(let i=n-1;i>=0;i--){
+      const v=values[i],cap=maxCounts[i],current=new Int32Array(target+1).fill(-1);
+      for(let residue=0;residue<v&&residue<=target;residue++){
+        const len=Math.floor((target-residue)/v)+1;
+        const activates=new Int32Array(len).fill(-1);
+        let best=-1;
+        for(let k=0;k<len;k++){
+          const s=residue+k*v;
+          if(previous[s]>=0){
+            const need=Math.max(1,previous[s]+gap);
+            if(need<=cap&&k+need<len)activates[k+need]=Math.max(activates[k+need],k);
+          }
+          best=Math.max(best,activates[k]);
+          if(best>=0&&k-best<=cap)current[s]=k-best;
+        }
+      }
+      states[i]=current;previous=current;
+    }
+    if(states[0][target]<0)return {ok:false,reason:'stock'};
+    // Reconstruct a feasible result nearest to the unbounded pyramid where possible,
+    // rather than greedily consuming every available small chip.
+    const ideal=standard.ok?standard.rows.map(r=>r.count):d.map((_,i)=>Math.max(1,Math.round((n-i)*amountCents/raw.reduce((s,v,j)=>s+v*(n-j),0))));
+    let left=target,upper=Infinity;
+    const counts=[];
+    for(let i=0;i<n;i++){
+      const v=values[i],hi=Math.min(maxCounts[i],upper,Math.floor(left/v));
+      const center=Math.max(1,Math.min(hi,ideal[i]));
+      let chosen=-1;
+      for(let step=0;step<hi&&chosen<0;step++){
+        for(const c of step===0?[center]:[center-step,center+step]){
+          if(c<1||c>hi)continue;
+          const rem=left-c*v;
+          if(i===n-1?rem===0:states[i+1][rem]>=1&&states[i+1][rem]+gap<=c){chosen=c;break}
+        }
+      }
+      if(chosen<0)throw new Error('Internal bounded reconstruction error');
+      counts.push(chosen);left-=chosen*v;upper=chosen-gap;
+    }
+    const rows=d.map((denom,i)=>({denom,count:counts[i],unitCents:raw[i],subtotalCents:counts[i]*raw[i]}));
+    const total=rows.reduce((sum,r)=>sum+r.subtotalCents,0);
+    const chips=rows.reduce((sum,r)=>sum+r.count,0);
+    if(total!==amountCents||rows.some((r,i)=>r.count>caps[i]||r.count<1||(i&&rows[i-1].count-r.count<gap)))throw new Error('Internal bounded validation error');
+    return {ok:true,rows,total,chips,rate,strict:rows.every((r,i)=>!i||rows[i-1].count>r.count)};
   }
-  const api={DENOMINATIONS,RATES,parseMoney,solve,alternatives};
+  function alternatives(denoms,cents,rate,options={}){
+    return RATES.filter(r=>r!==rate).map(r=>solve(denoms,cents,r,options)).filter(r=>r.ok)
+      .sort((a,b)=>Math.abs(a.chips-45)-Math.abs(b.chips-45)||a.rate-b.rate);
+  }
+  function parseStock(s){
+    if(s==null||String(s).trim()==='')return null;
+    if(!/^\d+$/.test(String(s).trim()))return NaN;
+    const n=Number(s);
+    return Number.isSafeInteger(n)&&n>=0&&n<=99999?n:NaN;
+  }
+  function stockLimits(stock,players,reserve=0){
+    const limits={};
+    for(const d of DENOMINATIONS){
+      const available=parseStock(stock?.[d]);
+      if(Number.isNaN(available))return null;
+      if(available!==null)limits[d]=Math.floor(available/(players+reserve));
+    }
+    return limits;
+  }
+  const api={DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,alternatives};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

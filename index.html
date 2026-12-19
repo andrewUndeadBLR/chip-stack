@@ -27,7 +27,14 @@
     <div class="field"><label for="buyin">Взнос на игрока</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" maxlength="8" autocomplete="off"><span>₾ GEL</span></div></div>
   </div>
   <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери все номиналы, которые будут использоваться.</p><div id="denoms" class="chips"></div></fieldset>
+  <details class="inventory" open>
+    <summary><span>Мой набор фишек</span><span id="inventory-summary" class="inventory-summary"></span></summary>
+    <p class="muted small">Укажи общее количество фишек каждого номинала в наборе. Пустое поле означает, что запас неизвестен; 0 — фишек нет.</p>
+    <div id="inventory-fields" class="inventory-grid"></div>
+    <div class="reserve-row"><div><label for="reserve">Резервных стеков</label><p class="muted small">Оставить такие же стеки для новых игроков или повторных взносов.</p></div><input id="reserve" type="number" min="0" max="10" step="1" inputmode="numeric" value="0"></div>
+  </details>
   <div class="rate-block"><label for="rate">Цена 1 единицы номинала</label><select id="rate">
+    <option value="auto">Авто — подобрать подходящий масштаб</option>
     <option value="1">1 тетри (фишка 5 = 0,05 ₾)</option>
     <option value="2">2 тетри (фишка 5 = 0,10 ₾)</option>
     <option value="5">5 тетри (фишка 5 = 0,25 ₾)</option>
@@ -36,13 +43,14 @@
     <option value="50">50 тетри (фишка 5 = 2,50 ₾)</option>
     <option value="100">1 лари (фишка 5 = 5,00 ₾)</option>
   </select><p id="rate-help" class="muted small"></p></div>
+  <label class="equal-option"><input id="allow-equal" type="checkbox"><span>Если строгая пирамида невозможна, разрешить равное количество соседних номиналов.</span></label>
 </section>
 <section class="panel result" aria-labelledby="result-title" aria-live="polite">
   <div class="section-head"><h2 id="result-title">Распределение</h2><span id="status" class="status"></span></div>
   <div id="summary" class="summary"><div><span>Общий банк</span><strong id="bank">—</strong></div><div><span>На игрока</span><strong id="stack">—</strong></div><div><span>Всего фишек</span><strong id="chips-total">—</strong></div></div>
   <div id="output"></div>
 </section>
-<footer><span>Расчёт выполняется на устройстве.</span><button id="reset" type="button">Сбросить настройки</button></footer>
+<footer><span>Расчёт выполняется на устройстве.</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="install-dialog">
   <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
