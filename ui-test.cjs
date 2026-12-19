@@ -1,0 +1,42 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+(async()=>{
+ const server=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore'});
+ let browser;
+ try{
+  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {}),args:['--no-sandbox']});
+  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+  const page=await context.newPage(); const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:8765/');
+  await page.getByText('✓ Сумма точная', {exact:true}).waitFor();
+  assert.equal(await page.locator('#bank').innerText(),'100,00 ₾');
+  assert.equal(await page.locator('#stack').innerText(),'20,00 ₾');
+  assert.equal(await page.locator('#chips-total').innerText(),'205');
+  await page.screenshot({path:'../mobile-preview.png',fullPage:true});
+  await page.getByRole('button',{name:'Увеличить число игроков'}).click();
+  assert.equal(await page.locator('#bank').innerText(),'120,00 ₾');
+  await page.locator('#buyin').fill('20,25');
+  await page.getByText('✓ Сумма точная', {exact:true}).waitFor();
+  assert.equal(await page.locator('#stack').innerText(),'20,25 ₾');
+  await page.locator('#buyin').fill('0');
+  await page.getByText('Проверь взнос').waitFor();
+  await page.locator('#buyin').fill('20');
+  await page.reload();
+  assert.equal(await page.locator('#players').inputValue(),'6');
+  await page.locator('#reset').click();
+  assert.equal(await page.locator('#players').inputValue(),'5');
+  await page.locator('#rate').selectOption('100');
+  await page.getByText('Нет точного распределения').waitFor();
+  await page.locator('.suggest').first().click();
+  await page.getByText('✓ Сумма точная').waitFor();
+  await page.locator('#reset').click();
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready; if(!navigator.serviceWorker.controller) await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));});
+  await context.setOffline(true);await page.reload();
+  await page.getByText('✓ Сумма точная').waitFor();
+  await page.locator('#players').fill('8');
+  assert.equal(await page.locator('#bank').innerText(),'160,00 ₾');
+  assert.deepEqual(errors,[]);
+  console.log('PASS: default totals, mobile render, controls, decimal input, invalid input, persisted settings, reset, alternative, service-worker offline reload.');
+ }finally{await browser?.close();server.kill()}
+})().catch(e=>{console.error(e);process.exitCode=1});
