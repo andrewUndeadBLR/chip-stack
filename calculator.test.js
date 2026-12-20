@@ -205,11 +205,11 @@ test('seven players, 80 each: scale half and reproduce the full stack',()=>{
  const limits=M.remainingStock(stock,base.rows,7);
  assert.deepEqual(Object.values(limits),[17,24,31,38,52]);
  const half=M.solveRebuy(d,1000,2,limits,false,base.rows);
- assert.deepEqual(half.rows.map(r=>r.count),[9,8,5,3,1]);
- assert.equal(half.nominal,500);assert.equal(half.chips,26);
+ assert.deepEqual(half.rows.map(r=>[r.denom,r.count]),[[10,5],[25,4],[50,3],[100,2]]);
+ assert.equal(half.nominal,500);assert.equal(half.chips,14);
  assert.deepEqual(M.solveRebuy(d,2000,2,limits,false,base.rows).rows,base.rows);
  const after=M.remainingStock(stock,base.rows,7,[half]);
- assert.equal(after[5],8);
+ assert.equal(after[5],17);
  for(const amount of [1000,2000]){
  const next=M.solveRebuy(d,amount,2,after,false,base.rows);
  assert.ok(next.ok);assert.equal(M.nominalTotal(next.rows)*2,amount);
@@ -287,4 +287,39 @@ test('automatic selection changes rate to respect inventory before relaxing',()=
  assert.equal(M.autoStack(d,3500,{5:0}).ok,false);
  assert.equal(M.autoStack([5,10],15,{5:1,10:1}).ok,false);
  assert.equal(M.autoStack([5,10],15,{5:1,10:1},true).strict,false);
+});
+test('reject misplaced spaces while keeping valid pasted currency groups',()=>{
+ for(const s of ['2 0','1 2','2 0 0','1 0,5 0','1  000','10,2 5'])assert.equal(M.parseMoney(s),null);
+ for(const s of ['1 000,25','1\u00a0000,25','1\u202f000,25'])assert.equal(M.parseMoney(s),100025);
+});
+test('rebuy compares subsets including larger denominations',()=>{
+ const d=[5,15,20,100],b=M.autoStack(d,3500,{5:11,15:11,20:11,100:11},true);
+ const r=M.issue(b.rows,1750,b.rate,{5:38,15:52,20:59,100:66});
+ assert.equal(r.chips,10);assert.equal(r.total,1750);
+ assert.deepEqual(r.rows.map(x=>[x.denom,x.count]),[[5,6],[15,3],[100,1]]);
+});
+test('exact non-pyramid issue is available without a second calculation',()=>{
+ const b=M.autoStack([5,15],1000,{5:13,15:13},true);
+ const r=M.issue(b.rows,500,b.rate,{5:2,15:26});
+ assert.equal(r.pyramid,'exact');assert.equal(r.total,500);
+ assert.deepEqual(r.rows.map(x=>x.count),[2,6]);
+});
+test('presets use nearest reachable values and disappear for depleted stock',()=>{
+ const b=M.autoStack(M.DENOMINATIONS,2025,{},true);
+ const presets=M.rebuyPresets(b.rows,2025,b.rate,{});
+ assert.deepEqual(presets,[505,1010,1520,2025]);
+ for(const amount of presets)assert.equal(M.issue(b.rows,amount,b.rate,{}).total,amount);
+ assert.deepEqual(M.rebuyPresets([{denom:5}],2000,2,{5:0}),[]);
+});
+test('bounded presets match independent enumeration for every denomination set',()=>{
+ for(let mask=1;mask<128;mask++){
+  const d=M.DENOMINATIONS.filter((_,i)=>mask>>i&1),limits={},sums=new Set([0]);
+  for(const x of d){
+   limits[x]=(x+mask)%4;
+   for(const s of [...sums])for(let k=1;k<=limits[x];k++)if(s+x*k*5<=2000)sums.add(s+x*k*5);
+  }
+  const values=[...sums].filter(Boolean).sort((a,b)=>a-b);
+  const expected=[...new Set([500,1000,1500,2000].map(c=>values.reduce((a,b)=>Math.abs(b-c)<Math.abs(a-c)?b:a,Infinity)).filter(Number.isFinite))];
+  assert.deepEqual(M.rebuyPresets(d.map(denom=>({denom})),2000,5,limits),expected);
+ }
 });

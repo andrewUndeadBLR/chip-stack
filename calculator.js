@@ -4,7 +4,9 @@
   const RATES = [1,2,5,10,20,50,100];
   const gcd = (a,b) => b ? gcd(b,a%b) : a;
   function parseMoney(s){
-    const v=String(s).trim().replace(/[ \u00a0\u202f]/g,'').replace(',', '.');
+    const raw=String(s).trim();
+    if(/[ \u00a0\u202f]/.test(raw)&&!/^\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d{0,2})?$/.test(raw))return null;
+    const v=raw.replace(/[ \u00a0\u202f]/g,'').replace(',', '.');
     if(!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(v)) return null;
     const [whole,frac='']=v.split('.');
     const cents=Number(whole)*100+Number(frac.padEnd(2,'0'));
@@ -252,20 +254,79 @@
         strict:baseRows.every((r,i)=>!i||baseRows[i-1].count>r.count),
         rows:baseRows.map(({denom,count})=>({denom,count,unitCents:denom*rate,subtotalCents:denom*rate*count}))});
     }
+    // Include omitted denominations in the error against the scaled opening stack.
+    const baseChips=baseRows.reduce((n,r)=>n+r.count,0);
+    const ratio=baseChips?amountCents/(nominalTotal(baseRows)*rate):0;
+    const target=baseChips*ratio;
+    let best=null,bestScore=Infinity;
+    const consider=r=>{
+      const error=baseRows.reduce((sum,row)=>{
+        const count=r.rows.find(x=>x.denom===row.denom)?.count??0;
+        return sum+(count-ratio*row.count)**2;
+      },0);
+      const score=error+0.5*(r.chips-target)**2;
+      if(score<bestScore){best=r;bestScore=score}
+    };
     for(const strict of allowEqual?[true,false]:[true]){
       for(const subset of subsets){
+        if(best&&baseRows.reduce((sum,x)=>sum+(subset.includes(x.denom)?0:(x.count*ratio)**2),0)>=bestScore)continue;
         const r=solveFeasible(subset,amountCents,rate,{limits:caps,strict});
-        if(r.ok)return finish(baseRows.length?fitStack(r,baseRows,caps,strict):r);
+        if(!r.ok)continue;
+        if(!baseChips)return finish(r);
+        consider(fitStack(r,baseRows,caps,strict));
       }
+      if(best&&(ratio>=1||best.chips<=baseChips))return finish(best);
     }
-    // A single denomination is an exact fallback, not a pyramid.
     for(const denom of available){
       const r=solve([denom],amountCents,rate,{limits:caps});
-      if(r.ok)return finish(r);
+      if(!r.ok)continue;
+      if(!baseChips)return finish(r);
+      consider(r);
     }
-    return {ok:false,reason:'pyramid'};
+    if(best&&ratio<1&&best.chips>baseChips){
+      // Prove whether a smaller exact issue exists before exceeding the opening count.
+      const compact=solveExactChange(d,amountCents,rate,caps);
+      if(compact.ok&&compact.chips<best.chips){
+        if(compact.rows.every((x,i)=>!i||compact.rows[i-1].count-x.count>=(allowEqual?0:1)))
+          return finish({...compact,strict:compact.rows.every((x,i)=>!i||compact.rows[i-1].count>x.count)});
+        if(allowEqual)return compact;
+      }
+    }
+    return best?finish(best):{ok:false,reason:'pyramid'};
   }
-  // Exact change when a pyramid is impossible: offered only after explicit choice.
+  // Bounded reachability, in multiples of the smallest monetary step.
+  function rebuyPresets(rows,cents,rate,limits){
+    const step=rows.map(x=>x.denom*rate).reduce(gcd);
+    const max=Math.floor(cents/step);
+    const left=new Int32Array(max+1).fill(-1);
+    left[0]=0;
+    for(const {denom} of rows){
+      const value=denom*rate/step,cap=limits[denom]??max;
+      for(let i=0;i<=max;i++){
+        if(left[i]>=0)left[i]=cap;
+        else if(i>=value&&left[i-value]>0)left[i]=left[i-value]-1;
+      }
+    }
+    const choices=new Set();
+    for(const quarter of [1,2,3,4]){
+      let nearest=0,distance=Infinity;
+      for(let i=1;i<=max;i++){
+        if(left[i]<0)continue;
+        const gap=Math.abs(4*i*step-quarter*cents);
+        if(gap<distance){nearest=i*step;distance=gap}
+      }
+      if(nearest)choices.add(nearest);
+    }
+    return [...choices];
+  }
+  function issue(rows,cents,rate,limits){
+    const d=rows.map(x=>x.denom);
+    const r=solveRebuy(d,cents,rate,limits,true,rows);
+    if(r.ok||r.reason!=='pyramid')return r;
+    const exact=solveExactChange(d,cents,rate,limits);
+    return exact.ok?exact:r;
+  }
+  // Exact change with the fewest possible chips.
   function solveExactChange(denoms,amountCents,rate,limits={}){
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
     if(!d.length||!d.every(v=>DENOMINATIONS.includes(v))||!RATES.includes(rate)||!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>500000)return {ok:false};
@@ -325,6 +386,6 @@
     }
     return {ok:true,nominal,chips,cents:nominal*base.rate};
   }
-  const api={gameTotals,stackValue,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={issue,rebuyPresets,gameTotals,stackValue,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
