@@ -1,7 +1,7 @@
 'use strict';
 const M=window.PokerMath, $=id=>document.getElementById(id);
 const colors={5:'#d8d7cc',10:'#b8484c',15:'#477fb4',20:'#3f996e',25:'#8e66af',50:'#c4903a',100:'#343838'};
-const defaults={players:'7',buyin:'20',denoms:[5,10,20,25],stock:{},allowEqual:false};
+const defaults={players:'7',buyin:'20',denoms:[5,10,20,25],stock:{}};
 const storeKey='chip-stack-settings-v1';
 let config={...defaults,denoms:[...defaults.denoms],stock:{}};
 let actions=[];
@@ -22,14 +22,14 @@ try{
   if(saved && typeof saved==='object'){
     const d=Array.isArray(saved.denoms)?saved.denoms.filter(v=>M.DENOMINATIONS.includes(v)):defaults.denoms;
     const stock={};for(const v of M.DENOMINATIONS)if(saved.stock?.[v]!=null)stock[v]=String(saved.stock[v]);
-    config={players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,allowEqual:saved.allowEqual===true};
+    config={players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock};
   }
 }catch{}
 const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(c/100)+'\u00a0₾';
 const number=n=>new Intl.NumberFormat('ru-RU').format(n);
 function chipHTML(d){return '<span class="chip" style="--chip-color:'+colors[d]+';--chip-text:'+(d===5?'#1a2824':'#fff')+'">'+d+'</span>'}
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(config))}catch{}}
-function setInputs(){$('players').value=config.players;$('buyin').value=config.buyin;$('allow-equal').checked=config.allowEqual;renderChips();renderStock()}
+function setInputs(){$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock()}
 function renderChips(){
   $('denoms').innerHTML=M.DENOMINATIONS.map(d=>'<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+config.denoms.includes(d)+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(config.denoms.includes(d)?'✓':'—')+'</span></button>').join('');
 }
@@ -82,25 +82,21 @@ function calc(){
   const limits=M.stockLimits(config.stock,p);
   if(!limits)return error('Проверь запасы','Укажи целое число от 0 до 99 999 или оставь поле пустым.');
   const specified=config.denoms.some(d=>limits[d]!=null);
-  const r=M.autoStack(config.denoms,cents,limits,config.allowEqual);
+  const r=M.autoStack(config.denoms,cents,limits,true);
   if(!r.ok){
     const suggestions=[];
     // Offer omitting a single denomination only if it really solves the problem.
     if(config.denoms.length>1){
-      const removals=config.denoms.map(d=>({d,result:M.autoStack(config.denoms.filter(x=>x!==d),cents,limits,false)})).filter(o=>o.result.ok).sort((a,b)=>Math.abs(a.result.chips-45)-Math.abs(b.result.chips-45));
+      const removals=config.denoms.map(d=>({d,result:M.autoStack(config.denoms.filter(x=>x!==d),cents,limits,true)})).filter(o=>o.result.ok).sort((a,b)=>Math.abs(a.result.chips-45)-Math.abs(b.result.chips-45));
       for(const o of removals.slice(0,2))suggestions.push({remove:o.d,label:'Исключить номинал '+o.d+' · '+o.result.chips+' фишек на игрока'});
     }
     // If several denominations have run out, offer a valid subset in one step.
     if(config.denoms.length>1&&!suggestions.some(o=>o.remove!=null)){
       const usable=config.denoms.filter(d=>limits[d]!==0);
       if(usable.length>0&&usable.length<config.denoms.length){
-        const candidate=M.autoStack(usable,cents,limits,config.allowEqual);
+        const candidate=M.autoStack(usable,cents,limits,true);
         if(candidate.ok)suggestions.push({denoms:usable,label:'Использовать доступные номиналы: '+usable.join(', ')+' · '+candidate.chips+' фишек на игрока'});
       }
-    }
-    if(!config.allowEqual){
-      const relaxed=M.autoStack(config.denoms,cents,limits,true);
-      if(relaxed.ok)suggestions.push({equal:true,label:'Допустить равное количество соседних номиналов · '+relaxed.chips+' фишек'});
     }
     const detail=specified?'С имеющимися запасами не получается собрать одинаковые стеки на точную сумму. Проверь запасы или измени набор номиналов.':'Для этой суммы не нашлось подходящей пирамиды. Измени набор номиналов или взнос.';
     return error('Нет точного распределения',detail,suggestions);
@@ -131,7 +127,8 @@ function renderDistribution(){
       '<td>'+countHTML(row,max,true)+'</td><td class="all-quantity"><strong class="quantity">'+number(row.count*p)+'</strong></td>'+
       '<td class="stock-remaining'+(limits[row.denom]<0?' negative':'')+'">'+(limits[row.denom]==null?'—':number(limits[row.denom]))+'</td></tr>').join('')+
     '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(chips*p)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
-    '<p class="result-note">'+(rows.length===1?'Используется один номинал.':b.strict!==false?'Строгая пирамида.':'Мягкая пирамида: соседние номиналы могут иметь одинаковое количество.')+(entries.length?' Остаток учитывает все выдачи.':'')+'</p>'+
+    (rows.length===1?'<p class="result-note">Используется один номинал.</p>':'')+
+    (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
     (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'')+
     (allKnown?'':'<p class="inventory-alert">Прочерк означает, что запас не указан.</p>');
 }
@@ -180,10 +177,10 @@ function renderRebuy(){
   const limits=M.remainingStock(config.stock,b.rows,b.p,entries);
   if(!limits){output.innerHTML='<div class="error">Проверь запасы фишек.</div>';return}
   const denoms=b.rows.map(row=>row.denom);
-  const r=allowExactRebuy?M.solveExactChange(denoms,amount,b.rate,limits):M.solveRebuy(denoms,amount,b.rate,limits,config.allowEqual,b.rows);
+  const r=allowExactRebuy?M.solveExactChange(denoms,amount,b.rate,limits):M.solveRebuy(denoms,amount,b.rate,limits,true,b.rows);
   if(!r.ok){
     statusEl.textContent='Нет точной суммы';statusEl.classList.add('bad');
-    const msg=r.reason==='step'?'При текущем курсе сумма должна быть кратна '+money(r.step)+'.':r.reason==='stock'?'Проверь количество уже выданных фишек и запасы набора.':'Не удалось набрать эту сумму пирамидой из оставшихся фишек. Попробуй другую сумму'+(!config.allowEqual?' или разреши равное количество соседних номиналов в настройках.':'.')+' Курс игры не изменяется.';
+    const msg=r.reason==='step'?'При текущем курсе сумма должна быть кратна '+money(r.step)+'.':r.reason==='stock'?'Проверь количество уже выданных фишек и запасы набора.':'Не удалось набрать эту сумму пирамидой из оставшихся фишек. Попробуй другую сумму. Курс игры не изменяется.';
     const exact=!allowExactRebuy&&M.solveExactChange(denoms,amount,b.rate,limits).ok;
     output.innerHTML='<div class="error"><strong>Нет подходящей пирамиды</strong><p>'+msg+'</p></div>'+
       (exact?'<button type="button" class="suggest" id="exact-rebuy">Показать точную докупку без пирамиды</button>':'');return;
@@ -198,7 +195,9 @@ function renderRebuy(){
     '<table class="result-table rebuy-table'+(stockColumn?' with-stock':'')+'"><thead><tr><th scope="col">Фишка</th><th scope="col">Выдать<span class="th-unit">шт.</span></th><th scope="col">Сумма</th>'+(stockColumn?'<th scope="col">Остаток<span class="th-unit">шт.</span></th>':'')+'</tr></thead><tbody>'+
     r.rows.map(row=>'<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td><td>'+countHTML(row,max,false)+'</td><td class="cell-amount">'+money(row.subtotalCents)+'</td>'+(stockColumn?'<td class="stock-remaining">'+(limits[row.denom]==null?'—':number(limits[row.denom]-row.count))+'</td>':'')+'</tr>').join('')+
     '</tbody><tfoot><tr><td>Итого</td><td>'+number(r.chips)+' шт.</td><td class="cell-amount">'+money(r.total)+'</td>'+(stockColumn?'<td>—</td>':'')+'</tr></tfoot></table>' +
-    '<p class="rebuy-note">'+(r.pyramid==='exact'?'Точная выдача без пирамиды — выбрана вручную.':r.pyramid==='single'?'Точная сумма доступна одним номиналом; пирамиду составить не удалось.':r.pyramid==='relaxed'?'Мягкая пирамида: соседние номиналы могут иметь одинаковое количество.':'Строгая пирамида.')+(r.omitted.length?' Без номиналов: '+r.omitted.join(', ')+'.':'')+'</p>'+
+    (r.pyramid==='exact'?'<p class="rebuy-note">Точная выдача без пирамиды выбрана вручную.</p>':'')+
+    (r.pyramid==='single'?'<p class="rebuy-note">Сумму можно выдать одним номиналом.</p>':'')+
+    (r.omitted.length?'<p class="rebuy-note">Без номиналов '+r.omitted.join(', ')+'.</p>':'')+
     (!allKnown?'<p class="inventory-alert">Не все запасы указаны. Проверь наличие фишек перед выдачей.</p>':'')+
     (mismatch?'<p class="inventory-alert">Для учёта этой докупки сначала верни прежнюю раскладку или очисти учёт предыдущей игры.</p>':'')+
     '<button type="button" class="primary-action" id="record-rebuy"'+(mismatch?' disabled':'')+'>'+(view==='join'?'Добавить игрока за '+money(r.total):'Учесть докупку в банке')+'</button>';
@@ -233,12 +232,10 @@ $('output').addEventListener('click',e=>{
   const a=actions[Number(b.dataset.action)];if(!a)return;
   if(a.remove!=null)config.denoms=config.denoms.filter(d=>d!==a.remove);
   if(a.denoms)config.denoms=a.denoms;
-  if(a.equal)config.allowEqual=true;
   setInputs();calc();
 });
 $('players').addEventListener('input',()=>{config.players=$('players').value;calc()});
 $('buyin').addEventListener('input',()=>{config.buyin=$('buyin').value;calc()});
-$('allow-equal').addEventListener('change',()=>{config.allowEqual=$('allow-equal').checked;calc()});
 for(const [id,delta] of [['minus',-1],['plus',1]])$(id).addEventListener('click',()=>{config.players=String(Math.min(30,Math.max(1,(Number(config.players)||1)+delta)));$('players').value=config.players;calc()});
 // Keep saved chip inventory even when resetting game settings.
 $('reset').addEventListener('click',()=>{config={...defaults,denoms:[...defaults.denoms],stock:config.stock};setInputs();calc()});
@@ -329,7 +326,7 @@ $('confirm-end').onclick=()=>{
 let saved=null;
 try{saved=JSON.parse(localStorage.getItem(sessionKey))}catch{}
 if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)){
- config=saved.config;delete config.reserve;delete config.rate;
+ config=saved.config;delete config.reserve;delete config.rate;delete config.allowEqual;
  currentBase=saved.base;ledger=saved.ledger;counts=saved.counts||{};
  setInputs();openGame(['join','rebuy','count'].includes(saved.view)?saved.view:'deal');
 }else{setInputs();calc()}
