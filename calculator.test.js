@@ -245,7 +245,7 @@ test('stack value validates physical counts against issued chips and uses game r
 
 test('25 GEL, seven players: spread the extra value across denominations',()=>{
  const d=[5,10,15,20,25,50,100];
- const r=M.alternatives(d,2500,'auto')[0];
+ const r=M.solve(d,2500,2);
  assert.equal(r.rate,2);
  assert.equal(r.chips*7,469);
  assert.equal(r.rows.reduce((s,x)=>s+x.denom*x.count,0),1250);
@@ -253,4 +253,17 @@ test('25 GEL, seven players: spread the extra value across denominations',()=>{
  const limited=M.solve(d,2500,2,{limits:{5:14}});
  assert.ok(limited.ok && limited.rows[0].count<=14);
  assert.equal(M.nominalTotal(limited.rows),1250);
+});
+
+test('fixed 2 tetri rate scales opening stacks and rebuys proportionally',()=>{
+ for(const d of [M.DENOMINATIONS,[5,10,20,25],[5,10,25,50,100]]){
+  for(const gel of [20,25,30,35,40,50,100]){
+   const base=M.solve(d,gel*100,2);
+   assert.equal(M.nominalTotal(base.rows),gel*50);
+   const half=M.solveRebuy(d,gel*50,base.rate,{},false,base.rows);
+   assert.equal(half.nominal,gel*25);
+  }
+ }
+ assert.equal(M.solve(M.DENOMINATIONS,3500,2,{limits:{5:10}}).ok,false);
+ assert.equal(M.nominalTotal(M.solve(M.DENOMINATIONS,3500,5).rows),700);
 });

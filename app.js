@@ -1,7 +1,7 @@
 'use strict';
 const M=window.PokerMath, $=id=>document.getElementById(id);
 const colors={5:'#d8d7cc',10:'#b8484c',15:'#477fb4',20:'#3f996e',25:'#8e66af',50:'#c4903a',100:'#343838'};
-const defaults={players:'7',buyin:'20',rate:'auto',denoms:[5,10,20,25],stock:{},allowEqual:false};
+const defaults={players:'7',buyin:'20',rate:2,denoms:[5,10,20,25],stock:{},allowEqual:false};
 const storeKey='chip-stack-settings-v1';
 let config={...defaults,denoms:[...defaults.denoms],stock:{}};
 let actions=[];
@@ -22,7 +22,7 @@ try{
   if(saved && typeof saved==='object'){
     const d=Array.isArray(saved.denoms)?saved.denoms.filter(v=>M.DENOMINATIONS.includes(v)):defaults.denoms;
     const stock={};for(const v of M.DENOMINATIONS)if(saved.stock?.[v]!=null)stock[v]=String(saved.stock[v]);
-    config={players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),rate:saved.rate==='auto'||M.RATES.includes(saved.rate)?saved.rate:defaults.rate,denoms:d,stock,allowEqual:saved.allowEqual===true};
+    config={players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),rate:M.RATES.includes(saved.rate)?saved.rate:defaults.rate,denoms:d,stock,allowEqual:saved.allowEqual===true};
   }
 }catch{}
 const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(c/100)+'\u00a0₾';
@@ -70,7 +70,7 @@ function error(title,message,options=[]){
 }
 function compute(denoms,cents,rate,limits,allowEqual){
   const options={limits,strict:true};
-  const find=(o)=>rate==='auto'?M.alternatives(denoms,cents,'auto',o)[0]??{ok:false,reason:'stock'}:M.solve(denoms,cents,rate,o);
+  const find=(o)=>M.solve(denoms,cents,rate,o);
   const r=find(options);
   if(r.ok||!allowEqual)return r;
   return find({limits,strict:false});
@@ -79,7 +79,7 @@ function calc(){
   if(playing)return;
   save();actions=[];allowExactRebuy=false;
   const p=Number(config.players), cents=M.parseMoney(config.buyin), rate=config.rate;
-  $('rate-help').textContent=rate==='auto'?'Калькулятор выбирает из доступных масштабов тот, который даёт точную сумму и раскладку, близкую к 45 фишкам на игрока.':'Номинал 5 = '+money(5*rate)+', номинал 100 = '+money(100*rate)+'.';
+  $('rate-help').textContent='1 ₾ = '+number(100/rate)+' ед. номинала. Курс меняется только вручную.';
   const playerValid=Number.isInteger(p)&&p>=1&&p<=30;
   $('bank').textContent=playerValid&&cents?money(cents*p):'—';
   $('minus').disabled=!playerValid||p<=1;$('plus').disabled=!playerValid||p>=30;
@@ -93,9 +93,7 @@ function calc(){
   if(!r.ok){
     const suggestions=[];
     const options={limits,strict:true};
-    if(rate!=='auto'){
-      for(const alt of M.alternatives(config.denoms,cents,rate,options).slice(0,3))suggestions.push({rate:alt.rate,label:'Цена единицы: '+money(alt.rate)+' · '+alt.chips+' фишек на игрока'});
-    }
+    for(const alt of M.alternatives(config.denoms,cents,rate,options).slice(0,3))suggestions.push({rate:alt.rate,label:'Изменить курс на '+money(alt.rate)+' за единицу · '+alt.chips+' фишек на игрока'});
     // Offer omitting a single denomination only if it really solves the problem.
     if(config.denoms.length>1){
       const removals=config.denoms.map(d=>({d,result:compute(config.denoms.filter(x=>x!==d),cents,rate,limits,false)})).filter(o=>o.result.ok).sort((a,b)=>Math.abs(a.result.chips-45)-Math.abs(b.result.chips-45));
@@ -122,7 +120,6 @@ function calc(){
   $('per-player-count').textContent=number(r.chips)+' шт.';
   $('all-count').textContent=number(r.chips*p)+' шт.';
   currentBase={p,cents,rate:r.rate,rows:r.rows,nominal,chips:r.chips,strict:r.strict,key:JSON.stringify([p,cents,r.rate,r.rows.map(row=>[row.denom,row.count])])};
-  if(rate==='auto')$('rate-help').textContent='Подобрано: 1 единица = '+money(r.rate)+' (фишка 5 = '+money(r.rate*5)+').';
   renderDistribution();
   renderRebuy();
 }
@@ -250,7 +247,7 @@ $('output').addEventListener('click',e=>{
 });
 $('players').addEventListener('input',()=>{config.players=$('players').value;calc()});
 $('buyin').addEventListener('input',()=>{config.buyin=$('buyin').value;calc()});
-$('rate').addEventListener('change',()=>{config.rate=$('rate').value==='auto'?'auto':Number($('rate').value);calc()});
+$('rate').addEventListener('change',()=>{config.rate=Number($('rate').value);calc()});
 $('allow-equal').addEventListener('change',()=>{config.allowEqual=$('allow-equal').checked;calc()});
 for(const [id,delta] of [['minus',-1],['plus',1]])$(id).addEventListener('click',()=>{config.players=String(Math.min(30,Math.max(1,(Number(config.players)||1)+delta)));$('players').value=config.players;calc()});
 // Keep saved chip inventory even when resetting game settings.
@@ -341,6 +338,8 @@ $('confirm-end').onclick=()=>{
 let saved=null;
 try{saved=JSON.parse(localStorage.getItem(sessionKey))}catch{}
 if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)){
- config=saved.config;delete config.reserve;currentBase=saved.base;ledger=saved.ledger;counts=saved.counts||{};
+ config=saved.config;delete config.reserve;
+ if(!M.RATES.includes(config.rate))config.rate=defaults.rate;
+ currentBase=saved.base;ledger=saved.ledger;counts=saved.counts||{};
  setInputs();openGame(['join','rebuy','count'].includes(saved.view)?saved.view:'deal');
 }else{setInputs();calc()}

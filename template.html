@@ -44,9 +44,8 @@
     <div id="inventory-fields" class="inventory-grid"></div>
   </details>
   <div class="rate-block"><label for="rate">Цена 1 единицы номинала</label><select id="rate">
-    <option value="auto">Авто — подобрать подходящий масштаб</option>
     <option value="1">1 тетри (фишка 5 = 0,05 ₾)</option>
-    <option value="2">2 тетри (фишка 5 = 0,10 ₾)</option>
+    <option value="2" selected>2 тетри (фишка 5 = 0,10 ₾)</option>
     <option value="5">5 тетри (фишка 5 = 0,25 ₾)</option>
     <option value="10">10 тетри (фишка 5 = 0,50 ₾)</option>
     <option value="20">20 тетри (фишка 5 = 1,00 ₾)</option>
@@ -78,7 +77,7 @@
 </section>
 <section class="panel" id="history" hidden><div id="rebuy-ledger"></div></section>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Текущая история выдач и подсчёт стека будут очищены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить историю</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v7.3</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v7.4</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="install-dialog">
   <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
