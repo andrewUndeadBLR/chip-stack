@@ -35,7 +35,7 @@ footer{display:flex;justify-content:space-between;gap:8px;color:var(--muted);fon
 dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:24px}dialog::backdrop{background:#0009}dialog h2{padding-right:25px}dialog p{margin:12px 0;font-size:14px;color:var(--muted)}.close{position:absolute;right:12px;top:9px;background:transparent;border:0;font-size:24px}
 @media(max-width:430px){.shell{padding-left:12px;padding-right:12px}.panel{padding:16px}.chips{grid-template-columns:repeat(4,1fr);gap:8px}.chip{width:44px;height:44px}.chip-select{padding:8px 0 4px}.denom-cell{flex-direction:column;gap:4px;align-items:flex-start}.result-table th:first-child{width:20%}.result-table th:nth-child(2){width:31%}}
 @media(min-width:540px){.panel{padding:24px}.chip{width:50px;height:50px;font-size:15px}.result-table .chip{width:40px;height:40px}}
-.inventory{margin:0 0 21px;padding:15px;border:1px solid var(--line);border-radius:15px;background:#102a24}.inventory summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;font-weight:750;font-size:15px;list-style:none}.inventory summary::-webkit-details-marker{display:none}.inventory summary::after{content:'⌄';font-size:18px;color:var(--accent);line-height:1}.inventory[open] summary::after{transform:rotate(180deg)}.inventory-summary{color:var(--muted);font-size:11px;font-weight:600;margin-left:auto;text-align:right}.inventory[open]>p{margin:10px 0 12px}.inventory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stock-field{display:flex;align-items:center;gap:7px;min-width:0;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.stock-field .chip{width:33px;height:33px;font-size:10px;border-width:3px}.stock-field label{margin:0;flex-shrink:0}.stock-field input{width:100%;min-width:0;text-align:right;font-weight:750;font-size:16px;padding:9px 2px}.stock-field input::placeholder{color:var(--muted);font-weight:400}.stock-field .stock-unit{font-size:11px;color:var(--muted)}.stock-field.unselected{opacity:.7}.stock-field.invalid{border-color:var(--err)}.reserve-row{display:flex;align-items:center;gap:12px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}.reserve-row>div{flex:1}.reserve-row label{margin:0 0 3px}.reserve-row input{flex:0 0 62px;width:62px;text-align:center;font-size:17px;font-weight:750;background:var(--panel);border:1px solid var(--line);padding:10px 6px;border-radius:10px}.equal-option{display:flex;align-items:flex-start;gap:9px;margin:17px 0 0;font-weight:400;font-size:13px;color:var(--muted)}.equal-option input{flex:none;width:18px;height:18px;margin:1px 0;accent-color:var(--accent)}.result-table.with-stock th:first-child{width:21%}.result-table.with-stock th:nth-child(2){width:27%}.result-table.with-stock td:not(:first-child){font-size:12px}.result-table.with-stock td strong{font-size:14px}.reserve-label{display:block;color:var(--muted);font-size:10px;line-height:1.15;margin-top:3px}.rate-note{font-size:12px;color:var(--muted);margin-bottom:12px}.inventory-alert{color:var(--accent);font-size:12px;margin-top:9px}.result-table td.stock-remaining{color:var(--green)}@media(min-width:540px){.inventory-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.result-table.with-stock th:first-child{width:23%}.result-table.with-stock th:nth-child(2){width:25%}}@media(max-width:370px){.result-table.with-stock td:not(:first-child){font-size:11px}.result-table.with-stock th{font-size:10px}.result-table.with-stock td strong{font-size:12px}.result-table.with-stock td:nth-child(2){padding-left:4px;padding-right:4px}}
+.inventory{margin:0 0 21px;padding:15px;border:1px solid var(--line);border-radius:15px;background:#102a24}.inventory summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;font-weight:750;font-size:15px;list-style:none}.inventory summary::-webkit-details-marker{display:none}.inventory summary::after{content:'⌄';font-size:18px;color:var(--accent);line-height:1}.inventory[open] summary::after{transform:rotate(180deg)}.inventory-summary{color:var(--muted);font-size:11px;font-weight:600;margin-left:auto;text-align:right}.inventory[open]>p{margin:10px 0 12px}.inventory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stock-field{display:flex;align-items:center;gap:7px;min-width:0;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.stock-field .chip{width:33px;height:33px;font-size:10px;border-width:3px}.stock-field label{margin:0;flex-shrink:0}.stock-field input{width:100%;min-width:0;text-align:right;font-weight:750;font-size:16px;padding:9px 2px}.stock-field input::placeholder{color:var(--muted);font-weight:400}.stock-field .stock-unit{font-size:11px;color:var(--muted)}.stock-field.unselected{opacity:.7}.stock-field.invalid{border-color:var(--err)}.equal-option{display:flex;align-items:flex-start;gap:9px;margin:17px 0 0;font-weight:400;font-size:13px;color:var(--muted)}.equal-option input{flex:none;width:18px;height:18px;margin:1px 0;accent-color:var(--accent)}.result-table.with-stock th:first-child{width:21%}.result-table.with-stock th:nth-child(2){width:27%}.result-table.with-stock td:not(:first-child){font-size:12px}.result-table.with-stock td strong{font-size:14px}.rate-note{font-size:12px;color:var(--muted);margin-bottom:12px}.inventory-alert{color:var(--accent);font-size:12px;margin-top:9px}.result-table td.stock-remaining{color:var(--green)}@media(min-width:540px){.inventory-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.result-table.with-stock th:first-child{width:23%}.result-table.with-stock th:nth-child(2){width:25%}}@media(max-width:370px){.result-table.with-stock td:not(:first-child){font-size:11px}.result-table.with-stock th{font-size:10px}.result-table.with-stock td strong{font-size:12px}.result-table.with-stock td:nth-child(2){padding-left:4px;padding-right:4px}}
 .rebuy .section-head{margin-bottom:8px}.rebuy-input{margin-top:16px}.rebuy-input input::placeholder{color:var(--muted);font-size:16px;font-weight:450}.rebuy-presets{display:flex;gap:8px;margin:9px 0 15px;flex-wrap:wrap}.rebuy-presets button{border:1px solid var(--line);padding:7px 12px;background:var(--surface);border-radius:9px;font-size:13px;color:var(--accent)}.rebuy-table th:first-child{width:25%}.rebuy-table th:nth-child(2){width:25%}.rebuy-table td:nth-child(2){font-weight:750}.rebuy-note{font-size:12px;color:var(--muted);margin:10px 0 0}.rebuy-ledger{border-top:1px solid var(--line);margin-top:18px;padding-top:15px}.rebuy-ledger h3{font-size:15px;margin:0 0 9px}.ledger-item{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);gap:8px;font-size:13px}.ledger-item span{color:var(--muted)}.ledger-actions{display:flex;gap:8px;margin-top:10px}.ledger-actions button{flex:1;font-size:12px;background:none;border:1px solid var(--line);color:var(--accent);padding:10px 8px;border-radius:10px}.game-bank{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:14px}.game-bank strong{font-size:19px;color:var(--green)}button:disabled{opacity:.45;cursor:not-allowed}
 
 .initial-bank,.nominal-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-variant-numeric:tabular-nums}
@@ -177,7 +177,6 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
     <summary><span>Мой набор фишек</span><span id="inventory-summary" class="inventory-summary"></span></summary>
     <p class="muted small">Укажи общее количество фишек каждого номинала в наборе. Пустое поле означает, что запас неизвестен; 0 — фишек нет.</p>
     <div id="inventory-fields" class="inventory-grid"></div>
-    <div class="reserve-row"><div><label for="reserve">Резервных стеков</label><p class="muted small">Оставить такие же стеки для новых игроков или повторных взносов.</p></div><input id="reserve" type="number" min="0" max="10" step="1" inputmode="numeric" value="0"></div>
   </details>
   <div class="rate-block"><label for="rate">Цена 1 единицы номинала</label><select id="rate">
     <option value="auto">Авто — подобрать подходящий масштаб</option>
@@ -214,7 +213,7 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 </section>
 <section class="panel" id="history" hidden><div id="rebuy-ledger"></div></section>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Текущая история выдач и подсчёт стека будут очищены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить историю</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v7.2</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v7.3</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="install-dialog">
   <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
@@ -285,11 +284,18 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
     if(total!==amountCents||rows.some((r,i)=>i>0&&rows[i-1].count<=r.count)) throw new Error('Internal validation error');
     return {ok:true,rows,total, chips,rate};
   }
+  function solve(denoms, amountCents, rate, options={}){
+    const result=solveFeasible(denoms,amountCents,rate,options);
+    if(!result.ok||result.rows.length<2)return result;
+    // Scale a linear pyramid to the buy-in, then fit whole chips to it.
+    const target=result.rows.map(({denom},i)=>({denom,count:result.rows.length-i}));
+    return fitStack(result,target,options.limits??{},result.strict!==false);
+  }
   // Exact bounded pyramid. Process denominations largest to smallest.
   // For each subtotal keep the minimum count of the last denomination:
   // any larger count is dominated when adding the next smaller denomination.
   // A residue scan activates each predecessor once, avoiding combinatorial search.
-  function solve(denoms, amountCents, rate, options={}){
+  function solveFeasible(denoms, amountCents, rate, options={}){
     const standard=solveUnbounded(denoms,amountCents,rate);
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
     const strict=options.strict!==false, gap=strict?1:0;
@@ -364,12 +370,12 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
     const n=Number(s);
     return Number.isSafeInteger(n)&&n>=0&&n<=99999?n:NaN;
   }
-  function stockLimits(stock,players,reserve=0){
+  function stockLimits(stock,players){
     const limits={};
     for(const d of DENOMINATIONS){
       const available=parseStock(stock?.[d]);
       if(Number.isNaN(available))return null;
-      if(available!==null)limits[d]=Math.floor(available/(players+reserve));
+      if(available!==null)limits[d]=Math.floor(available/players);
     }
     return limits;
   }
@@ -459,7 +465,7 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
     }
     for(const strict of allowEqual?[true,false]:[true]){
       for(const subset of subsets){
-        const r=solve(subset,amountCents,rate,{limits:caps,strict});
+        const r=solveFeasible(subset,amountCents,rate,{limits:caps,strict});
         if(r.ok)return finish(baseRows.length?fitStack(r,baseRows,caps,strict):r);
       }
     }
@@ -539,7 +545,7 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 'use strict';
 const M=window.PokerMath, $=id=>document.getElementById(id);
 const colors={5:'#d8d7cc',10:'#b8484c',15:'#477fb4',20:'#3f996e',25:'#8e66af',50:'#c4903a',100:'#343838'};
-const defaults={players:'7',buyin:'20',rate:'auto',denoms:[5,10,20,25],stock:{},reserve:'0',allowEqual:false};
+const defaults={players:'7',buyin:'20',rate:'auto',denoms:[5,10,20,25],stock:{},allowEqual:false};
 const storeKey='chip-stack-settings-v1';
 let config={...defaults,denoms:[...defaults.denoms],stock:{}};
 let actions=[];
@@ -560,14 +566,14 @@ try{
   if(saved && typeof saved==='object'){
     const d=Array.isArray(saved.denoms)?saved.denoms.filter(v=>M.DENOMINATIONS.includes(v)):defaults.denoms;
     const stock={};for(const v of M.DENOMINATIONS)if(saved.stock?.[v]!=null)stock[v]=String(saved.stock[v]);
-    config={players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),rate:saved.rate==='auto'||M.RATES.includes(saved.rate)?saved.rate:defaults.rate,denoms:d,stock,reserve:String(saved.reserve??defaults.reserve),allowEqual:saved.allowEqual===true};
+    config={players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),rate:saved.rate==='auto'||M.RATES.includes(saved.rate)?saved.rate:defaults.rate,denoms:d,stock,allowEqual:saved.allowEqual===true};
   }
 }catch{}
 const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(c/100)+'\u00a0₾';
 const number=n=>new Intl.NumberFormat('ru-RU').format(n);
 function chipHTML(d){return '<span class="chip" style="--chip-color:'+colors[d]+';--chip-text:'+(d===5?'#1a2824':'#fff')+'">'+d+'</span>'}
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(config))}catch{}}
-function setInputs(){$('players').value=config.players;$('buyin').value=config.buyin;$('rate').value=String(config.rate);$('reserve').value=config.reserve;$('allow-equal').checked=config.allowEqual;renderChips();renderStock()}
+function setInputs(){$('players').value=config.players;$('buyin').value=config.buyin;$('rate').value=String(config.rate);$('allow-equal').checked=config.allowEqual;renderChips();renderStock()}
 function renderChips(){
   $('denoms').innerHTML=M.DENOMINATIONS.map(d=>'<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+config.denoms.includes(d)+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(config.denoms.includes(d)?'✓':'—')+'</span></button>').join('');
 }
@@ -617,7 +623,6 @@ function calc(){
   if(playing)return;
   save();actions=[];allowExactRebuy=false;
   const p=Number(config.players), cents=M.parseMoney(config.buyin), rate=config.rate;
-  const reserve=Number(config.reserve);
   $('rate-help').textContent=rate==='auto'?'Калькулятор выбирает из доступных масштабов тот, который даёт точную сумму и раскладку, близкую к 45 фишкам на игрока.':'Номинал 5 = '+money(5*rate)+', номинал 100 = '+money(100*rate)+'.';
   const playerValid=Number.isInteger(p)&&p>=1&&p<=30;
   $('bank').textContent=playerValid&&cents?money(cents*p):'—';
@@ -625,8 +630,7 @@ function calc(){
   if(!playerValid)return error('Проверь число игроков','Введи целое число от 1 до 30.');
   if(!cents)return error('Проверь взнос','Введи сумму от 0,01 до 5 000 лари, не более двух десятичных знаков.');
   if(!config.denoms.length)return error('Выбери номиналы','Выбери хотя бы один номинал фишек.');
-  if(config.reserve.trim()===''||!Number.isInteger(reserve)||reserve<0||reserve>10)return error('Проверь резерв','Введи целое число от 0 до 10 резервных стеков.');
-  const limits=M.stockLimits(config.stock,p,reserve);
+  const limits=M.stockLimits(config.stock,p);
   if(!limits)return error('Проверь запасы','Укажи целое число от 0 до 99 999 или оставь поле пустым.');
   const specified=config.denoms.some(d=>limits[d]!=null);
   const r=compute(config.denoms,cents,rate,limits,config.allowEqual);
@@ -653,8 +657,7 @@ function calc(){
       const relaxed=compute(config.denoms,cents,rate,limits,true);
       if(relaxed.ok)suggestions.push({equal:true,label:'Допустить равное количество соседних номиналов · '+relaxed.chips+' фишек'});
     }
-    if(reserve>0&&compute(config.denoms,cents,rate,M.stockLimits(config.stock,p,0),config.allowEqual).ok)suggestions.push({reserve:0,label:'Убрать резервные стеки'});
-    const detail=r.reason==='minimum'?'Для такой пирамиды требуется минимум '+money(r.minimum)+' на игрока при выбранной цене единицы.':specified?'Точная раскладка невозможна с выбранными номиналами, запасами и резервом. Попробуй один из вариантов ниже или скорректируй запасы.':'Невозможно набрать точную сумму с выбранными номиналами. Измени масштаб или набор номиналов.';
+    const detail=r.reason==='minimum'?'Для такой пирамиды требуется минимум '+money(r.minimum)+' на игрока при выбранной цене единицы.':specified?'Точная раскладка невозможна с выбранными номиналами и запасами. Попробуй один из вариантов ниже или скорректируй запасы.':'Невозможно набрать точную сумму с выбранными номиналами. Измени масштаб или набор номиналов.';
     return error('Нет точного распределения',detail,suggestions);
   }
   status(true,'✓ Сумма точная');
@@ -662,7 +665,7 @@ function calc(){
   $('nominal-stack').textContent=number(nominal);
   $('per-player-count').textContent=number(r.chips)+' шт.';
   $('all-count').textContent=number(r.chips*p)+' шт.';
-  currentBase={p,cents,rate:r.rate,rows:r.rows,nominal,reserve,chips:r.chips,strict:r.strict,key:JSON.stringify([p,cents,r.rate,r.rows.map(row=>[row.denom,row.count])])};
+  currentBase={p,cents,rate:r.rate,rows:r.rows,nominal,chips:r.chips,strict:r.strict,key:JSON.stringify([p,cents,r.rate,r.rows.map(row=>[row.denom,row.count])])};
   if(rate==='auto')$('rate-help').textContent='Подобрано: 1 единица = '+money(r.rate)+' (фишка 5 = '+money(r.rate*5)+').';
   renderDistribution();
   renderRebuy();
@@ -672,7 +675,7 @@ function countHTML(row,max,amount){
 }
 function renderDistribution(){
   const b=currentBase;if(!b)return;
-  const {p,cents,rows,reserve,chips}=b;
+  const {p,cents,rows,chips}=b;
   const entries=ledgerEntries(),limits=M.remainingStock(config.stock,rows,p,entries)||{};
   const allKnown=rows.every(row=>limits[row.denom]!=null);
   const remainingTotal=allKnown?number(rows.reduce((sum,row)=>sum+limits[row.denom],0)):"—";
@@ -683,7 +686,7 @@ function renderDistribution(){
       '<td>'+countHTML(row,max,true)+'</td><td class="all-quantity"><strong class="quantity">'+number(row.count*p)+'</strong></td>'+
       '<td class="stock-remaining'+(limits[row.denom]<0?' negative':'')+'">'+(limits[row.denom]==null?'—':number(limits[row.denom]))+'</td></tr>').join('')+
     '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(chips*p)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
-    '<p class="result-note">'+(rows.length===1?'Используется один номинал.':b.strict!==false?'Строгая пирамида.':'Мягкая пирамида: соседние номиналы могут иметь одинаковое количество.')+(entries.length?' Остаток учитывает все выдачи.':reserve?' В остаток входит резерв '+number(chips*reserve)+' шт.':'')+'</p>'+
+    '<p class="result-note">'+(rows.length===1?'Используется один номинал.':b.strict!==false?'Строгая пирамида.':'Мягкая пирамида: соседние номиналы могут иметь одинаковое количество.')+(entries.length?' Остаток учитывает все выдачи.':'')+'</p>'+
     (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'')+
     (allKnown?'':'<p class="inventory-alert">Прочерк означает, что запас не указан.</p>');
 }
@@ -750,7 +753,7 @@ function renderRebuy(){
     '<table class="result-table rebuy-table'+(stockColumn?' with-stock':'')+'"><thead><tr><th scope="col">Фишка</th><th scope="col">Выдать<span class="th-unit">шт.</span></th><th scope="col">Сумма</th>'+(stockColumn?'<th scope="col">Остаток<span class="th-unit">шт.</span></th>':'')+'</tr></thead><tbody>'+
     r.rows.map(row=>'<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td><td>'+countHTML(row,max,false)+'</td><td class="cell-amount">'+money(row.subtotalCents)+'</td>'+(stockColumn?'<td class="stock-remaining">'+(limits[row.denom]==null?'—':number(limits[row.denom]-row.count))+'</td>':'')+'</tr>').join('')+
     '</tbody><tfoot><tr><td>Итого</td><td>'+number(r.chips)+' шт.</td><td class="cell-amount">'+money(r.total)+'</td>'+(stockColumn?'<td>—</td>':'')+'</tr></tfoot></table>' +
-    '<p class="rebuy-note">'+(r.pyramid==='exact'?'Точная выдача без пирамиды — выбрана вручную.':r.pyramid==='single'?'Точная сумма доступна одним номиналом; пирамиду составить не удалось.':r.pyramid==='relaxed'?'Мягкая пирамида: соседние номиналы могут иметь одинаковое количество.':'Строгая пирамида.')+(r.omitted.length?' Без номиналов: '+r.omitted.join(', ')+'.':'')+(b.reserve?' Для докупки можно использовать резерв.':'')+'</p>'+
+    '<p class="rebuy-note">'+(r.pyramid==='exact'?'Точная выдача без пирамиды — выбрана вручную.':r.pyramid==='single'?'Точная сумма доступна одним номиналом; пирамиду составить не удалось.':r.pyramid==='relaxed'?'Мягкая пирамида: соседние номиналы могут иметь одинаковое количество.':'Строгая пирамида.')+(r.omitted.length?' Без номиналов: '+r.omitted.join(', ')+'.':'')+'</p>'+
     (!allKnown?'<p class="inventory-alert">Не все запасы указаны. Проверь наличие фишек перед выдачей.</p>':'')+
     (mismatch?'<p class="inventory-alert">Для учёта этой докупки сначала верни прежнюю раскладку или очисти учёт предыдущей игры.</p>':'')+
     '<button type="button" class="primary-action" id="record-rebuy"'+(mismatch?' disabled':'')+'>'+(view==='join'?'Добавить игрока за '+money(r.total):'Учесть докупку в банке')+'</button>';
@@ -787,13 +790,11 @@ $('output').addEventListener('click',e=>{
   if(a.remove!=null)config.denoms=config.denoms.filter(d=>d!==a.remove);
   if(a.denoms)config.denoms=a.denoms;
   if(a.equal)config.allowEqual=true;
-  if(a.reserve!=null)config.reserve=String(a.reserve);
   setInputs();calc();
 });
 $('players').addEventListener('input',()=>{config.players=$('players').value;calc()});
 $('buyin').addEventListener('input',()=>{config.buyin=$('buyin').value;calc()});
 $('rate').addEventListener('change',()=>{config.rate=$('rate').value==='auto'?'auto':Number($('rate').value);calc()});
-$('reserve').addEventListener('input',()=>{config.reserve=$('reserve').value;calc()});
 $('allow-equal').addEventListener('change',()=>{config.allowEqual=$('allow-equal').checked;calc()});
 for(const [id,delta] of [['minus',-1],['plus',1]])$(id).addEventListener('click',()=>{config.players=String(Math.min(30,Math.max(1,(Number(config.players)||1)+delta)));$('players').value=config.players;calc()});
 // Keep saved chip inventory even when resetting game settings.
@@ -884,7 +885,7 @@ $('confirm-end').onclick=()=>{
 let saved=null;
 try{saved=JSON.parse(localStorage.getItem(sessionKey))}catch{}
 if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)){
- config=saved.config;currentBase=saved.base;ledger=saved.ledger;counts=saved.counts||{};
+ config=saved.config;delete config.reserve;currentBase=saved.base;ledger=saved.ledger;counts=saved.counts||{};
  setInputs();openGame(['join','rebuy','count'].includes(saved.view)?saved.view:'deal');
 }else{setInputs();calc()}
 

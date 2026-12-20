@@ -60,11 +60,18 @@
     if(total!==amountCents||rows.some((r,i)=>i>0&&rows[i-1].count<=r.count)) throw new Error('Internal validation error');
     return {ok:true,rows,total, chips,rate};
   }
+  function solve(denoms, amountCents, rate, options={}){
+    const result=solveFeasible(denoms,amountCents,rate,options);
+    if(!result.ok||result.rows.length<2)return result;
+    // Scale a linear pyramid to the buy-in, then fit whole chips to it.
+    const target=result.rows.map(({denom},i)=>({denom,count:result.rows.length-i}));
+    return fitStack(result,target,options.limits??{},result.strict!==false);
+  }
   // Exact bounded pyramid. Process denominations largest to smallest.
   // For each subtotal keep the minimum count of the last denomination:
   // any larger count is dominated when adding the next smaller denomination.
   // A residue scan activates each predecessor once, avoiding combinatorial search.
-  function solve(denoms, amountCents, rate, options={}){
+  function solveFeasible(denoms, amountCents, rate, options={}){
     const standard=solveUnbounded(denoms,amountCents,rate);
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
     const strict=options.strict!==false, gap=strict?1:0;
@@ -139,12 +146,12 @@
     const n=Number(s);
     return Number.isSafeInteger(n)&&n>=0&&n<=99999?n:NaN;
   }
-  function stockLimits(stock,players,reserve=0){
+  function stockLimits(stock,players){
     const limits={};
     for(const d of DENOMINATIONS){
       const available=parseStock(stock?.[d]);
       if(Number.isNaN(available))return null;
-      if(available!==null)limits[d]=Math.floor(available/(players+reserve));
+      if(available!==null)limits[d]=Math.floor(available/players);
     }
     return limits;
   }
@@ -234,7 +241,7 @@
     }
     for(const strict of allowEqual?[true,false]:[true]){
       for(const subset of subsets){
-        const r=solve(subset,amountCents,rate,{limits:caps,strict});
+        const r=solveFeasible(subset,amountCents,rate,{limits:caps,strict});
         if(r.ok)return finish(baseRows.length?fitStack(r,baseRows,caps,strict):r);
       }
     }

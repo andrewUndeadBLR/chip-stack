@@ -42,19 +42,19 @@ test('seven players: respects inventory and leaves exact remainders',()=>{
  const r=M.solve([5,10,20,25],2000,5,{limits});
  assert.equal(r.ok,true);assert.equal(r.total,2000);
  assert.ok(r.rows.every((x,i)=>x.count*p<=stock[x.denom]&&(!i||r.rows[i-1].count>x.count)));
- assert.deepEqual(r.rows.map(x=>x.count),[14,9,7,4]);
+ assert.deepEqual(r.rows.map(x=>x.count),[14,11,6,4]);
 });
-test('reserve stacks respect the same stock constraint',()=>{
- const stock={5:100,10:80,20:60,25:50}, p=7,reserve=1;
- const result=M.alternatives([5,10,20,25],2000,'auto',{limits:M.stockLimits(stock,p,reserve)})[0];
+test('opening stacks respect stock for the actual player count',()=>{
+ const stock={5:100,10:80,20:60,25:50}, p=8;
+ const result=M.alternatives([5,10,20,25],2000,'auto',{limits:M.stockLimits(stock,p)})[0];
  assert.ok(result);
- assert.ok(result.rows.every(x=>x.count*(p+reserve)<=stock[x.denom]));
+ assert.ok(result.rows.every(x=>x.count*p<=stock[x.denom]));
  assert.equal(result.total,2000);
 });
 test('stock parser distinguishes zero from unknown',()=>{
  assert.equal(M.parseStock(''),null);assert.equal(M.parseStock('0'),0);assert.equal(M.parseStock('100'),100);
  for(const s of ['-1','1.5','foo','100000'])assert.ok(Number.isNaN(M.parseStock(s)));
- assert.deepEqual(M.stockLimits({5:'0',10:'100',20:''},7,1),{5:0,10:12});
+ assert.deepEqual(M.stockLimits({5:'0',10:'100',20:''},7),{5:0,10:14});
  assert.equal(M.stockLimits({5:'x'},7),null);
  assert.equal(M.solve([5,10],100,1,{limits:{5:0}}).ok,false);
 });
@@ -122,7 +122,7 @@ test('remaining stock accounts for initial stack and several recorded rebuys',()
  const initial=M.solve([5,10,20,25],2000,5,{limits:M.stockLimits({5:100,10:80,20:60,25:50},7)});
  const stock={5:100,10:80,20:60,25:50};
  const before=M.remainingStock(stock,initial.rows,7);
- assert.deepEqual(before,{5:2,10:17,20:11,25:22});
+ assert.deepEqual(before,{5:2,10:3,20:18,25:22});
  const r=M.solveRebuy([5,10,20,25],1000,initial.rate,before);
  assert.ok(r.ok);assert.equal(r.total,1000);assert.equal(r.nominal,200);
  const after=M.remainingStock(stock,initial.rows,7,[{amount:r.total,rows:r.rows}]);
@@ -241,4 +241,16 @@ test('stack value validates physical counts against issued chips and uses game r
  assert.deepEqual(M.stackValue(base,[],{5:'3',10:'2'}),{ok:true,chips:5,nominal:35,cents:70});
  for(const bad of ['5','1.5','-1','abc'])assert.equal(M.stackValue(base,[],{5:bad}).ok,false);
  assert.equal(M.stackValue(base,[],{}).cents,0);
+});
+
+test('25 GEL, seven players: spread the extra value across denominations',()=>{
+ const d=[5,10,15,20,25,50,100];
+ const r=M.alternatives(d,2500,'auto')[0];
+ assert.equal(r.rate,2);
+ assert.equal(r.chips*7,469);
+ assert.equal(r.rows.reduce((s,x)=>s+x.denom*x.count,0),1250);
+ assert.deepEqual(r.rows.map(x=>x.count),[16,14,12,10,8,5,2]);
+ const limited=M.solve(d,2500,2,{limits:{5:14}});
+ assert.ok(limited.ok && limited.rows[0].count<=14);
+ assert.equal(M.nominalTotal(limited.rows),1250);
 });
