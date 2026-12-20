@@ -267,3 +267,24 @@ test('fixed 2 tetri rate scales opening stacks and rebuys proportionally',()=>{
  assert.equal(M.solve(M.DENOMINATIONS,3500,2,{limits:{5:10}}).ok,false);
  assert.equal(M.nominalTotal(M.solve(M.DENOMINATIONS,3500,5).rows),700);
 });
+test('auto rate balances stacks and prices each chip proportionally',()=>{
+ for(const [cents,rate,counts] of [[2000,2,[13,11,9,7,6,4,2]],[2500,2,[16,14,12,10,8,5,2]],[3500,5,[9,8,7,6,4,3,1]]]){
+  const r=M.autoStack(M.DENOMINATIONS,cents);
+  assert.equal(r.rate,rate);
+  assert.deepEqual(r.rows.map(x=>x.count),counts);
+  assert.ok(r.rows.every(x=>x.unitCents===x.denom*rate));
+  assert.equal(r.rows.reduce((s,x)=>s+x.subtotalCents,0),cents);
+  const half=M.solveRebuy(M.DENOMINATIONS,cents/2,r.rate,{},false,r.rows);
+  assert.equal(half.nominal*rate,cents/2);
+ }
+});
+test('automatic selection changes rate to respect inventory before relaxing',()=>{
+ const d=[5,10,15,25,50,100],limits=M.stockLimits(Object.fromEntries(d.map(x=>[x,80])),7);
+ assert.equal(M.solve(d,3500,1,{limits}).ok,false);
+ const r=M.autoStack(d,3500,limits,true);
+ assert.equal(r.rate,5);assert.equal(r.chips,35);assert.ok(r.strict);
+ assert.ok(r.rows.every(x=>x.count*7<=80));
+ assert.equal(M.autoStack(d,3500,{5:0}).ok,false);
+ assert.equal(M.autoStack([5,10],15,{5:1,10:1}).ok,false);
+ assert.equal(M.autoStack([5,10],15,{5:1,10:1},true).strict,false);
+});

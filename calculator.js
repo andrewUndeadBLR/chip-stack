@@ -136,9 +136,22 @@
     if(total!==amountCents||rows.some((r,i)=>r.count>caps[i]||r.count<1||(i&&rows[i-1].count-r.count<gap)))throw new Error('Internal bounded validation error');
     return {ok:true,rows,total,chips,rate,strict:rows.every((r,i)=>!i||rows[i-1].count>r.count)};
   }
+  // Compare the proportions independently of the total physical stack size.
+  function stackScore({chips,rows}){
+    const n=rows.length, weight=n*(n+1)/2;
+    const deviation=rows.reduce((sum,row,i)=>sum+Math.abs(row.count/chips-(n-i)/weight),0);
+    return Math.abs(chips-45)+50*deviation;
+  }
+  function autoStack(denoms,cents,limits={},allowEqual=false){
+    for(const strict of allowEqual?[true,false]:[true]){
+      const best=alternatives(denoms,cents,null,{limits,strict})[0];
+      if(best)return best;
+    }
+    return {ok:false};
+  }
   function alternatives(denoms,cents,rate,options={}){
     return RATES.filter(r=>r!==rate).map(r=>solve(denoms,cents,r,options)).filter(r=>r.ok)
-      .sort((a,b)=>Math.abs(a.chips-45)-Math.abs(b.chips-45)||a.rate-b.rate);
+      .sort((a,b)=>stackScore(a)-stackScore(b)||a.rate-b.rate);
   }
   function parseStock(s){
     if(s==null||String(s).trim()==='')return null;
@@ -312,6 +325,6 @@
     }
     return {ok:true,nominal,chips,cents:nominal*base.rate};
   }
-  const api={gameTotals,stackValue,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={gameTotals,stackValue,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
