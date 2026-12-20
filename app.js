@@ -66,7 +66,7 @@ $('denoms').addEventListener('click',e=>{
 function status(ok,msg){$('status').textContent=msg;$('status').classList.toggle('bad',!ok)}
 function error(title,message,options=[]){
   status(false,'Нужна корректировка');
-  $('nominal-stack').textContent='—';$('per-player-count').textContent='—';$('all-count').textContent='—';currentBase=null;renderRebuy();
+  $('nominal-stack').textContent='—';currentBase=null;renderRebuy();
   actions=options;
   $('output').innerHTML='<div class="error"><strong>'+title+'</strong><p>'+message+'</p></div>'+
     options.map((o,i)=>'<button type="button" class="suggest" data-action="'+i+'">'+o.label+'</button>').join('');
@@ -105,11 +105,9 @@ function calc(){
     return error('Нет точного распределения',detail,suggestions);
   }
   status(true,'✓ Сумма точная');
-  $('rate-help').textContent='Курс подобран автоматически · 1 единица = '+money(r.rate);
+  $('rate-help').textContent='1 единица = '+money(r.rate);
   const nominal=M.nominalTotal(r.rows);
   $('nominal-stack').textContent=number(nominal);
-  $('per-player-count').textContent=number(r.chips)+' шт.';
-  $('all-count').textContent=number(r.chips*p)+' шт.';
   currentBase={p,cents,rate:r.rate,rows:r.rows,nominal,chips:r.chips,strict:r.strict,key:JSON.stringify([p,cents,r.rate,r.rows.map(row=>[row.denom,row.count])])};
   renderDistribution();
   renderRebuy();
@@ -355,10 +353,7 @@ function openGame(mode){
  $('rate-help').textContent='';
  setup.hidden=true;setup.inert=true;$('game').hidden=false;$('reset').hidden=true;$('start').hidden=true;
  $('result-title').textContent='Стартовая раздача';
- $('all-count').previousElementSibling.textContent='На старте ('+currentBase.p+' чел.)';
  $('nominal-stack').textContent=number(currentBase.nominal);
- $('per-player-count').textContent=number(currentBase.chips)+' шт.';
- $('all-count').textContent=number(currentBase.chips*currentBase.p)+' шт.';
  status(true,'Зафиксировано');
  $('count-fields').innerHTML=currentBase.rows.map(({denom:d})=>'<div class="count-row"><label for="qty-'+d+'">'+chipHTML(d)+'</label><input id="qty-'+d+'" aria-label="Фишек по '+d+'" data-qty="'+d+'" type="text" inputmode="numeric" placeholder="0" autocomplete="off"><output id="part-'+d+'"></output></div>').join('');
  for(const {denom:d} of currentBase.rows)$('qty-'+d).value=counts[d]??'';
@@ -390,7 +385,7 @@ $('confirm-end').onclick=()=>{
    playing=false;view='deal';counts={};ledger={key:null,entries:[]};saveLedger();
    setup.hidden=false;setup.inert=false;$('game').hidden=true;$('counter').hidden=true;
    $('reset').hidden=false;$('start').hidden=false;deal.hidden=false;buy.hidden=true;
-   $('result-title').textContent='Распределение';$('all-count').previousElementSibling.textContent='На всех игроков';
+   $('result-title').textContent='Распределение';
    $('rebuy-title').textContent='Докупка';document.querySelector('[for="rebuy-amount"]').textContent='Сумма дополнительного взноса';
    $('rebuy-amount').value='';$('notice').textContent='';setInputs();calc();window.scrollTo(0,0);
  });

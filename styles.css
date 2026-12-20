@@ -48,14 +48,14 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .initial-bank strong{font-size:clamp(17px,5vw,24px);line-height:1.2;white-space:nowrap;letter-spacing:-.4px}
 
 
-.distribution-summary{margin-bottom:16px}
-.distribution-summary .nominal-line{margin:0;padding:10px 12px;border-radius:12px 12px 0 0}
-.count-line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;padding:10px 12px;gap:12px}
-.count-line>div{display:flex;flex-direction:column;gap:2px;min-width:0}
-.count-line>div+div{border-left:1px solid var(--line);padding-left:12px}
-.count-line span{font-size:12px;color:var(--muted)}
-.count-line strong{font-size:20px;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap;letter-spacing:-.4px}
-.count-line>div+div strong{color:var(--green)}
+
+
+
+
+
+
+
+
 .result-table{width:100%;table-layout:fixed;border-collapse:collapse}
 .result-table th{font-size:12px;white-space:normal;vertical-align:bottom;text-align:right;padding:2px 3px 8px}
 .result-table th:first-child,.result-table.with-stock th:first-child{width:23%;text-align:left}
@@ -105,7 +105,7 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
   .stock-field .chip{width:29px;height:29px}
   .result-table .quantity{font-size:14px}
   .result-table td,.result-table.with-stock td:not(:first-child){font-size:12px}
-  .count-line strong{font-size:17px}
+  
   .result-table .cell-amount,.result-table.with-stock .cell-amount{font-size:11px}
 }
 
