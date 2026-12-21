@@ -37,10 +37,10 @@
     <div class="field"><label for="buyin">Взнос на игрока</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
     <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div></div>
   </div>
-  <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери все номиналы, которые будут использоваться.</p><div id="denoms" class="chips"></div></fieldset>
+  <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери все номиналы, которые будут использоваться.</p><div id="denoms"><div id="main-denoms" class="chips"></div><details id="extra-denoms" class="extra-denoms"><summary><span>Дополнительные номиналы</span><span id="extra-summary" class="inventory-summary"></span></summary><div id="extra-chips" class="chips"></div></details></div></fieldset>
   <details class="inventory" open>
     <summary><span>Мой набор фишек</span><span id="inventory-summary" class="inventory-summary"></span></summary>
-    <p class="muted small">Укажи общее количество фишек каждого номинала в наборе. Пустое поле означает, что запас неизвестен; 0 — фишек нет.</p>
+    <p class="muted small">Укажи общее количество фишек каждого выбранного номинала в наборе. Пустое поле означает, что запас неизвестен; 0 — фишек нет.</p>
     <div id="inventory-fields" class="inventory-grid"></div>
   </details>
 </section>
@@ -68,7 +68,7 @@
 </section>
 <section class="panel" id="history" hidden><div id="rebuy-ledger"></div></section>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Текущая история выдач и подсчёт стека будут очищены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить историю</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v7.8</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v7.9</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="install-dialog">
   <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>

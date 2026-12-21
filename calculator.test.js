@@ -12,7 +12,7 @@ test('exact stack and strict pyramid',()=>{
  console.log(r.rows)
 });
 test('all seven denominations and exact amount',()=>{
- const r=M.solve(M.DENOMINATIONS,2000,1); assert.equal(r.ok,true);assert.equal(r.rows.length,7);assert.equal(r.total,2000)
+ const r=M.solve(M.BASIC_DENOMINATIONS,2000,1); assert.equal(r.ok,true);assert.equal(r.rows.length,7);assert.equal(r.total,2000)
 });
 test('impossible minimum, gap, empty and single denomination',()=>{
  assert.equal(M.solve([5,10,20,25],100,5).reason,'minimum');
@@ -21,7 +21,7 @@ test('impossible minimum, gap, empty and single denomination',()=>{
  assert.equal(M.solve([5],2000,5).rows[0].count,80);
 });
 test('exhaustive small targets match brute-force for each denomination subset',()=>{
- const all=M.DENOMINATIONS;
+ const all=M.BASIC_DENOMINATIONS;
  for(let mask=1;mask<(1<<all.length);mask++){
    const ds=all.filter((_,i)=>mask&(1<<i));
    const seen=new Set();
@@ -66,7 +66,7 @@ test('relaxed pyramid is explicit and can solve an otherwise impossible stack',(
 test('bounded solver matches brute force for randomized caps and every small target',()=>{
  let seed=42;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
  for(let run=0;run<140;run++){
-  const ds=M.DENOMINATIONS.filter(()=>random(3)>0);if(!ds.length)continue;
+  const ds=M.BASIC_DENOMINATIONS.filter(()=>random(3)>0);if(!ds.length)continue;
   const caps=Object.fromEntries(ds.map(d=>[d,random(9)]));
   for(const strict of [true,false]){
    const gap=strict?1:0, sums=new Set();
@@ -132,7 +132,7 @@ test('remaining stock accounts for initial stack and several recorded rebuys',()
 test('rebuy picks the widest feasible strict pyramid, or authorized relaxed pyramid, or single denomination',()=>{
  let seed=12; const rnd=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
  for(let run=0;run<120;run++){
-  const ds=M.DENOMINATIONS.filter(()=>rnd(3)>0);if(!ds.length)continue;
+  const ds=M.BASIC_DENOMINATIONS.filter(()=>rnd(3)>0);if(!ds.length)continue;
   const limits=Object.fromEntries(ds.map(d=>[d,rnd(5)])),strictBest=new Map(),relaxedBest=new Map(),single=new Set();
   function enumerate(i,sum,counts){
    if(i===ds.length){
@@ -173,7 +173,7 @@ test('exact fallback is bounded and never represented as a pyramid',()=>{
 test('exact fallback agrees with exhaustive bounded change',()=>{
  let seed=17;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
  for(let run=0;run<80;run++){
-   const d=M.DENOMINATIONS.filter(()=>random(3)>0);if(!d.length)continue;
+   const d=M.BASIC_DENOMINATIONS.filter(()=>random(3)>0);if(!d.length)continue;
    const caps=Object.fromEntries(d.map(v=>[v,random(5)])),best=new Map();
    function brute(i,sum,n){if(i===d.length){best.set(sum,Math.min(best.get(sum)??Infinity,n));return}for(let c=0;c<=caps[d[i]];c++)brute(i+1,sum+c*d[i],n+c)}
    brute(0,0,0);
@@ -256,7 +256,7 @@ test('25 GEL, seven players: spread the extra value across denominations',()=>{
 });
 
 test('fixed 2 tetri rate scales opening stacks and rebuys proportionally',()=>{
- for(const d of [M.DENOMINATIONS,[5,10,20,25],[5,10,25,50,100]]){
+ for(const d of [M.BASIC_DENOMINATIONS,[5,10,20,25],[5,10,25,50,100]]){
   for(const gel of [20,25,30,35,40,50,100]){
    const base=M.solve(d,gel*100,2);
    assert.equal(M.nominalTotal(base.rows),gel*50);
@@ -264,17 +264,17 @@ test('fixed 2 tetri rate scales opening stacks and rebuys proportionally',()=>{
    assert.equal(half.nominal,gel*25);
   }
  }
- assert.equal(M.solve(M.DENOMINATIONS,3500,2,{limits:{5:10}}).ok,false);
- assert.equal(M.nominalTotal(M.solve(M.DENOMINATIONS,3500,5).rows),700);
+ assert.equal(M.solve(M.BASIC_DENOMINATIONS,3500,2,{limits:{5:10}}).ok,false);
+ assert.equal(M.nominalTotal(M.solve(M.BASIC_DENOMINATIONS,3500,5).rows),700);
 });
 test('auto rate balances stacks and prices each chip proportionally',()=>{
  for(const [cents,rate,counts] of [[2000,2,[13,11,9,7,6,4,2]],[2500,2,[16,14,12,10,8,5,2]],[3500,5,[9,8,7,6,4,3,1]]]){
-  const r=M.autoStack(M.DENOMINATIONS,cents);
+  const r=M.autoStack(M.BASIC_DENOMINATIONS,cents);
   assert.equal(r.rate,rate);
   assert.deepEqual(r.rows.map(x=>x.count),counts);
   assert.ok(r.rows.every(x=>x.unitCents===x.denom*rate));
   assert.equal(r.rows.reduce((s,x)=>s+x.subtotalCents,0),cents);
-  const half=M.solveRebuy(M.DENOMINATIONS,cents/2,r.rate,{},false,r.rows);
+  const half=M.solveRebuy(M.BASIC_DENOMINATIONS,cents/2,r.rate,{},false,r.rows);
   assert.equal(half.nominal*rate,cents/2);
  }
 });
@@ -305,7 +305,7 @@ test('exact non-pyramid issue is available without a second calculation',()=>{
  assert.deepEqual(r.rows.map(x=>x.count),[2,6]);
 });
 test('presets use nearest reachable values and disappear for depleted stock',()=>{
- const b=M.autoStack(M.DENOMINATIONS,2025,{},true);
+ const b=M.autoStack(M.BASIC_DENOMINATIONS,2025,{},true);
  const presets=M.rebuyPresets(b.rows,2025,b.rate,{});
  assert.deepEqual(presets,[505,1010,1520,2025]);
  for(const amount of presets)assert.equal(M.issue(b.rows,amount,b.rate,{}).total,amount);
@@ -313,7 +313,7 @@ test('presets use nearest reachable values and disappear for depleted stock',()=
 });
 test('bounded presets match independent enumeration for every denomination set',()=>{
  for(let mask=1;mask<128;mask++){
-  const d=M.DENOMINATIONS.filter((_,i)=>mask>>i&1),limits={},sums=new Set([0]);
+  const d=M.BASIC_DENOMINATIONS.filter((_,i)=>mask>>i&1),limits={},sums=new Set([0]);
   for(const x of d){
    limits[x]=(x+mask)%4;
    for(const s of [...sums])for(let k=1;k<=limits[x];k++)if(s+x*k*5<=2000)sums.add(s+x*k*5);
@@ -321,5 +321,54 @@ test('bounded presets match independent enumeration for every denomination set',
   const values=[...sums].filter(Boolean).sort((a,b)=>a-b);
   const expected=[...new Set([500,1000,1500,2000].map(c=>values.reduce((a,b)=>Math.abs(b-c)<Math.abs(a-c)?b:a,Infinity)).filter(Number.isFinite))];
   assert.deepEqual(M.rebuyPresets(d.map(denom=>({denom})),2000,5,limits),expected);
+ }
+});
+
+test('additional denominations are opt-in and exactly valued',()=>{
+ assert.deepEqual(M.EXTRA_DENOMINATIONS,[1,500,1000,5000,10000]);
+ assert.equal(M.DENOMINATIONS.length,12);
+ for(const d of M.EXTRA_DENOMINATIONS){
+  const r=M.autoStack([d],2000,{},true);
+  assert.ok(r.ok);assert.equal(r.total,2000);
+  assert.equal(r.rows[0].denom,d);assert.ok(Number.isInteger(r.rows[0].unitCents));
+ }
+ assert.equal(M.solve([1,10000],2000,0.02).ok,false);
+ assert.equal(M.autoStack([1,10000],2000,{},true).ok,false);
+});
+
+test('tournament denominations support fractional rate with exact integer chip values and rebuys',()=>{
+ const d=[500,1000,5000,10000],r=M.autoStack(d,2000,{},true);
+ assert.ok(r.ok);assert.equal(r.rate,0.02);
+ assert.deepEqual(r.rows.map(x=>x.count),[16,12,8,4]);
+ assert.deepEqual(r.rows.map(x=>x.unitCents),[10,20,100,200]);
+ const half=M.issue(r.rows,1000,r.rate,{});
+ assert.equal(half.total,1000);assert.deepEqual(half.rows.map(x=>x.count),[8,6,4,2]);
+ assert.deepEqual(M.issue(r.rows,2000,r.rate,{}).rows,r.rows);
+ const stock=Object.fromEntries(r.rows.map(x=>[x.denom,x.count*8]));
+ const base={p:7,cents:2000,rate:r.rate,rows:r.rows};
+ const limits=M.remainingStock(stock,r.rows,7);
+ const result=M.issue(r.rows,1000,r.rate,limits);
+ assert.ok(result.ok);assert.ok(result.rows.every(x=>x.count<=limits[x.denom]));
+ const entries=[{kind:'rebuy',amount:1000,rows:result.rows}];
+ assert.equal(M.gameTotals(base,entries).bank,15000);
+ assert.equal(M.stackValue(base,entries,Object.fromEntries(result.rows.map(x=>[x.denom,x.count]))).cents,1000);
+ assert.ok(M.rebuyPresets(r.rows,2000,r.rate,limits).every(c=>M.issue(r.rows,c,r.rate,limits).total===c));
+});
+
+test('mixed extra denominations honor finite inventory and cents across multiple buy-ins',()=>{
+ for(const d of [[1,5,10,25,100],[25,100,500,1000],[500,1000,5000,10000],[1000,5000,10000]]){
+  for(const amount of [1000,2000,2500,3500,10000]){
+   const stock=Object.fromEntries(d.map(v=>[v,140]));const caps=M.stockLimits(stock,7);
+   const r=M.autoStack(d,amount,caps,true);
+   if(!r.ok)continue;
+   assert.equal(r.rows.length,d.length);assert.equal(r.total,amount);
+   assert.ok(r.rows.every((x,i)=>x.count<=caps[x.denom]&&x.count>0&&Number.isInteger(x.unitCents)&&(!i||r.rows[i-1].count>=x.count)));
+   const remaining=M.remainingStock(stock,r.rows,7);
+   for(const cents of M.rebuyPresets(r.rows,amount,r.rate,remaining)){
+    const b=M.issue(r.rows,cents,r.rate,remaining);
+    assert.ok(b.ok);assert.equal(b.total,cents);
+    assert.ok(b.rows.every(x=>x.count<=remaining[x.denom]&&Number.isInteger(x.subtotalCents)));
+   }
+  }
  }
 });

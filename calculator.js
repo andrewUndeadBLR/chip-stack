@@ -1,7 +1,15 @@
 (function(root){
   'use strict';
-  const DENOMINATIONS = [5,10,15,20,25,50,100];
+  const BASIC_DENOMINATIONS = [5,10,15,20,25,50,100];
+  const EXTRA_DENOMINATIONS = [1,500,1000,5000,10000];
+  const DENOMINATIONS = [...BASIC_DENOMINATIONS,...EXTRA_DENOMINATIONS].sort((a,b)=>a-b);
   const RATES = [1,2,5,10,20,50,100];
+  // Fractional tetri per nominal unit are allowed only when every selected
+  // physical chip is still worth a positive whole number of tetri.
+  const EXTRA_RATES = [0.0001,0.0002,0.0005,0.001,0.002,0.004,0.005,0.01,0.02,0.04,0.05,0.1,0.2,0.4,0.5];
+  const unitCents = (d,rate)=>Math.round(d*rate);
+  const validRate = (d,rate)=>(RATES.includes(rate)||EXTRA_RATES.includes(rate))&&d.every(v=>unitCents(v,rate)>0&&Math.abs(v*rate-unitCents(v,rate))<1e-8);
+  const rowsValue = (rows,rate)=>rows.reduce((sum,r)=>sum+unitCents(r.denom,rate)*r.count,0);
   const gcd = (a,b) => b ? gcd(b,a%b) : a;
   function parseMoney(s){
     const raw=String(s).trim();
@@ -20,8 +28,8 @@
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
     if(!d.length || !d.every(v=>DENOMINATIONS.includes(v))) return {ok:false,reason:'denoms'};
     if(!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>500000) return {ok:false,reason:'amount'};
-    if(!RATES.includes(rate)) return {ok:false,reason:'rate'};
-    const n=d.length, values=d.map(v=>v*rate);
+    if(!validRate(d,rate)) return {ok:false,reason:'rate'};
+    const n=d.length, values=d.map(v=>unitCents(v,rate));
     const base=values.reduce((s,v,i)=>s+v*(n-i),0);
     if(amountCents<base) return {ok:false,reason:'minimum',minimum:base};
     const prefixes=values.map((v,i)=>values.slice(0,i+1).reduce((a,b)=>a+b,0));
@@ -79,10 +87,10 @@
     const strict=options.strict!==false, gap=strict?1:0;
     if(['denoms','amount','rate'].includes(standard.reason)) return standard;
     if(strict&&!standard.ok) return standard;
-    const caps=d.map(v=>Math.min(Math.floor(amountCents/(v*rate)),options.limits?.[v]??Infinity));
+    const caps=d.map(v=>Math.min(Math.floor(amountCents/unitCents(v,rate)),options.limits?.[v]??Infinity));
     if(caps.some(v=>!Number.isSafeInteger(v)||v<0))return {ok:false,reason:'stock'};
     if(standard.ok&&standard.rows.every((r,i)=>r.count<=caps[i]))return {...standard,strict:true};
-    const n=d.length, raw=d.map(v=>v*rate), minValue=raw.reduce((s,v,i)=>s+v*(1+gap*(n-1-i)),0);
+    const n=d.length, raw=d.map(v=>unitCents(v,rate)), minValue=raw.reduce((s,v,i)=>s+v*(1+gap*(n-1-i)),0);
     if(amountCents<minValue)return {ok:false,reason:'minimum',minimum:minValue};
     for(let i=0;i<n;i++)if(caps[i]<1+gap*(n-1-i))return {ok:false,reason:'stock'};
     // Upper bounds tightened by monotonicity.
@@ -152,7 +160,8 @@
     return {ok:false};
   }
   function alternatives(denoms,cents,rate,options={}){
-    return RATES.filter(r=>r!==rate).map(r=>solve(denoms,cents,r,options)).filter(r=>r.ok)
+    const rates=denoms.some(d=>d>=500)?[...EXTRA_RATES,...RATES]:RATES;
+    return rates.filter(r=>r!==rate&&validRate(denoms,r)).map(r=>solve(denoms,cents,r,options)).filter(r=>r.ok)
       .sort((a,b)=>stackScore(a)-stackScore(b)||a.rate-b.rate);
   }
   function parseStock(s){
@@ -193,7 +202,7 @@
   function fitStack(result,baseRows,limits,strict){
     const {rows,total,rate}=result,n=rows.length;
     const original=new Map(baseRows.map(r=>[r.denom,r.count]));
-    const baseValue=nominalTotal(baseRows)*rate;
+    const baseValue=rowsValue(baseRows,rate);
     if(!baseValue||!rows.every(r=>original.has(r.denom)))return result;
     const ideal=rows.map(r=>original.get(r.denom)*total/baseValue);
     const gap=strict?1:0;
@@ -231,12 +240,12 @@
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
     if(!d.length||!d.every(v=>DENOMINATIONS.includes(v)))return {ok:false,reason:'denoms'};
     if(!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>500000)return {ok:false,reason:'amount'};
-    if(!RATES.includes(rate))return {ok:false,reason:'rate'};
-    const caps=Object.fromEntries(d.map(v=>[v,Math.min(Math.floor(amountCents/(v*rate)),limits[v]??Infinity)]));
+    if(!validRate(d,rate))return {ok:false,reason:'rate'};
+    const caps=Object.fromEntries(d.map(v=>[v,Math.min(Math.floor(amountCents/unitCents(v,rate)),limits[v]??Infinity)]));
     if(Object.values(caps).some(v=>!Number.isSafeInteger(v)||v<0))return {ok:false,reason:'stock'};
     const stocked=d.filter(v=>(limits[v]??Infinity)>0);
     if(!stocked.length)return {ok:false,reason:'stock'};
-    const step=stocked.map(v=>v*rate).reduce(gcd);
+    const step=stocked.map(v=>unitCents(v,rate)).reduce(gcd);
     if(amountCents%step)return {ok:false,reason:'step',step};
     const available=stocked.filter(v=>caps[v]>0);
     const subsets=[];
@@ -248,15 +257,15 @@
     subsets.sort((a,b)=>b.length-a.length||a.reduce((s,v)=>s+v,0)-b.reduce((s,v)=>s+v,0));
     const finish=r=>({...r,nominal:nominalTotal(r.rows),omitted:d.filter(v=>!r.rows.some(row=>row.denom===v)),
       pyramid:r.rows.length>1?(r.strict===false?'relaxed':'strict'):'single'});
-    if(baseRows.length===d.length&&nominalTotal(baseRows)*rate===amountCents&&
+    if(baseRows.length===d.length&&rowsValue(baseRows,rate)===amountCents&&
        baseRows.every((r,i)=>r.denom===d[i]&&r.count>0&&r.count<=caps[r.denom]&&(!i||baseRows[i-1].count-r.count>=(allowEqual?0:1)))){
       return finish({ok:true,rate,total:amountCents,chips:baseRows.reduce((s,r)=>s+r.count,0),
         strict:baseRows.every((r,i)=>!i||baseRows[i-1].count>r.count),
-        rows:baseRows.map(({denom,count})=>({denom,count,unitCents:denom*rate,subtotalCents:denom*rate*count}))});
+        rows:baseRows.map(({denom,count})=>({denom,count,unitCents:unitCents(denom,rate),subtotalCents:unitCents(denom,rate)*count}))});
     }
     // Include omitted denominations in the error against the scaled opening stack.
     const baseChips=baseRows.reduce((n,r)=>n+r.count,0);
-    const ratio=baseChips?amountCents/(nominalTotal(baseRows)*rate):0;
+    const ratio=baseChips?amountCents/(rowsValue(baseRows,rate)):0;
     const target=baseChips*ratio;
     let best=null,bestScore=Infinity;
     const consider=r=>{
@@ -270,6 +279,25 @@
     for(const strict of allowEqual?[true,false]:[true]){
       for(const subset of subsets){
         if(best&&baseRows.reduce((sum,x)=>sum+(subset.includes(x.denom)?0:(x.count*ratio)**2),0)>=bestScore)continue;
+        const gap=strict?1:0;
+        let upper=Infinity,min=0,max=0,minChips=0,maxChips=0,clampError=0,idealValue=0,weights=0;
+        const opening=new Map(baseRows.map(r=>[r.denom,r.count*ratio]));
+        for(let i=0;i<subset.length;i++){
+          const v=subset[i],value=unitCents(v,rate),lo=1+gap*(subset.length-1-i);
+          min+=value*lo;minChips+=lo;
+          upper=Math.min(upper-gap,caps[v]);
+          if(upper<lo){max=-1;break}
+          max+=upper*value;maxChips+=upper;
+          const ideal=opening.get(v)??0;
+          clampError+=(ideal-Math.max(lo,Math.min(upper,ideal)))**2;
+          idealValue+=ideal*value;weights+=value**2;
+        }
+        if(min>amountCents||max<amountCents||amountCents%subset.map(v=>unitCents(v,rate)).reduce(gcd))continue;
+        if(best){
+          const omitted=baseRows.reduce((sum,x)=>sum+(subset.includes(x.denom)?0:(x.count*ratio)**2),0);
+          const lower=omitted+Math.max(clampError,(amountCents-idealValue)**2/weights)+0.5*(target-Math.max(minChips,Math.min(maxChips,target)))**2;
+          if(lower>bestScore+1e-8)continue;
+        }
         const r=solveFeasible(subset,amountCents,rate,{limits:caps,strict});
         if(!r.ok)continue;
         if(!baseChips)return finish(r);
@@ -296,12 +324,12 @@
   }
   // Bounded reachability, in multiples of the smallest monetary step.
   function rebuyPresets(rows,cents,rate,limits){
-    const step=rows.map(x=>x.denom*rate).reduce(gcd);
+    const step=rows.map(x=>unitCents(x.denom,rate)).reduce(gcd);
     const max=Math.floor(cents/step);
     const left=new Int32Array(max+1).fill(-1);
     left[0]=0;
     for(const {denom} of rows){
-      const value=denom*rate/step,cap=limits[denom]??max;
+      const value=unitCents(denom,rate)/step,cap=limits[denom]??max;
       for(let i=0;i<=max;i++){
         if(left[i]>=0)left[i]=cap;
         else if(i>=value&&left[i-value]>0)left[i]=left[i-value]-1;
@@ -329,8 +357,8 @@
   // Exact change with the fewest possible chips.
   function solveExactChange(denoms,amountCents,rate,limits={}){
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
-    if(!d.length||!d.every(v=>DENOMINATIONS.includes(v))||!RATES.includes(rate)||!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>500000)return {ok:false};
-    const raw=d.map(v=>v*rate),caps=d.map((v,i)=>Math.min(Math.floor(amountCents/raw[i]),limits[v]??Infinity));
+    if(!d.length||!d.every(v=>DENOMINATIONS.includes(v))||!validRate(d,rate)||!Number.isSafeInteger(amountCents)||amountCents<=0||amountCents>500000)return {ok:false};
+    const raw=d.map(v=>unitCents(v,rate)),caps=d.map((v,i)=>Math.min(Math.floor(amountCents/raw[i]),limits[v]??Infinity));
     if(caps.some(v=>!Number.isSafeInteger(v)||v<0))return {ok:false};
     const g=raw.reduce(gcd);
     if(amountCents%g)return {ok:false};
@@ -384,8 +412,8 @@
       if(!/^\d*$/.test(raw)||!Number.isSafeInteger(n)||n>issued[denom])return {ok:false,denom,max:issued[denom]};
       nominal+=denom*n;chips+=n;
     }
-    return {ok:true,nominal,chips,cents:nominal*base.rate};
+    return {ok:true,nominal,chips,cents:Math.round(nominal*base.rate)};
   }
-  const api={issue,rebuyPresets,gameTotals,stackValue,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
