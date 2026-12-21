@@ -17,7 +17,6 @@
 <main class="shell">
 <header class="masthead">
   <div class="brand"><div class="brand-icon" aria-hidden="true">♠</div><div><h1>Chip Stack</h1><p>Калькулятор фишек</p></div></div>
-  <button id="install" class="icon-button" aria-label="Как установить приложение" type="button"><span aria-hidden="true">↧</span></button>
 </header>
 <section id="game" class="panel" hidden>
   <div class="section-head"><h2>Игра идёт</h2><button id="end" class="quiet">Завершить</button></div>
@@ -68,14 +67,8 @@
 </section>
 <section class="panel" id="history" hidden><div id="rebuy-ledger"></div></section>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Текущая история выдач и подсчёт стека будут очищены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить историю</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v7.9</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v7.10</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
-<dialog id="install-dialog">
-  <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
-  <h2>На экран «Домой»</h2>
-  <p>Открой приложение в Safari на iPhone, нажми «Поделиться», затем «На экран Домой». На Android выбери установку приложения в меню браузера.</p>
-  <p>После первой успешной загрузки через HTTPS калькулятор доступен без интернета, если браузер сохранил офлайн-копию.</p>
-</dialog>
 <!-- INLINE_SCRIPTS -->
 <script>try{if('serviceWorker' in navigator && location.protocol!=='file:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{}));}catch(e){}</script>
 </body></html>
