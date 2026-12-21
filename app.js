@@ -406,3 +406,99 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
  counts=saved.counts||{};
  setInputs();openGame(['join','rebuy','count'].includes(saved.view)?saved.view:'deal');
 }else{setInputs();calc()}
+
+// A scan is a draft until the player explicitly replaces the active stock.
+(()=>{
+ const dialog=$('scanner'),canvas=$('scan-preview'),rows=$('scan-rows'),mappingKey='chip-stack-photo-colors-v1';
+ const palette=['Красный','Зелёный','Синий','Чёрный','Белый','Жёлтый','Фиолетовый','Другой'];
+ let mapping={},job=0,worker=null;
+ try{mapping=JSON.parse(localStorage.getItem(mappingKey))||{}}catch{}
+ function clear(){
+   job++;worker?.terminate();worker=null;canvas.width=canvas.height=0;
+   rows.replaceChildren();$('scan-review').hidden=true;$('scan-apply').disabled=true;
+   $('scan-status').textContent='Фото обрабатывается на устройстве и не сохраняется.';
+ }
+ $('scan-open').onclick=()=>{if(!playing){clear();dialog.showModal()}};
+ $('scan-close').onclick=()=>dialog.close();
+ dialog.onclose=clear;
+ function validate(){
+   const stock={},links={};let total=0,invalid=false;
+   for(const row of rows.children){
+     const [color,d,qty]=row.children,n=M.parseStock(qty.value);
+     if(n===0)continue;
+     if(!Number.isInteger(n)){invalid=true;continue}
+     total+=n;
+     if(!M.DENOMINATIONS.includes(+d.value)){invalid=true;continue}
+     stock[d.value]=(stock[d.value]||0)+n;
+     if(stock[d.value]>99999)invalid=true;
+     if(color.value!=='Другой')links[color.value]=links[color.value]&&links[color.value]!==d.value?'mixed':d.value;
+   }
+   $('scan-total').textContent='Всего '+number(total)+' шт.'+(invalid?' · Проверь номиналы и количество':'');
+   $('scan-apply').disabled=invalid||!total;
+   return {stock,links};
+ }
+ function add(color,count){
+   const row=document.createElement('div');row.className='scan-row';
+   const make=(tag,label)=>{const el=document.createElement(tag);el.setAttribute('aria-label',label+' · '+(rows.children.length+1));row.append(el);return el};
+   const shade=make('select','Цвет'),denom=make('select','Номинал'),qty=make('input','Количество');
+   for(const c of palette)shade.add(new Option(c,c));
+   shade.value=color;denom.add(new Option('Выбери',''));
+   for(const d of M.DENOMINATIONS)denom.add(new Option(number(d),String(d)));
+   shade.onchange=()=>{denom.value=M.DENOMINATIONS.includes(+mapping[shade.value])?mapping[shade.value]:'';validate()};
+   qty.inputMode='numeric';qty.maxLength=5;qty.value=count;
+   rows.append(row);shade.onchange();
+ }
+ rows.oninput=validate;rows.onchange=validate;
+ $('scan-add').onclick=()=>{add('Другой',1);rows.lastElementChild.firstElementChild.focus()};
+ $('scan-apply').onclick=()=>{
+   const {stock,links}=validate();if(playing||$('scan-apply').disabled)return;
+   for(const [c,d] of Object.entries(links)){if(d==='mixed')delete mapping[c];else mapping[c]=d}
+   try{localStorage.setItem(mappingKey,JSON.stringify(mapping))}catch{}
+   config.denoms=Object.keys(stock).map(Number).sort((a,b)=>a-b);
+   for(const d of config.denoms)config.stock[d]=String(stock[d]);
+   dialog.close();setInputs();calc();
+ };
+ function review(groups){
+   const ctx=canvas.getContext('2d'),totals=new Map(),size=Math.max(14,Math.round(canvas.width/31));
+   ctx.font='bold '+size+'px system-ui';ctx.lineWidth=Math.max(2,size/10);ctx.textBaseline='top';
+   for(const g of groups){
+     totals.set(g.color,(totals.get(g.color)||0)+g.count);
+     ctx.strokeStyle='#ffcf55';ctx.strokeRect(g.x,g.y,g.dx,g.dy);
+     if(g.dx<size)continue;
+     const x=Math.max(0,g.x),y=Math.max(0,g.y);
+     ctx.fillStyle='#102a24';ctx.fillRect(x,y,ctx.measureText(g.count).width+10,size+8);
+     ctx.fillStyle='#fff';ctx.fillText(g.count,x+5,y+2);
+   }
+   $('scan-status').textContent=groups.length?'Предварительная оценка · проверь перед применением':'Не удалось выделить фишки. Попробуй другой ракурс или добавь цвета вручную.';
+   $('scan-review').hidden=false;
+   for(const [color,count] of totals)add(color,count);
+   validate();
+ }
+ async function analyze(file){
+   if(!file)return;clear();const id=job;
+   $('scan-status').textContent='Ищу фишки…';
+   const url=URL.createObjectURL(file);
+   try{
+     const img=new Image();img.src=url;await img.decode();if(id!==job)return;
+     const scale=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));
+     canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);
+     if(Math.min(canvas.width,canvas.height)<120)throw Error();
+     const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);
+     const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+     const src=URL.createObjectURL(new Blob([scanChips.toString(),'\nonmessage=e=>postMessage(scanChips(e.data))'],{type:'text/javascript'}));
+     try{
+       worker=new Worker(src);
+       worker.onmessage=e=>{if(id!==job)return;worker.terminate();worker=null;review(e.data)};
+       worker.onerror=()=>{if(id!==job)return;clear();$('scan-status').textContent='Ошибка обработки. Попробуй другое фото.'};
+       worker.postMessage(pixels,[pixels.data.buffer]);
+     }finally{URL.revokeObjectURL(src)}
+   }catch{
+     if(id===job){clear();$('scan-status').textContent='Не удалось открыть фото. Выбери более крупный снимок в JPEG или PNG.'}
+   }finally{URL.revokeObjectURL(url)}
+ }
+ for(const kind of ['camera','gallery']){
+   const picker=$(kind+'-file');
+   $('scan-'+kind).onclick=()=>picker.click();
+   picker.onchange=()=>{const file=picker.files[0];picker.value='';analyze(file)};
+ }
+})();

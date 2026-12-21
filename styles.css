@@ -147,3 +147,22 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .stock-field .chip.chip-four,.result-table .chip.chip-four,.count-row .chip.chip-four{font-size:8px}
 .stock-field .chip.chip-five,.result-table .chip.chip-five,.count-row .chip.chip-five{font-size:7px}
 @media(max-width:370px){#extra-chips{grid-template-columns:repeat(4,minmax(0,1fr))}.extra-denoms summary{font-size:13px}.stock-field .chip.chip-five{font-size:6px}}
+.scan-action{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;width:100%;margin:14px 0 10px;border:1px solid var(--accent);border-radius:12px;background:transparent;color:var(--accent);font-size:15px;font-weight:650}
+.scan-action:hover{background:#e5c78110}
+.camera-icon{display:grid;place-items:center;position:relative;width:20px;height:15px;border:1.6px solid;border-radius:4px}
+.camera-icon:before{content:"";position:absolute;top:-4px;width:9px;height:3px;background:currentColor;border-radius:2px 2px 0 0}
+.camera-icon:after{content:"";width:6px;height:6px;border:1.5px solid;border-radius:50%}
+#scanner{width:min(510px,96vw);max-width:none;max-height:92vh;max-height:92dvh;padding:clamp(12px,4vw,22px);overflow:auto;overscroll-behavior:contain}
+#scanner .section-head,#scanner p{margin:0 0 10px}
+#scanner .section-head h2{margin:0}
+#scanner p{font-size:13px}
+#scanner #scan-total{font-size:16px;font-weight:700;color:var(--text)}
+.scan-actions{display:flex;gap:10px}
+.scan-actions button{margin:4px 0 12px;font-size:14px}
+#scan-preview{display:block;width:100%;height:auto;max-height:36vh;object-fit:contain;background:var(--bg);border-radius:10px;margin-bottom:12px}
+.scan-row{display:grid;grid-template-columns:1.3fr 1fr .75fr;gap:6px;margin:6px 0;align-items:center}
+.scan-row select,.scan-row input{width:100%;min-width:0;padding:9px 3px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:9px;font-size:16px;min-height:44px}
+.scan-row select:first-child{font-size:13px}
+.scan-row input{text-align:center}
+.scan-head{font-size:12px;color:var(--muted)}
+#scan-apply{margin-top:4px}
