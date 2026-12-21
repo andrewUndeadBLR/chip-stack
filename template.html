@@ -68,7 +68,7 @@
 </section>
 <section class="panel" id="history" hidden><div id="rebuy-ledger"></div></section>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Текущая история выдач и подсчёт стека будут очищены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить историю</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v7.11</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v7.12</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>
@@ -82,13 +82,13 @@
  <p id="scan-status" role="status">Фото обрабатывается на устройстве и не сохраняется.</p>
  <div id="scan-review" hidden>
   <canvas id="scan-preview" aria-label="Найденные группы фишек"></canvas>
-  <p class="small muted">Сверь рамки с фото. Выбери номиналы и поправь количество. Укажи 0, чтобы пропустить цвет.</p>
+  <p class="small muted">Проверь номиналы и количество. Если всё верно, подтверди. Чтобы пропустить цвет, укажи 0.</p>
   <div class="scan-row scan-head"><span>Цвет</span><span>Номинал</span><span>Штук</span></div>
   <div id="scan-rows"></div>
   <button type="button" class="quiet" id="scan-add">+ Добавить цвет</button>
   <p id="scan-total" aria-live="polite"></p>
   <p class="small muted">Выбранные номиналы заменят текущий выбор и их запасы. Остальные запасы сохранятся.</p>
-  <button type="button" id="scan-apply" class="primary-action" disabled>Применить</button>
+  <button type="button" id="scan-apply" class="primary-action" disabled>Подтвердить и применить</button>
  </div>
 </dialog>
 <!-- INLINE_SCRIPTS -->

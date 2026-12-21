@@ -411,7 +411,10 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
 (()=>{
  const dialog=$('scanner'),canvas=$('scan-preview'),rows=$('scan-rows'),mappingKey='chip-stack-photo-colors-v1';
  const palette=['Красный','Зелёный','Синий','Чёрный','Белый','Жёлтый','Фиолетовый','Другой'];
- let mapping={},job=0,worker=null;
+ let mapping={},job=0,worker=null,suggestions={},profileKey='';
+ const profilesKey='chip-stack-photo-profiles-v1';
+ let profiles={};
+ try{const saved=JSON.parse(localStorage.getItem(profilesKey));if(saved&&typeof saved==='object')profiles=saved}catch{}
  try{mapping=JSON.parse(localStorage.getItem(mappingKey))||{}}catch{}
  function clear(){
    job++;worker?.terminate();worker=null;canvas.width=canvas.height=0;
@@ -444,7 +447,11 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
    for(const c of palette)shade.add(new Option(c,c));
    shade.value=color;denom.add(new Option('Выбери',''));
    for(const d of M.DENOMINATIONS)denom.add(new Option(number(d),String(d)));
-   shade.onchange=()=>{denom.value=M.DENOMINATIONS.includes(+mapping[shade.value])?mapping[shade.value]:'';validate()};
+   shade.onchange=()=>{
+     const colors=Array.from(rows.children,r=>r.firstElementChild.value);
+     const value=suggestions[shade.value]??suggestChipValues(colors,profiles[profileKey]??mapping,M.DENOMINATIONS)[shade.value];
+     denom.value=value?String(value):'';validate();
+   };
    qty.inputMode='numeric';qty.maxLength=5;qty.value=count;
    rows.append(row);shade.onchange();
  }
@@ -452,7 +459,10 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
  $('scan-add').onclick=()=>{add('Другой',1);rows.lastElementChild.firstElementChild.focus()};
  $('scan-apply').onclick=()=>{
    const {stock,links}=validate();if(playing||$('scan-apply').disabled)return;
-   for(const [c,d] of Object.entries(links)){if(d==='mixed')delete mapping[c];else mapping[c]=d}
+   const confirmed=Object.fromEntries(Object.entries(links).filter(([,d])=>d!=='mixed'));
+   profiles[Object.keys(confirmed).sort().join('|')]=confirmed;
+   try{localStorage.setItem(profilesKey,JSON.stringify(profiles))}catch{}
+   mapping=confirmed;
    try{localStorage.setItem(mappingKey,JSON.stringify(mapping))}catch{}
    config.denoms=Object.keys(stock).map(Number).sort((a,b)=>a-b);
    for(const d of config.denoms)config.stock[d]=String(stock[d]);
@@ -469,9 +479,13 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
      ctx.fillStyle='#102a24';ctx.fillRect(x,y,ctx.measureText(g.count).width+10,size+8);
      ctx.fillStyle='#fff';ctx.fillText(g.count,x+5,y+2);
    }
-   $('scan-status').textContent=groups.length?'Предварительная оценка · проверь перед применением':'Не удалось выделить фишки. Попробуй другой ракурс или добавь цвета вручную.';
+   const colors=[...totals.keys()];
+   profileKey=colors.sort().join('|');
+   const saved=profiles[profileKey]??(Object.keys(mapping).sort().join('|')===profileKey?mapping:{});
+   suggestions=suggestChipValues(colors,saved,M.DENOMINATIONS);
+   $('scan-status').textContent=groups.length?(Object.keys(saved).length?'Номиналы из сохранённого набора':'Номиналы предложены по цветам'):'Не удалось выделить фишки. Попробуй другой ракурс или добавь цвета вручную.';
    $('scan-review').hidden=false;
-   for(const [color,count] of totals)add(color,count);
+   for(const color of colors.sort((a,b)=>suggestions[a]-suggestions[b]))add(color,totals.get(color));
    validate();
  }
  async function analyze(file){

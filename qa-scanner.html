@@ -23,16 +23,16 @@ async function exercise(){
    });
    picker.files=transfer.files;picker.dispatchEvent(new Event('change'));await ready;
    const rows=get('scan-rows').children;
-   if(rows.length!==2||rows[0].children[2].value!=='2'||rows[1].children[2].value!=='1'||!get('scan-apply').disabled)throw Error('Подсчёт или проверка номиналов');
-   for(const [i,d] of ['5','25'].entries()){
+   if(rows.length!==2||rows[0].children[2].value!=='2'||rows[1].children[2].value!=='1'||get('scan-apply').disabled||rows[0].children[1].value!=='5'||rows[1].children[1].value!=='25')throw Error('Подсчёт или проверка номиналов');
+   for(const [i,d] of ['5','50'].entries()){
      rows[i].children[1].value=d;rows[i].children[2].value=String(100-i*20);
      rows[i].children[2].dispatchEvent(new Event('input',{bubbles:true}));
    }
    get('scan-apply').click();
-   if(get('scanner').open||get('stock-5').value!=='100'||get('stock-25').value!=='80'||get('stock-10'))throw Error('Запасы');
+   if(get('scanner').open||get('stock-5').value!=='100'||get('stock-50').value!=='80'||get('stock-10'))throw Error('Запасы');
    get('scan-open').click();get('scan-close').click();
    if(get('stock-5').value!=='100')throw Error('Отмена');
-   report('OK — фото, подсчёт, выбор номиналов, исправление, применение и отмена');
+   report('OK — фото, подсчёт, автоподстановка номиналов, исправление, применение и отмена');
  }catch(e){report('Ошибка — '+e.message)}
 }
 const frame=document.querySelector('iframe');

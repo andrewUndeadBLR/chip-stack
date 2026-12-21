@@ -148,3 +148,24 @@ function scanChips({width:w,height:h,data}){
  components(0);filter(2,'smooth');filter(4,'erode');components(16);return out;
 }
 if(typeof module!=='undefined')module.exports=scanChips;
+
+// Color conventions differ between kits. Only suggest values, never apply a scan here.
+function suggestChipValues(colors,saved={},allowed=[]){
+ const base=colors.includes('Белый')
+   ?{'Белый':5,'Красный':10,'Зелёный':20,'Синий':50,'Чёрный':100}
+   :{'Красный':5,'Зелёный':10,'Синий':25,'Чёрный':50};
+ const guesses={...base,'Жёлтый':500,'Фиолетовый':1000};
+ const values={};
+ const used=new Set();
+ for(const color of colors){
+   const value=Number(saved?.[color]);
+   if(color!=='Другой'&&allowed.includes(value)){values[color]=value;used.add(value)}
+ }
+ for(const color of [...new Set(colors)].sort()){
+   if(values[color]||!guesses[color])continue;
+   const d=[guesses[color],...Object.values(guesses),...allowed].find(n=>allowed.includes(n)&&!used.has(n));
+   if(d){values[color]=d;used.add(d)}
+ }
+ return values;
+}
+if(typeof module!=='undefined')module.exports.suggestChipValues=suggestChipValues;

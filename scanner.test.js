@@ -15,3 +15,21 @@ test('regular row yields a stack, not a single disc',()=>{
  const found=sample((x,y)=>x>=120&&x<280&&y>=100&&y<220?[x%8===3?100:180,30,30]:null);
  assert.ok(found.some(g=>g.color==='Красный'&&Math.abs(g.count-20)<=1));
 });
+const {suggestChipValues}=scan;
+const allowed=require('./calculator').DENOMINATIONS;
+const kit=['Красный','Зелёный','Синий','Чёрный'];
+test('case photo is ready for confirmation without manual selection',()=>{
+ const values=suggestChipValues(kit,{},allowed);
+ assert.deepEqual(kit.map(c=>values[c]),[5,10,25,50]);
+});
+test('five-color kit has its own suggestions',()=>{
+ const colors=['Белый',...kit],values=suggestChipValues(colors,{},allowed);
+ assert.deepEqual(colors.map(c=>values[c]),[5,10,20,50,100]);
+});
+test('confirmed color values take precedence and invalid values do not block a scan',()=>{
+ const values=suggestChipValues(kit,{'Красный':'10','Синий':'999'},allowed);
+ assert.equal(values['Красный'],10);
+ assert.equal(values['Синий'],25);
+ assert.equal(new Set(Object.values(values)).size,4);
+ assert.ok(kit.every(c=>allowed.includes(values[c])));
+});
