@@ -1,12 +1,52 @@
 'use strict';
-function scanChips({width:w,height:h,data}){
+function scanChips({width,height,data}){
+ // Estimate illuminant from the lightest pixels, with bounded correction for colored backgrounds.
+ const hist=[0,1,2].map(()=>new Uint32Array(256));
+ for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++)hist[c][data[i+c]]++;
+ const white=hist.map(h=>{let n=0;for(let i=255;i>=0;i--)if((n+=h[i])>=width*height*.025)return i});
+ const level=white.reduce((a,b)=>a+b)/3;
+ const gain=white.map(v=>Math.min(1.6,Math.max(.9,(Math.max(...white)-Math.min(...white)<10?255:230)/Math.max(1,level)))*Math.min(1.1,Math.max(.9,level/Math.max(1,v))));
+ let pixels=new Uint8ClampedArray(data.length);
+ for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++)pixels[i+c]=data[i+c]*gain[c];
+ const passes=[];
+ let w=width,h=height;
+ for(let turn=0;turn<4;turn++){
+   const groups=detect(w,h,pixels);
+   for(const g of groups){
+     for(let j=0;j<turn;j++){
+       const span=j%2?h:w;
+       [g.x,g.y,g.dx,g.dy]=[g.y,span-g.x-g.dx,g.dy,g.dx];
+     }
+     g.dx=Math.min(width,g.x+g.dx)-Math.max(0,g.x);
+     g.dy=Math.min(height,g.y+g.dy)-Math.max(0,g.y);
+     g.x=Math.max(0,g.x);g.y=Math.max(0,g.y);
+   }
+   const total=groups.reduce((a,g)=>a+g.count,0);
+   const coverage=groups.reduce((a,g)=>a+g.dx*g.dy*(g.count>1?1:.35),0);
+   passes.push({groups,total,coverage});
+   if(turn===3)break;
+   const next=new Uint8ClampedArray(pixels.length);
+   const src=new Uint32Array(pixels.buffer),dst=new Uint32Array(next.buffer);
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++)dst[x*h+h-1-y]=src[y*w+x];
+   pixels=next;[w,h]=[h,w];
+ }
+ const totals=passes.map(p=>p.total).sort((a,b)=>a-b);
+ 
+ const score=p=>p.total*Math.sqrt(p.coverage)*(1+Math.min(1,p.groups.filter(g=>g.count>4&&g.dx>g.dy).length/6));
+ passes.sort((a,b)=>score(b)-score(a)||b.total-a.total||JSON.stringify(a.groups.map(g=>[g.color,g.count])).localeCompare(JSON.stringify(b.groups.map(g=>[g.color,g.count]))));
+ const best=passes[0];
+ if(totals[3]-totals[0]>Math.max(2,.12*best.total))for(const g of best.groups)g.uncertain=true;
+ return best.groups.sort((a,b)=>a.y-b.y||a.x-b.x);
+
+ function detect(w,h,data){
+
  const s=4,W=Math.floor(w/s),H=Math.floor(h/s),N=W*H;
  const labels=new Uint8Array(N),seen=new Uint8Array(N),queue=new Int32Array(N);
  const names=['','Красный','Зелёный','Синий','Чёрный','Белый','Жёлтый','Фиолетовый'];
  function classify(r,g,b){
    const hi=Math.max(r,g,b),lo=Math.min(r,g,b),sat=(hi-lo)/hi;
    if(hi<28)return 4;
-   if(sat>.23){
+   if(sat>.23 || level>245&&hi===g&&sat>.14&&g>r*1.04){
      if(hi===g&&g>r*1.04)return 2;
      if(hi===b)return r>g*1.06?7:3;
      if(hi===r&&r>g*1.27)return 1;
@@ -87,7 +127,7 @@ function scanChips({width:w,height:h,data}){
    const step=median(lines.map(a=>a.step)),lo=median(lines.map(a=>a.lo)),hi=median(lines.map(a=>a.hi));
    const span=hi-lo,wide=g.end-g.start;
    if(span>wide*4||wide<step*(g.vertical?3:5)||step<wide/22)continue;
-   candidates.push({...g,step,lo,hi,score:support*span/(step*step)*Math.min(1,lines.length/8)});
+   candidates.push({...g,step,lo,hi,seams:median(lines.map(l=>l.n)),score:support*span/(step*step)*Math.min(1,lines.length/8)});
  }
  const accepted=[];
  for(const g of candidates.sort((a,b)=>b.score-a.score)){
@@ -96,13 +136,14 @@ function scanChips({width:w,height:h,data}){
    accepted.push(g);
    if(vertical)continue;
    const n=Math.round((hi-lo)/step)+1;
+   const uncertain=Math.abs(n-g.seams)>Math.max(2,n*.15);
    let prev;
    for(let i=0;i<n;i++){
      const votes=Array(8).fill(0),u=Math.floor((lo+step*i)/s);
      for(let v=Math.ceil(start/s);v<=Math.floor(end/s);v++)for(let a=-1;a<=1;a++)votes[labels[v*W+u+a]]++;
      const color=votes.indexOf(Math.max(...votes));
      const name=names[!color||color===4&&c!==4&&votes[4]<.9*(end-start)/s*3?c:color];
-     if(!prev||prev.color!==name){prev={color:name,x:Math.round(lo+step*(i-.5)),y:start,dx:0,dy:end-start,count:0};out.push(prev)}
+     if(!prev||prev.color!==name){prev={uncertain,color:name,x:Math.round(lo+step*(i-.5)),y:start,dx:0,dy:end-start,count:0};out.push(prev)}
      prev.count++;prev.dx=Math.round(prev.count*step);
    }
    for(let j=Math.max(0,Math.floor((start-step*2)/s));j<=Math.min(H-1,Math.ceil((end+step*2)/s));j++)
@@ -132,6 +173,21 @@ function scanChips({width:w,height:h,data}){
    const x=l*s-pad,y=t*s-pad,dx=(r-l+1)*s+2*pad,dy=(b-t+1)*s+2*pad,fill=n/(r-l+1)/(b-t+1);
    if(n>N*.6)continue;
    if(n<N*.002||Math.min(dx,dy)<24)continue;
+   // Split a joined pair at the narrow neck between two round lobes.
+   const across=dx>=dy,major=across?r-l+1:b-t+1,minor=across?b-t+1:r-l+1;
+   if(!pad&&major/minor>1.42&&major/minor<2.35){
+     const profile=new Uint16Array(major);
+     for(let i=0;i<n;i++)profile[across?queue[i]%W-l:Math.floor(queue[i]/W)-t]++;
+     let cut=Math.floor(major*.4);
+     for(let i=cut;i<major*.6;i++)if(profile[i]<profile[cut])cut=i;
+     const bulge=i=>profile[Math.floor(major*i)]>.73*minor;
+     if(profile[cut]<minor*.7&&bulge(.25)&&bulge(.75)&&profile[0]<minor*.65&&profile[major-1]<minor*.65){
+       for(const [offset,length] of [[0,cut],[cut,major-cut]]){
+         out.push({color:names[c],x:x+(across?offset*s:0),y:y+(across?0:offset*s),dx:across?length*s:dx,dy:across?dy:length*s,count:1});
+       }
+       continue;
+     }
+   }
    if(fill<.45||Math.min(dx,dy)<Math.min(w,h)*.065||dx/dy>1.85||dy/dx>2.5)continue;
    if(out.some(a=>Math.abs(a.x+a.dx/2-x-dx/2)<dx*.4&&Math.abs(a.y+a.dy/2-y-dy/2)<dy*.4))continue;
    if((x<=0||x+dx>=w-4)&&(y<=0||y+dy>=h-16))continue;
@@ -141,20 +197,34 @@ function scanChips({width:w,height:h,data}){
      // Approximate the visible side height by subtracting the projected top face.
      const pitches=peers.map(a=>a.step).sort((a,b)=>a-b);
      const pitch=pitches[Math.floor((pitches.length-1)/2)];
-     out.push({color:names[c],x,y,dx,dy,count:Math.max(1,Math.round((dy-dx*.70)/pitch))});
-   }else if(dy/dx<1.35||x+dx>=w-4)out.push({color:names[c],x,y,dx,dy,count:1});
+     const count=Math.max(1,Math.round((dy-dx*.70)/pitch));
+     out.push({color:names[c],x,y,dx,dy,count,uncertain:!g||Math.abs(count-g.seams)>Math.max(2,count*.2)});
+   }else if(dy/dx<1.35||x+dx>=w-4){
+     let corners=0;
+     for(let i=0;i<n;i++){
+       const u=(queue[i]%W-l+.5)/(r-l+1)-.5,v=(Math.floor(queue[i]/W)-t+.5)/(b-t+1)-.5;
+       if(u*u+v*v>.30)corners++;
+     }
+     if(fill>.94||corners/n>.085||out.some(a=>a.count===1&&Math.abs(a.x+a.dx/2-x-dx/2)<dx*.32&&Math.abs(a.y+a.dy/2-y-dy/2)<dy*.32))continue;
+     out.push({color:names[c],x,y,dx,dy,count:1});
+   }
  }
  }
  components(0);filter(2,'smooth');filter(4,'erode');components(16);return out;
+ }
 }
 if(typeof module!=='undefined')module.exports=scanChips;
 
 // Color conventions differ between kits. Only suggest values, never apply a scan here.
-function suggestChipValues(colors,saved={},allowed=[]){
- const base=colors.includes('Белый')
+function suggestChipValues(colors,saved={},allowed=[],counts={}){
+ const whiteCount=counts['Белый'];
+ const substantial=whiteCount==null||whiteCount>=Math.max(3,Math.max(...Object.values(counts))*.12);
+ const base=colors.includes('Белый')&&substantial
    ?{'Белый':5,'Красный':10,'Зелёный':20,'Синий':50,'Чёрный':100}
    :{'Красный':5,'Зелёный':10,'Синий':25,'Чёрный':50};
  const guesses={...base,'Жёлтый':500,'Фиолетовый':1000};
+ // A small, unconfirmed white region must not reprice the rest of the kit.
+ if(colors.includes('Белый')&&!substantial)guesses['Белый']=1;
  const values={};
  const used=new Set();
  for(const color of colors){

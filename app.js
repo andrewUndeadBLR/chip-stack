@@ -411,13 +411,16 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
 (()=>{
  const dialog=$('scanner'),canvas=$('scan-preview'),rows=$('scan-rows'),mappingKey='chip-stack-photo-colors-v1';
  const palette=['Красный','Зелёный','Синий','Чёрный','Белый','Жёлтый','Фиолетовый','Другой'];
- let mapping={},job=0,worker=null,suggestions={},profileKey='';
+ let mapping={},job=0,worker=null,suggestions={};
  const profilesKey='chip-stack-photo-profiles-v1';
  let profiles={};
  try{const saved=JSON.parse(localStorage.getItem(profilesKey));if(saved&&typeof saved==='object')profiles=saved}catch{}
- try{mapping=JSON.parse(localStorage.getItem(mappingKey))||{}}catch{}
+ try{
+   for(const profile of Object.values(profiles))Object.assign(mapping,profile);
+   Object.assign(mapping,JSON.parse(localStorage.getItem(mappingKey))||{});
+ }catch{}
  function clear(){
-   job++;worker?.terminate();worker=null;canvas.width=canvas.height=0;
+   expand(false);groups=[];suggestions={};skipTap=false;photo.width=photo.height=0;job++;worker?.terminate();worker=null;canvas.width=canvas.height=0;
    rows.replaceChildren();$('scan-review').hidden=true;$('scan-apply').disabled=true;
    $('scan-status').textContent='Фото обрабатывается на устройстве и не сохраняется.';
  }
@@ -436,8 +439,24 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
      if(stock[d.value]>99999)invalid=true;
      if(color.value!=='Другой')links[color.value]=links[color.value]&&links[color.value]!==d.value?'mixed':d.value;
    }
+   const players=Number(config.players);
+   const scarce=Object.keys(stock).filter(d=>stock[d]<players);
+   const rare=[];
+   for(const row of rows.children){
+     const [color,d,qty]=row.children;
+     const small=+qty.value>0&&(+qty.value<=2||+qty.value<total*.035);
+     if(small)rare.push(color.value);
+     row.classList.toggle('suspect',+qty.value>0&&(small||scarce.includes(d.value)));
+   }
+   $('scan-warning').textContent=[rare.length?'Мало фишек. Проверь цвета — '+rare.join(', ')+'.':'',scarce.length?'На '+players+' игроков не хватит фишек номиналом '+scarce.join(', ')+'.':''].filter(Boolean).join(' ');
+   $('scan-skip').hidden=invalid||!scarce.length||scarce.length===Object.keys(stock).length;
+   $('scan-skip').onclick=()=>{for(const row of rows.children)if(scarce.includes(row.children[1].value)){
+     row.children[2].value='0';
+     for(const g of groups)if(g.row===row&&!g.off){g.off=true;g.removed=g.count}
+   }draw();validate()};
    $('scan-total').textContent='Всего '+number(total)+' шт.'+(invalid?' · Проверь номиналы и количество':'');
    $('scan-apply').disabled=invalid||!total;
+   $('scan-live').textContent='В подсчёте '+total+' шт.';
    return {stock,links};
  }
  function add(color,count){
@@ -449,7 +468,7 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
    for(const d of M.DENOMINATIONS)denom.add(new Option(number(d),String(d)));
    shade.onchange=()=>{
      const colors=Array.from(rows.children,r=>r.firstElementChild.value);
-     const value=suggestions[shade.value]??suggestChipValues(colors,profiles[profileKey]??mapping,M.DENOMINATIONS)[shade.value];
+     const value=suggestions[shade.value]??suggestChipValues(colors,mapping,M.DENOMINATIONS)[shade.value];
      denom.value=value?String(value):'';validate();
    };
    qty.inputMode='numeric';qty.maxLength=5;qty.value=count;
@@ -462,31 +481,101 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
    const confirmed=Object.fromEntries(Object.entries(links).filter(([,d])=>d!=='mixed'));
    profiles[Object.keys(confirmed).sort().join('|')]=confirmed;
    try{localStorage.setItem(profilesKey,JSON.stringify(profiles))}catch{}
-   mapping=confirmed;
+   Object.assign(mapping,confirmed);
    try{localStorage.setItem(mappingKey,JSON.stringify(mapping))}catch{}
    config.denoms=Object.keys(stock).map(Number).sort((a,b)=>a-b);
    for(const d of config.denoms)config.stock[d]=String(stock[d]);
    dialog.close();setInputs();calc();
  };
- function review(groups){
-   const ctx=canvas.getContext('2d'),totals=new Map(),size=Math.max(14,Math.round(canvas.width/31));
+ const stage=$('scan-stage'),zoom=$('scan-zoom'),photo=document.createElement('canvas');
+ let groups=[],factor=1,tx=0,ty=0,gesture=null,skipTap=false;
+ const pointers=new Map();
+ function position(){
+   const fit=Math.min(stage.clientWidth/canvas.width,stage.clientHeight/canvas.height);
+   const w=canvas.width*fit*factor,h=canvas.height*fit*factor;
+   const bound=(x,max)=>Math.max(-max,Math.min(max,x));
+   tx=bound(tx,Math.max(0,(w-stage.clientWidth)/2));
+   ty=bound(ty,Math.max(0,(h-stage.clientHeight)/2));
+   canvas.style.width=w+'px';canvas.style.height=h+'px';
+   canvas.style.transform='translate('+tx+'px,'+ty+'px)';
+ }
+ function scale(next,x=0,y=0){
+   const old=factor;factor=Math.max(1,Math.min(6,next));
+   tx=x+(tx-x)*factor/old;ty=y+(ty-y)*factor/old;position();
+ }
+ function expand(open){
+   dialog.classList.toggle('expanded',open);
+   zoom.textContent=open?'Готово':'На весь экран';
+   zoom.setAttribute('aria-expanded',String(open));
+   pointers.clear();gesture=null;factor=1;tx=ty=0;
+   if(canvas.width)position();
+ }
+ zoom.onclick=()=>expand(!dialog.classList.contains('expanded'));
+ $('scan-plus').onclick=()=>scale(factor*1.5);
+ $('scan-minus').onclick=()=>scale(factor/1.5);
+ dialog.oncancel=e=>{if(dialog.classList.contains('expanded')){e.preventDefault();expand(false)}};
+ new ResizeObserver(()=>{if(stage.clientWidth&&canvas.width)position()}).observe(stage);
+ function measure(){
+   const [a,b=a]=pointers.values(),rect=stage.getBoundingClientRect();
+   return {x:(a.x+b.x-rect.left-rect.right)/2,y:(a.y+b.y-rect.top-rect.bottom)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
+ }
+ stage.onpointerdown=e=>{
+   if(!dialog.classList.contains('expanded'))return;
+   if(!pointers.size)skipTap=false;else skipTap=true;
+   stage.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);gesture=measure();
+ };
+ stage.onpointermove=e=>{
+   if(!pointers.has(e.pointerId))return;
+   pointers.set(e.pointerId,e);const next=measure();
+   if(!skipTap&&Math.hypot(next.x-gesture.x,next.y-gesture.y)<5)return;
+   skipTap=true;tx+=next.x-gesture.x;ty+=next.y-gesture.y;
+   if(gesture.d&&next.d)scale(factor*next.d/gesture.d,next.x,next.y);else position();
+   gesture=next;
+ };
+ stage.onpointercancel=stage.onpointerup=e=>{
+   if(!pointers.delete(e.pointerId))return;
+   gesture=pointers.size?measure():null;
+ };
+ function draw(){
+   const ctx=canvas.getContext('2d'),size=Math.max(14,Math.round(canvas.width/31));
+   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(photo,0,0);
    ctx.font='bold '+size+'px system-ui';ctx.lineWidth=Math.max(2,size/10);ctx.textBaseline='top';
    for(const g of groups){
-     totals.set(g.color,(totals.get(g.color)||0)+g.count);
-     ctx.strokeStyle='#ffcf55';ctx.strokeRect(g.x,g.y,g.dx,g.dy);
+     ctx.strokeStyle=g.off?'#ff9282':'#ffcf55';ctx.strokeRect(g.x,g.y,g.dx,g.dy);
+     if(g.off){
+       ctx.fillStyle='#102a2499';ctx.fillRect(g.x,g.y,g.dx,g.dy);ctx.beginPath();
+       ctx.moveTo(g.x,g.y);ctx.lineTo(g.x+g.dx,g.y+g.dy);ctx.stroke();
+     }
      if(g.dx<size)continue;
-     const x=Math.max(0,g.x),y=Math.max(0,g.y);
-     ctx.fillStyle='#102a24';ctx.fillRect(x,y,ctx.measureText(g.count).width+10,size+8);
-     ctx.fillStyle='#fff';ctx.fillText(g.count,x+5,y+2);
+     const label=g.off?'×':String(g.count);
+     ctx.fillStyle='#102a24';ctx.fillRect(g.x,g.y,ctx.measureText(label).width+10,size+8);
+     ctx.fillStyle='#fff';ctx.fillText(label,g.x+5,g.y+2);
    }
+ }
+ stage.onclick=e=>{
+   if(skipTap){skipTap=false;return}
+   const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
+   const g=groups.filter(a=>x>=a.x&&x<=a.x+a.dx&&y>=a.y&&y<=a.y+a.dy).sort((a,b)=>a.dx*a.dy-b.dx*b.dy)[0];
+   if(!g)return;
+   const row=g.row,qty=row.children[2];
+   if(!g.off){g.removed=Math.min(+qty.value||0,g.count);qty.value=Math.max(0,(+qty.value||0)-g.removed)}
+   else qty.value=(+qty.value||0)+g.removed;
+   g.off=!g.off;draw();validate();
+ };
+ function review(found){
+   groups=found;photo.width=canvas.width;photo.height=canvas.height;
+   photo.getContext('2d').drawImage(canvas,0,0);
+   const totals=new Map();
+   for(const g of groups)totals.set(g.color,(totals.get(g.color)||0)+g.count);
    const colors=[...totals.keys()];
-   profileKey=colors.sort().join('|');
-   const saved=profiles[profileKey]??(Object.keys(mapping).sort().join('|')===profileKey?mapping:{});
-   suggestions=suggestChipValues(colors,saved,M.DENOMINATIONS);
-   $('scan-status').textContent=groups.length?(Object.keys(saved).length?'Номиналы из сохранённого набора':'Номиналы предложены по цветам'):'Не удалось выделить фишки. Попробуй другой ракурс или добавь цвета вручную.';
+   suggestions=suggestChipValues(colors,mapping,M.DENOMINATIONS,Object.fromEntries(totals));
+   $('scan-status').textContent=groups.length?(groups.some(g=>g.uncertain)?'Оценки расходятся. Проверь рамки и количество.':'Проверь предложенные номиналы и количество.'):'Фишки не найдены. Пересними или добавь цвета вручную.';
    $('scan-review').hidden=false;
-   for(const color of colors.sort((a,b)=>suggestions[a]-suggestions[b]))add(color,totals.get(color));
-   validate();
+   for(const color of colors.sort((a,b)=>suggestions[a]-suggestions[b])){
+     add(color,totals.get(color));
+     for(const g of groups)if(g.color===color)g.row=rows.lastElementChild;
+   }
+   draw();position();validate();
  }
  async function analyze(file){
    if(!file)return;clear();const id=job;
