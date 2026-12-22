@@ -40,7 +40,7 @@ function exercise(){
    const buttons=Array.from(q('#people .seat-buttons').children);
    check(buttons.length===3&&buttons.every(b=>b.offsetTop===buttons[0].offsetTop&&b.clientWidth>=b.scrollWidth),'Три действия');
    mode('history');check(!get('history').hidden&&get('roster').hidden,'Пустая история');mode('roster');
-   tap(1,'name');check(document.activeElement===get('person-name'),'Фокус имени');input('person-name','<b>Саша</b>');get('rename').requestSubmit();
+   tap(1,'name');check(get('person-dialog').open&&get('person-name').value==='Игрок 1','Открытие редактора имени');input('person-name','<b>Саша</b>');get('rename').requestSubmit();
    check(value('people','<b>Саша</b>')&&!q('#people b'),'Имя');
    mode('rebuy');input('rebuy-amount','10');check(get('record-rebuy').disabled,'Получатель обязателен');
    click('buy-close');check(!get('buy-sheet').open,'Отмена');

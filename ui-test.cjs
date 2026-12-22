@@ -84,6 +84,10 @@ const norm=s=>s.replace(/[\u00a0\u202f]/g,' ');
     assert.equal(await page.locator('.rebuy').isVisible(),false);
     await page.locator('#start').click();
     await page.locator('#roster').waitFor();
+    // Real user activation is required for focus in cross-origin sandbox frames.
+    await page.locator('[data-seat="1"][data-op="name"]').click();
+    assert.ok(await page.locator('#person-name').evaluate(el=>el===document.activeElement));
+    await page.locator('#person-back').click();
     await page.locator('[data-view="add"]').click();
     await page.locator('[data-view="rebuy"]').click();
   };
