@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><title>Chip Stack · Проверка раздачи</title>
-<body><p id="report">Проверка…</p><iframe title="Изолированный тест" sandbox="allow-scripts" width="320" height="810"></iframe>
+<body><p id="report">Проверка…</p><iframe title="Изолированный тест" sandbox="allow-scripts allow-forms" width="320" height="810"></iframe>
 <script>
 function isolate(){
  const memory=new Map();
@@ -36,5 +36,5 @@ function exercise(){
 }
 const frame=document.querySelector('iframe');
 addEventListener('message',e=>{if(e.source===frame.contentWindow)document.getElementById('report').textContent=String(e.data)});
-fetch('./index.html').then(r=>r.text()).then(html=>{frame.srcdoc=html.replace('<head>',()=>'<head><script>('+isolate.toString()+')()<\/script>').replace('</body>',()=>'<script>('+exercise.toString()+')()<\/script></body>')});
+fetch('./index.html').then(r=>r.text()).then(html=>{frame.srcdoc=html.replace("if('serviceWorker' in navigator","if(false").replace('<head>',()=>'<head><script>('+isolate.toString()+')()<\/script>').replace('</body>',()=>'<script>('+exercise.toString()+')()<\/script></body>')});
 </script></body></html>
