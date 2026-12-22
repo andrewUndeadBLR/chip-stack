@@ -25,7 +25,7 @@ try{
   if(saved && typeof saved==='object'){
     const d=Array.isArray(saved.denoms)?saved.denoms.filter(v=>M.DENOMINATIONS.includes(v)):defaults.denoms;
     const stock={};for(const v of M.DENOMINATIONS)if(saved.stock?.[v]!=null)stock[v]=String(saved.stock[v]);
-    config={players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
+    config={names:Object.fromEntries(Object.entries(saved.names||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==='string'&&v.length<=30)),players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
   }
 }catch{}
 const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(c/100)+'\u00a0₾';
@@ -133,13 +133,17 @@ function seatBuyins(p,cents){
   if(list.childElementCount!==p){
     list.replaceChildren();
     for(let i=1;i<=p;i++){
-      const label=document.createElement('label');
-      label.innerHTML='<span>Игрок '+i+'</span><span class="money-input"><input id="entry-'+i+'" data-entry="'+i+'" inputmode="decimal" autocomplete="off" aria-label="Взнос игрока '+i+'"><span>₾</span></span>';
+      const label=document.createElement('div');
+      label.innerHTML='<span class="money-input"><input id="name-'+i+'" data-name="'+i+'" placeholder="Игрок '+i+'" aria-label="Имя игрока '+i+'" maxlength="30" autocomplete="off"></span><span class="money-input"><input id="entry-'+i+'" data-entry="'+i+'" inputmode="decimal" autocomplete="off" aria-label="Взнос игрока '+i+'"><span>₾</span></span>';
       list.append(label);
     }
   }
+  for(const field of list.querySelectorAll('[data-name]')){
+    const name=config.names?.[field.dataset.name]??'';
+    if(field.value!==name)field.value=name;
+  }
   let custom=0;
-  const amounts=Array.from(list.querySelectorAll('input'),field=>{
+  const amounts=Array.from(list.querySelectorAll('[data-entry]'),field=>{
     const raw=String(overrides[field.dataset.entry]??'');
     if(field.value!==raw)field.value=raw;
     field.placeholder=config.buyin||'—';
@@ -148,12 +152,22 @@ function seatBuyins(p,cents){
     field.setAttribute('aria-invalid',String(!value));
     return value;
   });
-  $('entry-count').textContent=custom?'Задано · '+custom:'';
+  $('entry-count').textContent=custom?'Другой взнос · '+custom:'';
   $('entry-clear').hidden=!custom;
   return amounts;
 }
 $('entry-fields').oninput=e=>{
-  const id=e.target.dataset.entry;if(!id||playing)return;
+  if(playing)return;
+  const seat=e.target.dataset.name;
+  if(seat){
+    config.names??={};
+    if(e.target.value.trim())config.names[seat]=e.target.value;
+    else delete config.names[seat];
+    save();
+    if(currentBase?.bundles)renderDistribution();
+    return;
+  }
+  const id=e.target.dataset.entry;if(!id)return;
   config.overrides??={};
   if(e.target.value.trim())config.overrides[id]=e.target.value;
   else delete config.overrides[id];
@@ -166,7 +180,7 @@ function calc(){
   const p=Number(config.players), cents=M.parseMoney(config.buyin);
   $('rate-help').textContent='';
   const playerValid=Number.isInteger(p)&&p>=1&&p<=30;
-  if(playerValid&&config.overrides)for(const id of Object.keys(config.overrides))if(Number(id)>p)delete config.overrides[id];
+  if(playerValid&&document.activeElement!==$('players'))trimSeats(p);
   save();
   const amounts=playerValid?seatBuyins(p,cents):[];
   const bad=amounts.findIndex(v=>!v);
@@ -227,8 +241,8 @@ function renderDistribution(){
   const menu=$('bundle-list');menu.hidden=!group;
   if(group){
     $('nominal-stack').textContent=number(group.nominal);
-    const labels=playing?seats():null;
-    menu.innerHTML='<div class="bundle-picks">'+b.bundles.map(g=>'<button type="button" aria-pressed="'+(g===group)+'" data-bundle="'+g.cents+'">'+money(g.cents)+' · '+g.ids.length+' чел.</button>').join('')+'</div><p class="small muted">'+(labels?group.ids.map(i=>titleOf(labels[i-1])).join(', '):'Игроки по номерам · '+group.ids.join(', '))+'</p>';
+    const labels=playing?seats():Array.from({length:p},(_,i)=>({id:i+1,name:config.names?.[i+1]?.trim()||'Игрок '+(i+1)}));
+    menu.innerHTML='<div class="bundle-picks">'+b.bundles.map(g=>'<button type="button" aria-pressed="'+(g===group)+'" data-bundle="'+g.cents+'">'+money(g.cents)+' · '+g.ids.length+' чел.</button>').join('')+'</div><p class="small muted">'+group.ids.map(i=>titleOf(labels[i-1])).join(', ')+'</p>';
   }
   const entries=ledgerEntries(),limits=M.remainingStock(activeStock(),rows,p,entries)||{};
   const allKnown=rows.every(row=>limits[row.denom]!=null);
@@ -551,6 +565,15 @@ $('bundle-list').onclick=e=>{
  selectedBuyin=Number(button.dataset.bundle);renderDistribution();
  $('bundle-list').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
 };
+function trimSeats(p){
+  for(const fields of [config.names,config.overrides]){
+    for(const id of Object.keys(fields||{}))if(Number(id)>p)delete fields[id];
+  }
+}
+$('players').addEventListener('change',()=>{
+  const p=Number(config.players);
+  if(Number.isInteger(p)&&p>=1&&p<=30){trimSeats(p);save()}
+});
 $('players').addEventListener('input',()=>{config.players=$('players').value;calc()});
 $('buyin').addEventListener('input',()=>{config.buyin=$('buyin').value;calc()});
 for(const [id,delta] of [['minus',-1],['plus',1]])$(id).addEventListener('click',()=>{config.players=String(Math.min(30,Math.max(1,(Number(config.players)||1)+delta)));$('players').value=config.players;calc()});
@@ -703,6 +726,8 @@ $('start').onclick=()=>{
  changeGame(()=>{
      if(!currentBase||playing||$('start').disabled)return;
      gameId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+     trimSeats(currentBase.p);
+     ledger.names=Object.fromEntries(Object.entries(config.names||{}).map(([id,name])=>[id,name.trim()]));
      ledger.key=currentBase.key;revision=0;writeGame();
      openGame('roster');window.scrollTo(0,0);
  });
@@ -731,6 +756,7 @@ $('confirm-end').onclick=()=>{
    localStorage.removeItem(sessionKey);snapshot=null;gameId='';revision=0;
    try{sessionStorage.removeItem(tabKey)}catch{}
    clearInterval(clock);notify('');document.body.classList.remove('playing');$('game-info').open=false;
+   delete config.names;
    playing=false;view='deal';counts={};ledger={key:null,entries:[]};saveLedger();
    $('results').hidden=true;$('roster').hidden=true;$('new-name').value='';$('recipient').replaceChildren();
    setup.hidden=false;setup.inert=false;$('game').hidden=true;$('counter').hidden=true;

@@ -308,7 +308,7 @@ html:has(.sheet[open]){overflow:hidden}
 #custom-entries{margin:0 0 18px}
 #custom-entries summary{gap:6px;min-height:26px;cursor:pointer}
 #entry-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:9px 16px}
-#entry-fields label{display:grid;grid-template-columns:1fr minmax(0,1.3fr);align-items:center;gap:8px;font-size:15px;font-weight:600}
+#entry-fields>div{display:grid;min-width:0;grid-template-columns:minmax(0,1.65fr) minmax(86px,1fr);align-items:center;gap:8px;font-size:15px;font-weight:600}
 #entry-fields .money-input{min-height:44px}
 #entry-fields input{font-size:17px}
 #entry-fields input::placeholder{color:var(--muted);font-weight:400}

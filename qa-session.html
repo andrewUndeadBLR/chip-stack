@@ -25,16 +25,23 @@ function exercise(){
  const finish=()=>{click('finish-review');click('confirm-end')};
  try{
    get('custom-entries').open=true;
+   input('name-7','  Лёша  ');input('name-1','<b>Лёша</b>');
+   check(value('bank','140,00')&&!get('start').disabled,'Имена без индивидуальных взносов');
    input('entry-7','10');check(value('bank','130,00')&&q('[data-bundle="1000"]'),'Неравные взносы');
    q('[data-bundle="1000"]').click();check(value('bundle-list','7')&&value('output','10,00'),'Меньший стек');okWidth();
+   check(value('bundle-list','Лёша · №7'),'Имя в раскладке');
+   click('entry-clear');check(get('name-7').value.trim()==='Лёша','Сброс взносов сохраняет имена');
    input('entry-7','0');check(get('start').disabled,'Нулевой взнос');
    input('entry-7','10,50');check(value('bank','130,50'),'Дробный взнос');
    input('entry-7','10');click('start');check(value('live-bank','130,00')&&value('people','10,00'),'Личный банк');
-   tap(7,'rebuy');check(value('rebuy-presets','10,00')&&!value('rebuy-presets','20,00'),'Персональная докупка');
+   check(value('people','<b>Лёша</b>')&&value('people','Лёша · №7')&&value('people','Игрок 2'),'Стартовые имена и стандартное имя');
+   tap(7,'rebuy');check(value('rebuy-title','Лёша'),'Имя в докупке');check(value('rebuy-presets','10,00')&&!value('rebuy-presets','20,00'),'Персональная докупка');
    input('rebuy-amount','10');click('record-rebuy');check(value('live-bank','140,00'),'Докупка к малому стеку');
    click('undo-now');for(let i=1;i<=6;i++)tap(i,'bust');
+   check(value('champion','Лёша'),'Имя победителя');
    check(value('champion','+120,00'),'Победа с половинным взносом');
    click('end');finish();click('entry-clear');check(value('bank','140,00')&&get('bundle-list').hidden,'Возврат к общему взносу');
+   check(!get('name-1').value&&!get('name-7').value,'Очистка имён');
    get('custom-entries').open=false;
    for(const v of [20,25])q('[data-denom="'+v+'"]').click();
    input('players',2);input('stock-5',100);input('stock-10',50);
