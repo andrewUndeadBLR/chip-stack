@@ -298,3 +298,10 @@ html:has(.sheet[open]){overflow:hidden}
 @media(prefers-reduced-motion:no-preference){.sheet[open]{animation:slide-in .2s ease-out}@keyframes slide-in{from{transform:translateY(35%);opacity:.3}}}
 @media(max-width:360px){#game{padding-inline:9px}#game-info summary{gap:4px;font-size:13px}#game-info strong{font-size:16px}.sheet{padding-inline:11px}.person-link{font-size:16px}}
 @media(max-height:460px){#game{position:static}}
+.champion{margin:14px 0;padding:14px;border:1px solid #917d50;border-radius:14px;background:#263e2d;overflow-wrap:anywhere}
+.champion strong{display:block;font-size:18px;color:var(--accent);margin-bottom:4px}
+.champion div{color:var(--green);font-variant-numeric:tabular-nums}
+#payout-options{margin:14px 0;border-block:1px solid var(--line)}
+#payout-options summary{cursor:pointer;padding:13px 0;color:var(--accent)}
+#skip-stacks{margin:12px 0 18px}
+#skip-stacks button{margin-top:0}

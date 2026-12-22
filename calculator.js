@@ -544,9 +544,13 @@
     const {people,unassigned}=accounts(base,ledger);
     const totals=gameTotals(base,ledger.entries);
     const diff={...totals.issued};
+    // Derive the last stack on each read. Undo and late entry must not leave a saved winner.
+    const survivor=people.length>1 && totals.players===1 && !unassigned.length &&
+      people.every(p=>!p.exit || (p.exit.amount===0 && p.exit.rows.length===0))
+      ? people.find(p=>!p.exit) : null;
     let pending=0,returned=0,paid=0;
     for(const person of people){
-      const exit=person.exit,counts=ledger.finals?.[person.id];
+      const exit=person.exit,counts=ledger.finals?.[person.id] ?? (person===survivor ? totals.issued : null);
       if(exit){
         person.value=exit.amount;
         if(exit.paid)paid+=exit.amount;
@@ -578,7 +582,7 @@
         if(!b.left)j++;
       }
     }
-    return {people,unassigned,paid,mode,pending,returned,bank:totals.bank,gap,diff,ok,transfers};
+    return {people,unassigned,paid,mode,pending,returned,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
   const api={accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;

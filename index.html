@@ -312,6 +312,13 @@ html:has(.sheet[open]){overflow:hidden}
 @media(prefers-reduced-motion:no-preference){.sheet[open]{animation:slide-in .2s ease-out}@keyframes slide-in{from{transform:translateY(35%);opacity:.3}}}
 @media(max-width:360px){#game{padding-inline:9px}#game-info summary{gap:4px;font-size:13px}#game-info strong{font-size:16px}.sheet{padding-inline:11px}.person-link{font-size:16px}}
 @media(max-height:460px){#game{position:static}}
+.champion{margin:14px 0;padding:14px;border:1px solid #917d50;border-radius:14px;background:#263e2d;overflow-wrap:anywhere}
+.champion strong{display:block;font-size:18px;color:var(--accent);margin-bottom:4px}
+.champion div{color:var(--green);font-variant-numeric:tabular-nums}
+#payout-options{margin:14px 0;border-block:1px solid var(--line)}
+#payout-options summary{cursor:pointer;padding:13px 0;color:var(--accent)}
+#skip-stacks{margin:12px 0 18px}
+#skip-stacks button{margin-top:0}
 
 </style>
 </head>
@@ -338,13 +345,22 @@ html:has(.sheet[open]){overflow:hidden}
 </dialog>
 <section id="roster" class="panel" hidden>
   <h2>Игроки <span id="roster-total"></span></h2>
+  <div id="champion" class="champion" role="status" hidden></div>
   <div id="people"></div>
 </section>
 <section id="results" class="panel" hidden>
   <h2>Итоги игры</h2>
-  <label class="field-label" for="pay-mode">Как рассчитываемся?</label>
+  <div id="winner-result" class="champion" hidden></div>
+  <div id="skip-stacks">
+    <button id="quick-finish" class="primary-action">Завершить без расчёта</button>
+    <p class="small muted">Стеки можно не вводить. Для расчёта выплат укажи их ниже.</p>
+  </div>
+  <details id="payout-options">
+  <summary id="payout-label">Выплаты из банка</summary>
+  <label class="field-label" for="pay-mode">Способ выплат</label>
   <select class="session-field" id="pay-mode"><option value="bank">Взносы уже в банке</option><option value="net">Переводы после игры</option></select>
   <p id="pay-info" class="small muted"></p>
+  </details>
   <div id="unassigned"></div>
   <div id="scores"></div>
   <div id="balance" role="status"></div>
@@ -424,7 +440,7 @@ html:has(.sheet[open]){overflow:hidden}
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Результаты, имена и история этой партии будут удалены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v9.0.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v9.1.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>
@@ -999,9 +1015,13 @@ html:has(.sheet[open]){overflow:hidden}
     const {people,unassigned}=accounts(base,ledger);
     const totals=gameTotals(base,ledger.entries);
     const diff={...totals.issued};
+    // Derive the last stack on each read. Undo and late entry must not leave a saved winner.
+    const survivor=people.length>1 && totals.players===1 && !unassigned.length &&
+      people.every(p=>!p.exit || (p.exit.amount===0 && p.exit.rows.length===0))
+      ? people.find(p=>!p.exit) : null;
     let pending=0,returned=0,paid=0;
     for(const person of people){
-      const exit=person.exit,counts=ledger.finals?.[person.id];
+      const exit=person.exit,counts=ledger.finals?.[person.id] ?? (person===survivor ? totals.issued : null);
       if(exit){
         person.value=exit.amount;
         if(exit.paid)paid+=exit.amount;
@@ -1033,7 +1053,7 @@ html:has(.sheet[open]){overflow:hidden}
         if(!b.left)j++;
       }
     }
-    return {people,unassigned,paid,mode,pending,returned,bank:totals.bank,gap,diff,ok,transfers};
+    return {people,unassigned,paid,mode,pending,returned,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
   const api={accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
@@ -1660,6 +1680,11 @@ function resetFinals(){
  if(!confirm('Выдача или возврат фишек изменит баланс. Очистить введённые итоговые стеки?'))return false;
  delete ledger.finals;return true;
 }
+function winnerPanel(id,result){
+ const panel=$(id),winner=result?.winner?result.people[result.winner-1]:null;
+ panel.hidden=!winner;
+ panel.innerHTML=winner?'<strong>🏆 Победитель · '+titleOf(winner)+'</strong><div>Стек '+money(winner.value)+' · Прибыль '+signed(winner.net)+'</div>':'';
+}
 function renderPeople(){
  const people=seats(),active=people.filter(p=>!p.exit);
  const select=$('recipient'),old=select.value;
@@ -1668,10 +1693,12 @@ function renderPeople(){
 
  $('new-name').placeholder='Игрок '+(people.length+1);
  const left=people.filter(p=>p.exit),expanded=$('departed')?.open??true;
+ const outcome=active.length===1?M.settlement(currentBase,ledger):null;
+ winnerPanel('champion',outcome);
  $('roster-total').textContent=active.length+' в игре из '+people.length;
  function card(p){
    const exit=p.exit,extra=p.bought-p.initial,net=exit?exit.amount-p.bought:0;
-   const status=exit?(exit.amount?'Вышел':'Вылетел'):'В игре';
+   const status=exit?(exit.amount?'Вышел':'Вылетел'):outcome?.winner===p.id?'Победитель':'В игре';
    return `<article class="seat-card ${exit?'inactive':''}">
      <div class="seat-main">
        <div class="who"><button class="person-link" data-op="profile" data-seat="${p.id}" aria-label="История · ${titleOf(p)}">${titleOf(p)}</button>
@@ -1766,18 +1793,23 @@ $('people').onclick=$('scores').onclick=seatClick;
 $('recipient').onchange=renderRebuy;
 function renderResults(){
  const r=M.settlement(currentBase,ledger);
+ winnerPanel('winner-result',r);
+ $('skip-stacks').hidden=r.ok;
+ $('payout-label').textContent=r.mode==='bank'?'Выплаты из банка':'Переводы между игроками';
+ $('payout-options').hidden=!r.ok&&!r.paid&&r.mode==='bank';
  $('pay-mode').value=r.mode;$('pay-mode').disabled=r.paid>0;
  $('pay-info').textContent=r.mode==='bank'?'Выплати стоимость оставшихся стеков из банка.'+(r.paid?' Уже выплачено '+money(r.paid)+'. Режим зафиксирован.':''):'Используй, только если взносы и выплаты ещё не передавали. Игроки переводят разницу напрямую.';
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
  $('scores').innerHTML=r.people.map(p=>'<div class="seat-card"><div class="seat-row"><b>'+titleOf(p)+'</b><strong class="'+(p.net<0?'negative':'positive')+'">'+(p.net==null||r.unassigned.length?'—':signed(p.net))+'</strong></div>'+
  '<div class="seat-details">Внесено '+money(p.bought)+' · Стек '+(p.value==null?'—':money(p.value))+'</div>'+
- (p.exit?'<div class="badges inactive"><span class="state">'+(p.exit.amount?'Вышел':'Вылетел')+'</span>'+(p.exit.paid?'<span class="state paid">Выплачено</span>':'')+'</div>':'<div class="seat-buttons">'+action('final',p.id,p.value==null?'Ввести стек':'Изменить стек')+'</div>')+'</div>').join('');
+ (p.id===r.winner?'<span class="state">Победитель</span>':p.exit?'<div class="badges inactive"><span class="state">'+(p.exit.amount?'Вышел':'Вылетел')+'</span>'+(p.exit.paid?'<span class="state paid">Выплачено</span>':'')+'</div>':'<div class="seat-buttons">'+action('final',p.id,p.value==null?'Ввести стек':'Изменить стек')+'</div>')+'</div>').join('');
  const delta=Object.entries(r.diff).filter(([,v])=>v).map(([d,n])=>'Номинал '+d+' · '+(n>0?'не хватает ':'лишних ')+Math.abs(n)+' шт.').join('<br>');
  $('balance').innerHTML='Всего внесено '+money(r.bank)+' · Учтено '+money(r.returned)+'<br>'+
  (r.ok?'<b class="positive">✓ Баланс сходится</b>':r.pending?'Осталось ввести стеков · '+r.pending:
  '<span class="negative">'+(r.gap?(r.gap>0?'Не хватает ':'Сверх банка ')+money(Math.abs(r.gap))+'<br>':'')+delta+(r.unassigned.length?' Уточни получателей докупок.':'')+'</span>');
  $('payments').innerHTML=!r.ok?'':'<h3>'+(r.mode==='bank'?'Выплаты из банка':'Кто кому переводит')+'</h3>'+
  (r.transfers.map(t=>'<div class="settle-row"><span>'+selectedName(r.people,t.from)+' → '+selectedName(r.people,t.to)+'</span><strong>'+money(t.amount)+'</strong></div>').join('')||'Все рассчитались.');
+ $('finish-review').hidden=!r.ok;
  $('finish-review').textContent=r.ok?'Закрыть игру':'Завершить без расчёта';
 }
 $('pay-mode').onchange=()=>{
@@ -2083,13 +2115,13 @@ $('end').onclick=()=>{
  if(view==='results')requestFinish();
  else showView('results');
 };
-$('finish-review').onclick=requestFinish;
+$('quick-finish').onclick=$('finish-review').onclick=requestFinish;
 function requestFinish(){
  if(!playing||view!=='results'||$('finish').open)return;
  const t=M.gameTotals(currentBase,ledgerEntries());
  $('final-bank').textContent='Игроков '+t.players+' · Всего внесено '+money(t.bank);
  const balanced=M.settlement(currentBase,ledger).ok;
- if(!balanced)$('final-bank').textContent+=' · Расчёт не завершён.';
+ if(!balanced)$('final-bank').textContent+=' · Расчёт не завершён. Выплаты не будут рассчитаны.';
  $('confirm-end').textContent=balanced?'Завершить и очистить':'Завершить без расчёта';
  $('finish').showModal();
 };
@@ -2099,7 +2131,7 @@ $('confirm-end').onclick=()=>{
  changeGame(()=>{
    localStorage.removeItem(sessionKey);snapshot=null;gameId='';revision=0;
    try{sessionStorage.removeItem(tabKey)}catch{}
-   clearInterval(clock);notify('');document.body.classList.remove('playing');$('game-info').open=false;
+   clearInterval(clock);notify('');$('payout-options').open=false;document.body.classList.remove('playing');$('game-info').open=false;
    playing=false;view='deal';counts={};ledger={key:null,entries:[]};saveLedger();
    $('results').hidden=true;$('roster').hidden=true;$('new-name').value='';$('recipient').replaceChildren();
    setup.hidden=false;setup.inert=false;$('game').hidden=true;$('counter').hidden=true;

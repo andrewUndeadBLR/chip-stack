@@ -100,3 +100,28 @@ test('10,000 deterministic games preserve chip stocks, personal balances and tra
    }
  }
 });
+test('last survivor takes 100 GEL with 80 GEL profit without entering a stack',()=>{
+ const b={...base,p:5,cents:2000,rate:100};
+ const ledger={entries:[1,2,3,4].map(i=>event('exit',i,0))};
+ const r=M.settlement(b,ledger);
+ assert.equal(r.winner,5);assert.equal(r.people[4].net,8000);
+ assert.deepEqual(r.transfers,[{from:0,to:5,amount:10000}]);
+ assert.equal(ledger.finals,undefined);
+ ledger.mode='net';
+ assert.deepEqual(M.settlement(b,ledger).transfers,[1,2,3,4].map(from=>({from,to:5,amount:2000})));
+ ledger.entries.pop();assert.equal(M.settlement(b,ledger).winner,null);
+});
+test('survivor includes rebuys, and adding another player cancels automatic payout',()=>{
+ const entries=[event('rebuy',1,3),event('rebuy',2,1),event('exit',1,0)];
+ const r=play({},entries,'bank');
+ assert.equal(r.winner,2);assert.equal(r.people[1].value,60);assert.equal(r.people[1].net,35);
+ entries.push(event('join',null,2));assert.equal(play({},entries).winner,null);
+ entries.push(event('exit',2,0));assert.equal(play({},entries).winner,3);
+ entries.push(event('exit',3,0));assert.equal(play({},entries).winner,null);
+});
+test('solo start, cashouts and unassigned rebuys do not award an automatic win',()=>{
+ assert.equal(M.settlement({...base,p:1},{entries:[]}).winner,null);
+ for(const entries of [[event('exit',1,1)],[event('exit',1,1,true)],[event('rebuy',null,2),event('exit',1,0)]]){
+   const r=play({},entries);assert.equal(r.winner,null);assert.deepEqual(r.transfers,[]);
+ }
+});

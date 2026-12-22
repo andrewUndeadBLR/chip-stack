@@ -32,6 +32,8 @@ function exercise(){
    check(!value('people','Докупки 0'),'Лишние нули');
    check(document.elementFromPoint(...center(get('end')))===get('end'),'Доступность кнопки завершения');
    click('end');check(!get('results').hidden&&value('end','Закрыть игру'),'Итоги');
+   check(!get('skip-stacks').hidden&&!get('quick-finish').disabled,'Завершение без стеков');
+   click('quick-finish');check(get('finish').open,'Быстрое завершение');click('cancel-end');
    click('end');check(get('finish').open&&value('final-bank','не завершён'),'Повторная кнопка');
    click('cancel-end');check(!get('finish').open&&!get('results').hidden,'Отмена без потери игры');
    click('resume');check(value('end','Завершить'),'Назад к игре');
@@ -54,10 +56,12 @@ function exercise(){
    const before=remaining();
    tap(1,'bust');check(!get('cash').open&&value('departed','-30,00')&&value('live-players','1'),'Вылет с докупкой');
    check(value('live-bank','50,00')&&remaining()===before&&value('history','Вылет'),'Вылет сохраняет банк и запасы');
-   click('undo-now');check(value('live-players','2')&&q('[data-op="bust"][data-seat="1"]'),'Отмена вылета');
+   check(value('champion','Игрок 2')&&value('champion','+30,00'),'Победа после вылета');
+   click('undo-now');check(get('champion').hidden&&value('live-players','2')&&q('[data-op="bust"][data-seat="1"]'),'Отмена вылета');
    tap(1,'exit');qty(5,101);check(get('cash-save').disabled,'Лишние');qty(5,-1);check(get('cash-save').disabled,'Отрицательные');
    qty(5,40);qty(10,20);get('paid').checked=true;click('cash-save');
    check(value('live-players','1')&&value('live-bank','30,00')&&value('live-rate','50,00')&&value('departed','Выплачено'),'Выход');
+   check(get('champion').hidden,'Выход с фишками не даёт победу');
    check(!q('[data-op="rebuy"][data-seat="1"]'),'Игрок вышел');
    mode('join');input('new-name','Оля');click('record-rebuy');
    check(value('live-bank','50,00')&&value('people','Оля'),'Вход после возврата');
@@ -77,6 +81,13 @@ function exercise(){
    set(get('pay-mode'),'net','change');
    check(value('payments','Игрок 2 → Игрок 1')&&value('payments','20,00'),'Взаиморасчёты');
    okWidth();finish();
+   click('start');tap(1,'bust');click('end');
+   check(value('winner-result','Игрок 2')&&value('payments','40,00')&&!q('[data-op="final"]'),'Автостек победителя');
+   check(!get('payout-options').open&&get('skip-stacks').hidden,'Свёрнутый способ выплат');
+   get('payout-options').open=true;set(get('pay-mode'),'net','change');
+   check(value('payments','20,00')&&value('winner-result','+20,00'),'Переводы победителю');
+   finish();
+   click('start');click('end');click('quick-finish');click('confirm-end');check(!q('.setup').hidden,'Закрытие без стеков');
    input('players',29);input('stock-5','');input('stock-10','');click('start');mode('join');click('record-rebuy');
    check(value('live-players','30')&&q('[data-view="join"]').disabled,'Лимит');
    mode('roster');tap(30,'exit');click('busted');check(value('departed','Вылетел')&&value('departed','-20,00'),'Нулевой выход');check(!q('[data-view="join"]').disabled,'Место освободилось');
