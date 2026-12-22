@@ -1,4 +1,5 @@
 'use strict';
+if(typeof module!=='undefined')var chipModel=require('./chip-model');
 function scanChips({width,height,data}){
  // Estimate illuminant from the lightest pixels, with bounded correction for colored backgrounds.
  const hist=[0,1,2].map(()=>new Uint32Array(256));
@@ -182,6 +183,10 @@ function scanChips({width,height,data}){
    if(span>wide*4||wide<step*(g.vertical?3:5)||step<wide/22)continue;
    candidates.push({...g,step,lo,hi,seams:median(lines.map(l=>l.n)),score:support*span/(step*step)*Math.min(1,lines.length/8)});
  }
+ function light(x,y){
+   const i=4*(Math.min(h-1,Math.max(0,Math.round(y)))*w+Math.min(w-1,Math.max(0,Math.round(x))));
+   return (data[i]+data[i+1]+data[i+2])/3;
+ }
  const accepted=[];
  for(const g of candidates.sort((a,b)=>b.score-a.score)){
    const {vertical,lo,hi,start,end,c,step}=g;
@@ -207,6 +212,12 @@ function scanChips({width,height,data}){
      }
      if(Math.max(...bands)-Math.min(...bands)<9)continue;
    }
+   const scoreAt=offset=>chipModel((x,y)=>{
+     const u=(lo+hi)/2+(x-3+offset)*step,v=start+y*(end-start);
+     return vertical?light(v,u):light(u,v);
+   },true);
+   // A scratch or reflection can obscure the middle of a long stack.
+   if(scoreAt(0)<.5&&(hi-lo<10*step||Math.max(scoreAt(-2),scoreAt(2))<.5))continue;
    accepted.push(g);
    if(vertical)continue;
    const n=Math.round((hi-lo)/step)+1;
@@ -291,6 +302,9 @@ function scanChips({width,height,data}){
    if(a.row||a.count!==1||Math.min(a.dx,a.dy)<.62*Math.max(a.dx,a.dy))return false;
    const {rim,inside,marked}=discEvidence(a);
    if(inside<40||rim<(strongRows.length?28:35))return false;
+   const scoreAt=scale=>chipModel((x,y)=>light(a.x+(1+x*scale)*a.dx/2,a.y+(1+y*scale)*a.dy/2),false);
+   const confidence=scoreAt(1);
+   if(confidence<.5&&(!strongRows.length||Math.max(scoreAt(.94),scoreAt(1.06))<.5))return false;
    if(marked)a.marked=true;
    return true;
  });

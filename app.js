@@ -813,7 +813,7 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
      if(Math.min(canvas.width,canvas.height)<120)throw Error();
      const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);
      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
-     const src=URL.createObjectURL(new Blob([scanChips.toString(),'\nonmessage=e=>postMessage(scanChips(e.data))'],{type:'text/javascript'}));
+     const src=URL.createObjectURL(new Blob([chipModel.toString(),'\n',scanChips.toString(),'\nonmessage=e=>postMessage(scanChips(e.data))'],{type:'text/javascript'}));
      try{
        worker=new Worker(src);
        worker.onmessage=e=>{if(id!==job)return;worker.terminate();worker=null;review(e.data)};

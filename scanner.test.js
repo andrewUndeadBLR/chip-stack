@@ -106,3 +106,24 @@ test('weak periodic surface texture alone is insufficient',()=>{
    return [190-noise,88-noise,66-noise];
  }),[]);
 });
+test('offline neural classifiers evaluate pixels and reject blank regions',()=>{
+ const model=require('./chip-model');
+ for(const stack of [true,false]){
+   assert.ok(model(()=>125,stack)<.5);
+ }
+ assert.ok(model((x,y)=>Math.hypot(x,y)<1?45:220,false)>.5);
+ assert.ok(model(x=>x%1===0?52:110,true)>.5);
+});
+test('bundled scanner worker runs without a network or external model files',()=>{
+ const vm=require('node:vm'),fs=require('node:fs');
+ const page=fs.readFileSync(__dirname+'/index.html','utf8');
+ const start=page.indexOf('function chipModel(');
+ const end=page.indexOf('if(typeof module',page.indexOf('function scanChips('));
+ assert.ok(start>=0&&end>start);
+ const script=vm.runInNewContext(page.slice(start,end)+"\nchipModel.toString()+'\\n'+scanChips.toString()+'\\nonmessage=e=>postMessage(scanChips(e.data))'");
+ const width=480,height=320,data=new Uint8ClampedArray(width*height*4).fill(255);
+ for(let y=100;y<220;y++)for(let x=120;x<280;x++)data.set([x%8===3?100:180,30,30],4*(y*width+x));
+ let result;
+ vm.runInNewContext(script+'\nonmessage({data:frame})',{frame:{width,height,data},postMessage:groups=>result=groups});
+ assert.ok(result.some(g=>Math.abs(g.count-20)<=1));
+});
