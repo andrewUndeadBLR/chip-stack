@@ -64,6 +64,39 @@ function scanChips({width,height,data}){
    labels[y*W+x]=classify(r/16,g/16,b/16);
  }
  // Find repeating light or dark seams on adjacent scan lines, in both directions.
+ // A repeating texture on one scanline is weak evidence. Check how many
+ // adjacent lines independently follow the same pitch over the whole row.
+ function seamEvidence(g){
+   const strong=new Set();
+   for(const a of g.lines){
+     if(a.hi-a.lo<g.len*.68||Math.abs(a.step-g.step)>g.step*.12)continue;
+     strong.add(a.v);
+   }
+   return strong.size;
+ }
+ // Verify the outline against the original pixels, before erosion and splitting.
+ function discEvidence(g){
+   const {x,y,dx,dy}=g;
+   const at=(u,v)=>{
+     const i=Math.floor(x+dx*(.5+u*.5)),j=Math.floor(y+dy*(.5+v*.5));
+     if(i<0||j<0||i>=w||j>=h)return -1;
+     const k=4*(j*w+i);
+     return classify(data[k],data[k+1],data[k+2]);
+   };
+   const c=names.indexOf(g.color);
+   let rim=0,inside=0,marks=0,transitions=0,previous;
+   for(let i=0;i<48;i++){
+     const u=Math.cos(i*Math.PI/24),v=Math.sin(i*Math.PI/24);
+     const edge=at(.84*u,.84*v),outside=at(1.11*u,1.11*v);
+     if(edge===c&&outside>=0&&outside!==c)rim++;
+     if(at(.58*u,.58*v)===c)inside++;
+     if(at(.32*u,.32*v)!==c)marks++;
+     const inset=at(.90*u,.90*v)===c;
+     if(i&&inset!==previous)transitions++;
+     previous=inset;
+   }
+   return {rim,inside,marked:marks>=3&&transitions>=6};
+ }
  const stacks=[];let runs=0;
  for(const vertical of [false,true]){
    const length=vertical?h:w,cross=vertical?w:h;
@@ -133,6 +166,27 @@ function scanChips({width,height,data}){
  for(const g of candidates.sort((a,b)=>b.score-a.score)){
    const {vertical,lo,hi,start,end,c,step}=g;
    if(accepted.some(a=>a.vertical===vertical&&Math.min(end,a.end)>Math.max(start,a.start)&&Math.min(hi,a.hi)-Math.max(lo,a.lo)>.25*Math.min(hi-lo,a.hi-a.lo)))continue;
+   const strength=seamEvidence(g);
+   const neutral=c===4||c===5;
+   if(strength<Math.max(neutral?4:3,(end-start)/8*(neutral ? .42 : .25)))continue;
+   if(neutral&&(end-start<step*5||g.seams<8))continue;
+   // Flat textures extending off the frame have no distinct stack boundary.
+   const cross=vertical?w:h;
+   if(start<=8&&end>=cross-16)continue;
+   if(neutral){
+     // A flat grayscale grille can have perfectly regular seams. A stack
+     // normally has a brightness gradient across its curved side.
+     const bands=[];
+     for(let v=start;v<=end;v+=8){
+       let sum=0;
+       for(let u=lo;u<=hi;u++){
+         const k=4*(vertical?u*w+v:v*w+u);
+         sum+=data[k]+data[k+1]+data[k+2];
+       }
+       bands.push(sum/(3*(hi-lo+1)));
+     }
+     if(Math.max(...bands)-Math.min(...bands)<9)continue;
+   }
    accepted.push(g);
    if(vertical)continue;
    const n=Math.round((hi-lo)/step)+1;
@@ -143,7 +197,7 @@ function scanChips({width,height,data}){
      for(let v=Math.ceil(start/s);v<=Math.floor(end/s);v++)for(let a=-1;a<=1;a++)votes[labels[v*W+u+a]]++;
      const color=votes.indexOf(Math.max(...votes));
      const name=names[!color||color===4&&c!==4&&votes[4]<.9*(end-start)/s*3?c:color];
-     if(!prev||prev.color!==name){prev={uncertain,color:name,x:Math.round(lo+step*(i-.5)),y:start,dx:0,dy:end-start,count:0};out.push(prev)}
+     if(!prev||prev.color!==name){prev={row:true,uncertain,color:name,x:Math.round(lo+step*(i-.5)),y:start,dx:0,dy:end-start,count:0};out.push(prev)}
      prev.count++;prev.dx=Math.round(prev.count*step);
    }
    for(let j=Math.max(0,Math.floor((start-step*2)/s));j<=Math.min(H-1,Math.ceil((end+step*2)/s));j++)
@@ -210,7 +264,24 @@ function scanChips({width,height,data}){
    }
  }
  }
- components(0);filter(2,'smooth');filter(4,'erode');components(16);return out;
+ components(0);filter(2,'smooth');filter(4,'erode');components(16);
+ // Narrow segments belong to an accepted mixed row, not to a standalone disc.
+ const strongRows=out.filter(a=>a.row||a.count>1);
+ const discs=out.filter(a=>{
+   if(a.row||a.count!==1||Math.min(a.dx,a.dy)<.62*Math.max(a.dx,a.dy))return false;
+   const {rim,inside,marked}=discEvidence(a);
+   if(inside<40||rim<(strongRows.length?28:35))return false;
+   if(marked)a.marked=true;
+   return true;
+ });
+ const valid=discs.filter(a=>a.marked||strongRows.length||discs.some(b=>{
+   if(a===b)return false;
+   const ratio=Math.sqrt(a.dx*a.dy/(b.dx*b.dy));
+   return ratio>.75&&ratio<1.34&&Math.hypot(a.x-b.x,a.y-b.y)>.65*Math.min(a.dx,a.dy);
+ }));
+ for(const g of valid)delete g.marked;
+ for(const g of strongRows)delete g.row;
+ return strongRows.concat(valid);
  }
 }
 if(typeof module!=='undefined')module.exports=scanChips;

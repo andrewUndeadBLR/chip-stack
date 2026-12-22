@@ -30,6 +30,22 @@ async function exercise(){
    const tap=()=>{const rect=get('scan-preview').getBoundingClientRect();get('scan-stage').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:rect.left+rect.width*90/480,clientY:rect.top+rect.height/2}))};
    tap();if(rows[0].children[2].value!=='1')throw Error('Исключение');
    tap();if(rows[0].children[2].value!=='2')throw Error('Восстановление');
+   const rescan=async (file,ready)=>{
+     const dt=new DataTransfer();dt.items.add(file);
+     const changed=new Promise((resolve,reject)=>{
+       const obs=new MutationObserver(()=>{if(ready()){obs.disconnect();resolve()}});
+       obs.observe(get('scan-status'),{childList:true});
+       setTimeout(()=>reject(Error('Повторное сканирование')),8000);
+     });
+     picker.files=dt.files;picker.dispatchEvent(new Event('change'));await changed;
+   };
+   ctx.fillStyle='white';ctx.fillRect(0,0,480,320);
+   ctx.fillStyle='#292929';
+   for(let i=0;i<9;i++)for(let j=0;j<4;j++)ctx.fillRect(10+i*50,12+j*40,44,34);
+   const keys=new File([await new Promise(resolve=>sheet.toBlob(resolve))],'keys.png',{type:'image/png'});
+   await rescan(keys,()=>get('scan-status').textContent.includes('Не удалось уверенно'));
+   if(rows.length||!get('scan-review').hidden||!get('scan-apply').disabled)throw Error('Ложное распознавание');
+   await rescan(transfer.files[0],()=>rows.length===2);
    for(const [i,d] of ['5','50'].entries()){
      rows[i].children[1].value=d;rows[i].children[2].value=String(100-i*20);
      rows[i].children[2].dispatchEvent(new Event('input',{bubbles:true}));
@@ -43,7 +59,7 @@ async function exercise(){
    if(get('scanner').open||get('stock-5').value!=='100'||get('stock-50').value!=='80'||get('stock-10'))throw Error('Запасы');
    get('scan-open').click();get('scan-close').click();
    if(get('stock-5').value!=='100')throw Error('Отмена');
-   report('OK — фото, подсчёт, автоподстановка номиналов, исправление, применение и отмена');
+   report('OK — фишки, клавиатура, повторный снимок, подсчёт, автоподстановка номиналов, исправление, применение и отмена');
  }catch(e){report('Ошибка — '+e.message)}
 }
 const frame=document.querySelector('iframe');

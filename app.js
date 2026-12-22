@@ -782,13 +782,19 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
    g.off=!g.off;draw();validate();
  };
  function review(found){
+   if(!found.length){
+     $('scan-status').textContent='Не удалось уверенно распознать фишки. Сними их крупнее, без посторонних предметов, или введи запасы вручную в разделе «Мой набор фишек».';
+     $('scan-review').hidden=true;
+     $('scan-apply').disabled=true;
+     return;
+   }
    groups=found;photo.width=canvas.width;photo.height=canvas.height;
    photo.getContext('2d').drawImage(canvas,0,0);
    const totals=new Map();
    for(const g of groups)totals.set(g.color,(totals.get(g.color)||0)+g.count);
    const colors=[...totals.keys()];
    suggestions=suggestChipValues(colors,mapping,M.DENOMINATIONS,Object.fromEntries(totals));
-   $('scan-status').textContent=groups.length?(groups.some(g=>g.uncertain)?'Оценки расходятся. Проверь рамки и количество.':'Проверь предложенные номиналы и количество.'):'Фишки не найдены. Пересними или добавь цвета вручную.';
+   $('scan-status').textContent=groups.some(g=>g.uncertain)?'Оценки расходятся. Проверь рамки и количество.':'Проверь предложенные номиналы и количество.';
    $('scan-review').hidden=false;
    for(const color of colors.sort((a,b)=>suggestions[a]-suggestions[b])){
      add(color,totals.get(color));

@@ -49,3 +49,45 @@ test('quarter turn preserves stack count and frame coordinates',()=>{
  assert.equal(a.count,b.count);
  assert.ok(b.x<=160&&b.x+b.dx>=160&&b.y<=200&&b.y+b.dy>=200);
 });
+test('keyboard, palm rest and curved cable are not chips',()=>{
+ const result=sample((x,y)=>{
+   if(x<285&&y<265){
+     if(y<145&&x%42<37&&y%30<25)return [40,40,42];
+     return [176,174,172];
+   }
+   if(Math.abs(Math.hypot(x-351,y-126)-95)<5)return [26,25,26];
+   if(y>240&&x>310)return [20,20,20];
+   return null;
+ });
+ assert.deepEqual(result,[]);
+});
+test('flat black ventilation slats and white grille are rejected',()=>{
+ for(const level of [45,190]){
+   assert.deepEqual(sample((x,y)=>{
+     if(x<120||x>=280||y<100||y>=220)return null;
+     const a=level-(x%8===3?30:0);
+     return [a,a,a];
+   }),[]);
+ }
+});
+test('a single unmarked round object is ambiguous',()=>{
+ assert.deepEqual(sample((x,y)=>(x-220)**2+(y-160)**2<75**2?[25,25,25]:null),[]);
+});
+test('a single marked chip has a circular edge, inlays and contrasting centre',()=>{
+ const result=sample((x,y)=>{
+   const dx=x-240,dy=y-160,d=Math.hypot(dx,dy);
+   if(d>100||d>85&&Math.cos(8*Math.atan2(dy,dx))>.7||Math.abs(dx)<8&&Math.abs(dy)<38)return null;
+   return [160,35,35];
+ });
+ assert.equal(result.length,1);assert.equal(result[0].count,1);
+});
+test('two real monochrome discs and a curved dark stack remain eligible',()=>{
+ const pair=sample((x,y)=>[130,320].some(cx=>(x-cx)**2+(y-150)**2<60**2)?[32,32,32]:null);
+ assert.equal(pair.length,2);
+ const stack=sample((x,y)=>{
+   if(x<120||x>=280||y<100||y>=220)return null;
+   const v=66-Math.abs(y-160)*.4-(x%8===3?25:0);
+   return [v,v,v];
+ });
+ assert.ok(stack.some(g=>g.count>=19&&g.color==='Чёрный'));
+});
