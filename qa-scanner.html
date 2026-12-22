@@ -45,7 +45,7 @@ async function exercise(){
    const keys=new File([await new Promise(resolve=>sheet.toBlob(resolve))],'keys.png',{type:'image/png'});
    await rescan(keys,()=>get('scan-status').textContent.includes('Не удалось уверенно'));
    if(rows.length||!get('scan-review').hidden||!get('scan-apply').disabled)throw Error('Ложное распознавание');
-   await rescan(transfer.files[0],()=>rows.length===2);
+   await rescan(new File([blob],'chips.png',{type:'image/png'}),()=>rows.length===2);
    for(const [i,d] of ['5','50'].entries()){
      rows[i].children[1].value=d;rows[i].children[2].value=String(100-i*20);
      rows[i].children[2].dispatchEvent(new Event('input',{bubbles:true}));
