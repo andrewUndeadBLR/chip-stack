@@ -12,7 +12,10 @@ function exercise(){
  const get=id=>document.getElementById(id),click=id=>get(id).click(),q=s=>document.querySelector(s);
  const set=(el,v,ev='input')=>{el.value=v;el.dispatchEvent(new Event(ev,{bubbles:true}))};
  const input=(id,v)=>set(get(id),v);
- const mode=v=>q('[data-view="'+v+'"]').click();
+ const mode=v=>{
+   if(['join','rebuy'].includes(v))q('[data-view="add"]').click();
+   q('[data-view="'+v+'"]').click();
+ };
  const tap=(id,op)=>q('[data-seat="'+id+'"][data-op="'+op+'"]').click();
  const okWidth=()=>check(document.documentElement.scrollWidth<=innerWidth,'Ширина '+innerWidth);
  const value=(id,s)=>get(id).textContent.includes(s);
@@ -22,21 +25,30 @@ function exercise(){
  try{
    for(const v of [20,25])q('[data-denom="'+v+'"]').click();
    input('players',2);input('stock-5',100);input('stock-10',50);
-   click('start');mode('roster');okWidth();
-   tap(1,'name');input('person-name','<b>Саша</b>');get('rename').requestSubmit();
+   click('start');okWidth();
+   check(!get('roster').hidden&&get('history').hidden&&get('elapsed').textContent.startsWith('00:00:'),'Запуск и таймер');
+   check(getComputedStyle(get('modes')).position==='fixed'&&getComputedStyle(get('game')).position==='sticky','Навигация');
+   check(!value('people','Докупки 0'),'Лишние нули');
+   mode('history');check(!get('history').hidden&&get('roster').hidden,'Пустая история');mode('roster');
+   tap(1,'name');check(document.activeElement===get('person-name'),'Фокус имени');input('person-name','<b>Саша</b>');get('rename').requestSubmit();
    check(value('people','<b>Саша</b>')&&!q('#people b'),'Имя');
    mode('rebuy');input('rebuy-amount','10');check(get('record-rebuy').disabled,'Получатель обязателен');
-   mode('roster');tap(1,'rebuy');input('rebuy-amount','10');click('record-rebuy');
+   click('buy-close');check(!get('buy-sheet').open,'Отмена');
+   tap(1,'rebuy');check(get('buy-sheet').open&&get('recipient-label').hidden&&get('recipient').value==='1','Персональная докупка');
+   check(get('buy-sheet').scrollWidth<=get('buy-sheet').clientWidth,'Ширина докупки');input('rebuy-amount','10');click('record-rebuy');
    check(value('live-bank','50,00')&&value('people','30,00'),'Докупка');
-   check(!get('recipient').value,'Сброс получателя');okWidth();
-   mode('roster');tap(1,'name');check(value('person-log','10,00'),'История');click('person-back');
+   check(!get('recipient').value&&!get('buy-sheet').open&&!get('roster').hidden,'Возврат к списку');
+   check(!get('undo-now').hidden,'Быстрая отмена');click('undo-now');
+   check(value('live-bank','40,00'),'Сумма после отмены');
+   tap(1,'rebuy');input('rebuy-amount','10');click('record-rebuy');okWidth();
+   mode('roster');tap(1,'profile');check(value('person-log','10,00'),'История');click('person-back');
    tap(1,'exit');qty(5,101);check(get('cash-save').disabled,'Лишние');qty(5,-1);check(get('cash-save').disabled,'Отрицательные');
    qty(5,40);qty(10,20);get('paid').checked=true;click('cash-save');
-   check(value('live-players','1')&&value('live-bank','50,00'),'Выход');
+   check(value('live-players','1')&&value('live-bank','30,00')&&value('live-rate','50,00')&&value('departed','Выплачено'),'Выход');
    check(!q('[data-op="rebuy"][data-seat="1"]'),'Игрок вышел');
    mode('join');input('new-name','Оля');click('record-rebuy');
-   check(value('live-bank','70,00')&&value('people','Оля'),'Вход после возврата');
-   undo();check(value('live-bank','50,00')&&!value('people','Оля'),'Отмена входа');
+   check(value('live-bank','50,00')&&value('people','Оля'),'Вход после возврата');
+   mode('history');undo();check(value('live-bank','30,00')&&!value('people','Оля'),'Отмена входа');
    click('end');tap(2,'final');qty(5,60);qty(10,30);click('cash-save');
    check(value('balance','Баланс сходится')&&get('pay-mode').disabled&&value('payments','30,00')&&!value('payments','Саша'),'Выплата');
    okWidth();click('finish-review');click('cancel-end');check(value('payments','30,00'),'Отмена завершения');
@@ -54,16 +66,19 @@ function exercise(){
    okWidth();finish();
    input('players',29);input('stock-5','');input('stock-10','');click('start');mode('join');click('record-rebuy');
    check(value('live-players','30')&&q('[data-view="join"]').disabled,'Лимит');
-   mode('roster');tap(30,'exit');click('busted');check(!q('[data-view="join"]').disabled,'Место освободилось');
+   mode('roster');tap(30,'exit');click('busted');check(value('departed','Вылетел')&&value('departed','-20,00'),'Нулевой выход');check(!q('[data-view="join"]').disabled,'Место освободилось');
    undo();check(q('[data-view="join"]').disabled,'Отмена выхода');
    click('end');finish();
    input('players',7);input('buyin','20');click('start');mode('roster');tap(2,'rebuy');input('rebuy-amount','10');click('record-rebuy');
    const key='chip-stack-game-v7',saved=JSON.parse(localStorage.getItem(key));
    delete saved.ledger.entries[0].player;saved.revision++;
    localStorage.setItem(key,JSON.stringify(saved));window.dispatchEvent(new StorageEvent('storage',{key}));
-   click('end');check(value('unassigned','Уточни'),'Старая игра');
+   check(get('undo-now').hidden,'Защита отмены между вкладками');click('end');check(value('unassigned','Уточни'),'Старая игра');
    q('#unassigned select').value='2';q('#unassigned button').click();
    check(!get('unassigned').textContent&&value('scores','30,00'),'Привязка');
+   click('resume');okWidth();
+   check(get('modes').getBoundingClientRect().bottom<=innerHeight+1,'Нижнее меню');
+   tap(3,'exit');click('busted');tap(4,'name');input('person-name','ДлинноеИмяБезПробеловДляПроверки');get('rename').requestSubmit();okWidth();
    parent.postMessage({steps},'*');
  }catch(e){parent.postMessage({error:e.message,steps},'*')}
 }

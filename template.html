@@ -19,19 +19,23 @@
   <div class="brand"><div class="brand-icon" aria-hidden="true">♠</div><div><h1>Chip Stack</h1><p>Калькулятор фишек</p></div></div>
 </header>
 <section id="game" class="panel" hidden>
-  <div class="section-head"><h2>Игра идёт</h2><button id="end" class="quiet">Завершить</button></div>
-  <div class="game-totals"><div>Игроков<strong id="live-players"></strong></div><div>Банк<strong id="live-bank"></strong></div></div>
-  <p id="live-rate" class="small muted"></p>
-  <nav id="modes" aria-label="Действия в игре">
-    <button data-view="roster">Игроки</button><button data-view="deal">Раздача</button><button data-view="rebuy">Докупка</button>
-    <button data-view="join">+ Игрок</button><button data-view="count">Мой стек</button>
-  </nav>
-  <p id="notice" role="status"></p>
+  <div class="live-top"><span>Игра идёт</span><time id="elapsed" aria-label="Длительность игры"></time><button id="end" class="quiet">Завершить</button></div>
+  <details id="game-info"><summary><span>В игре <strong id="live-players"></strong><span id="all-players"></span></span><span>Банк <strong id="live-bank"></strong></span></summary>
+  <div id="live-rate"></div></details>
+  <nav id="modes" aria-label="Действия в игре"><button data-view="roster"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 3a4 4 0 1 0 .01 0 M17 4a4 4 0 0 1 0 7.5 M22 21v-2a4 4 0 0 0-3-4"/></svg>Игроки</button>
+<button data-view="deal"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a9 4 0 1 0 18 0a9 4 0 1 0-18 0 M3 7v10c0 5 18 5 18 0V7 M3 12c0 5 18 5 18 0"/></svg>Раздача</button>
+<button data-view="add"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Добавить</button>
+<button data-view="count"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2 M8 7h8M8 12h.1M12 12h.1M16 12h.1M8 17h.1M12 17h.1M16 17h.1"/></svg>Мой стек</button>
+<button data-view="history"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/></svg>История</button>
+</nav>
+  <div id="feedback"><span id="notice" role="status"></span><button id="undo-now" hidden>Отменить</button></div>
 </section>
-
+<dialog id="add-menu" class="sheet" aria-labelledby="add-title">
+ <div class="section-head"><h2 id="add-title">Добавить</h2><button class="quiet" id="add-close">Закрыть</button></div>
+ <button class="scan-action" data-view="rebuy">Докупка</button><button class="scan-action" data-view="join">Новый игрок</button>
+</dialog>
 <section id="roster" class="panel" hidden>
-  <h2>Игроки</h2>
-  <p class="small muted">Нажми на имя, чтобы изменить его или посмотреть историю.</p>
+  <h2>Игроки <span id="roster-total"></span></h2>
   <div id="people"></div>
 </section>
 <section id="results" class="panel" hidden>
@@ -88,6 +92,7 @@
   <div id="output"></div>
   <button class="primary-action" id="start" disabled>Начать игру</button>
 </section>
+<dialog id="buy-sheet" class="sheet" aria-labelledby="rebuy-title"><button class="quiet" id="buy-close">Закрыть</button>
 <section class="panel rebuy" hidden aria-labelledby="rebuy-title">
   <div class="section-head"><h2 id="rebuy-title">Докупка</h2><span class="status" id="rebuy-status"></span></div>
   <p id="rebuy-context" class="muted small">Сначала рассчитай основную раздачу.</p>
@@ -97,7 +102,7 @@
   <div class="rebuy-presets" id="rebuy-presets"></div>
   <div id="rebuy-output" aria-live="polite"></div>
 
-</section>
+</section></dialog>
 <section id="counter" class="panel" hidden>
   <div class="section-head"><h2>Мой стек</h2><button class="quiet" id="clear-count">Обнулить</button></div>
   <p class="small muted">Введи количество фишек каждого номинала у одного игрока.</p>
@@ -117,7 +122,7 @@
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Результаты, имена и история этой партии будут удалены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v8.3.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v9.0.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>
