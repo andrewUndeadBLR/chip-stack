@@ -1,6 +1,6 @@
 // Core UI is a single self-contained document: the scripts and stylesheet cannot
 // be resolved from a different release, even after an interrupted update.
-const CACHE='chip-stack-v8.2.1';
+const CACHE='chip-stack-v8.2.2';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('chip-stack-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

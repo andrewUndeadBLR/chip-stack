@@ -67,10 +67,29 @@ function scanChips({width,height,data}){
  // A repeating texture on one scanline is weak evidence. Check how many
  // adjacent lines independently follow the same pitch over the whole row.
  function seamEvidence(g){
+   // Check that each seam continues on both sides of the scanline.
+   // Equal spacing alone also occurs in noise and compression artefacts.
+   const light=(u,v)=>{
+     const i=4*(g.vertical?u*w+v:v*w+u);
+     return (data[i]+data[i+1]+data[i+2])/3;
+   };
+   function matches(u,v,sign){
+     for(let x=u-1;x<=u+1;x++){
+       const mid=light(x,v);
+       const l=sign*(mid-light(x-2,v)),r=sign*(mid-light(x+2,v));
+       if(l>=2&&r>=2&&l+r>=10)return true;
+     }
+     return false;
+   }
    const strong=new Set();
    for(const a of g.lines){
      if(a.hi-a.lo<g.len*.68||Math.abs(a.step-g.step)>g.step*.12)continue;
-     strong.add(a.v);
+     if(strong.has(a.v))continue;
+     let aligned=0;
+     for(const u of a.edges){
+       if(matches(u,a.v-5,a.sign)&&matches(u,a.v+5,a.sign))aligned++;
+     }
+     if(aligned>=Math.max(4,a.n*.5))strong.add(a.v);
    }
    return strong.size;
  }
@@ -121,10 +140,11 @@ function scanChips({width,height,data}){
          if(gap>Math.max(12,Math.min(w,h)/42))break;
          if(gap<4||q.sign!==p.sign)continue;
          let last=q.i,n=2;
+         const edges=[p.i,q.i];
          for(let m=k+1;m<peaks.length;m++){
            const z=peaks[m],step=(last-p.i)/(n-1);
            if(z.i-last>step*1.13+0.8)break;
-           if(z.sign===p.sign&&Math.abs(z.i-last-step)<step*.13+.8){last=z.i;n++}
+           if(z.sign===p.sign&&Math.abs(z.i-last-step)<step*.13+.8){last=z.i;n++;edges.push(z.i)}
          }
          if(n<7||last-p.i<Math.min(w,h)*.054)continue;
          const step=(last-p.i)/(n-1);
@@ -141,7 +161,7 @@ function scanChips({width,height,data}){
          if(!group){group={vertical,c,start:v,mid,step,len:last-p.i,lines:[]};stacks.push(group)}
          group.end=v;
          if(last-p.i>group.len){group.mid=mid;group.len=last-p.i;group.step=step}
-         group.lines.push({lo:p.i,hi:last,n,v,step});
+         group.lines.push({lo:p.i,hi:last,n,v,step,edges,sign:p.sign});
        }
      }
    }

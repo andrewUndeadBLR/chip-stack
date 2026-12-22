@@ -91,3 +91,18 @@ test('two real monochrome discs and a curved dark stack remain eligible',()=>{
  });
  assert.ok(stack.some(g=>g.count>=19&&g.color==='Чёрный'));
 });
+test('repeated texture with offset edges between neighbouring strips is not a stack',()=>{
+ assert.deepEqual(sample((x,y)=>{
+   if(x<120||x>=280||y<100||y>=220)return null;
+   const phase=Math.floor((y+4)/8)*3;
+   const noise=(x+phase)%8===3?18:0;
+   return [190-noise,88-noise,66-noise];
+ }),[]);
+});
+test('weak periodic surface texture alone is insufficient',()=>{
+ assert.deepEqual(sample((x,y)=>{
+   if(x<120||x>=280||y<100||y>=220)return null;
+   const noise=x%8===3?4:0;
+   return [190-noise,88-noise,66-noise];
+ }),[]);
+});
