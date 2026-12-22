@@ -39,7 +39,8 @@
   <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери все номиналы, которые будут использоваться.</p><div id="denoms"><div id="main-denoms" class="chips"></div><details id="extra-denoms" class="extra-denoms"><summary><span>Дополнительные номиналы</span><span id="extra-summary" class="inventory-summary"></span></summary><div id="extra-chips" class="chips"></div></details></div></fieldset>
   <details class="inventory" open>
     <summary><span>Мой набор фишек</span><span id="inventory-summary" class="inventory-summary"></span></summary>
-    <button type="button" id="scan-open" class="scan-action"><span class="camera-icon" aria-hidden="true"></span>Посчитать по фото</button>
+    <div class="kit-tools"><button class="scan-action" id="kits-open">Мои наборы</button>
+    <button type="button" id="scan-open" class="scan-action"><span class="camera-icon" aria-hidden="true"></span>Посчитать по фото</button></div>
     <p class="muted small">Укажи общее количество фишек каждого выбранного номинала в наборе. Пустое поле означает, что запас неизвестен; 0 — фишек нет.</p>
     <div id="inventory-fields" class="inventory-grid"></div>
   </details>
@@ -48,6 +49,7 @@
   <div class="section-head"><h2 id="result-title">Распределение</h2><span id="status" class="status"></span></div>
   <p id="rate-help" class="rate-note"></p>
   <div id="summary" class="nominal-line"><span>Номинал стека игрока</span><strong id="nominal-stack">—</strong></div>
+  <p id="blinds"></p>
   <div id="output"></div>
   <button class="primary-action" id="start" disabled>Начать игру</button>
 </section>
@@ -67,8 +69,18 @@
   <p id="count-details" class="small muted"></p>
 </section>
 <section class="panel" id="history" hidden><div id="rebuy-ledger"></div></section>
+<dialog id="kits" aria-labelledby="kits-title">
+  <div class="section-head"><h2 id="kits-title">Мои наборы</h2><button class="quiet" id="kits-close">Закрыть</button></div>
+  <p>Сохраняются выбранные номиналы и их запасы в этом браузере. Загрузка заменит текущий набор. Взнос и число игроков сохранятся.</p>
+  <form id="kit-save">
+    <label for="kit-name">Название текущего набора</label>
+    <div class="kit-actions"><input id="kit-name" placeholder="Например, домашний" maxlength="40" required><button class="scan-action">Сохранить</button></div>
+  </form>
+  <p id="kit-note" role="status"></p>
+  <div id="kit-list"></div>
+</dialog>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Текущая история выдач и подсчёт стека будут очищены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить историю</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v7.13</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v7.15</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>

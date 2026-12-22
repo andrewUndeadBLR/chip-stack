@@ -69,9 +69,58 @@ $('denoms').addEventListener('click',e=>{
   config.denoms=config.denoms.includes(d)?config.denoms.filter(x=>x!==d):[...config.denoms,d].sort((a,b)=>a-b);
   renderChips();renderStock();calc();$('denoms').querySelector('[data-denom="'+d+'"]').focus();
 });
+// Saved sets are snapshots, independent of the active game's stock.
+(()=>{
+ const key='chip-stack-kits-v1',dialog=$('kits'),name=$('kit-name'),note=$('kit-note');
+ const read=()=>JSON.parse(localStorage.getItem(key)||'[]').filter(k=>
+   typeof k?.name==='string'&&Array.isArray(k.denoms)&&k.denoms.length&&k.stock&&
+   k.denoms.every(d=>M.DENOMINATIONS.includes(d)&&!Number.isNaN(M.parseStock(k.stock[d]))));
+ const unavailable=()=>note.textContent='Не удалось открыть или сохранить наборы. Проверь хранилище браузера.';
+ function draw(){
+   const list=$('kit-list');list.replaceChildren();
+   try{
+     for(const kit of read()){
+       const item=document.createElement('div'),title=document.createElement('strong'),info=document.createElement('p');
+       const load=document.createElement('button'),del=document.createElement('button'),actions=document.createElement('div');
+       item.className='kit-item';title.textContent=kit.name;
+       info.textContent=kit.denoms.map(d=>number(d)+' × '+(M.parseStock(kit.stock[d])??'—')).join(' · ');
+       actions.className='kit-actions';load.className='scan-action';del.className='quiet';
+       load.textContent='Загрузить';del.textContent='Удалить';
+       load.onclick=()=>{
+         if(playing)return;
+         config.denoms=[...kit.denoms];config.stock={...kit.stock};
+         setInputs();calc();dialog.close();
+       };
+       del.onclick=()=>{
+         if(!confirm('Удалить набор «'+kit.name+'»? Текущие запасы останутся.'))return;
+         try{
+           localStorage.setItem(key,JSON.stringify(read().filter(k=>k.name!==kit.name)));
+           note.textContent='Набор удалён.';draw();
+         }catch{unavailable()}
+       };
+       actions.append(load,del);item.append(title,info,actions);list.append(item);
+     }
+     if(!list.children.length)list.textContent='Сохранённых наборов пока нет.';
+   }catch{unavailable()}
+ }
+ $('kits-open').onclick=()=>{name.value='';note.textContent='';draw();dialog.showModal()};
+ $('kits-close').onclick=()=>dialog.close();
+ $('kit-save').onsubmit=e=>{
+   e.preventDefault();
+   const label=name.value.trim();
+   if(!label){note.textContent='Введи название набора.';return}
+   if(!config.denoms.length||!M.stockLimits(activeStock(),1)){note.textContent='Выбери номиналы и проверь запасы.';return}
+   try{
+     const kits=read(),index=kits.findIndex(k=>k.name.toLowerCase()===label.toLowerCase());
+     if(index>=0&&!confirm('Обновить запасы и номиналы набора «'+kits[index].name+'»?'))return;
+     kits[index<0?kits.length:index]={name:label,denoms:config.denoms,stock:activeStock()};
+     localStorage.setItem(key,JSON.stringify(kits));name.value='';note.textContent='Набор сохранён.';draw();
+   }catch{unavailable()}
+ };
+})();
 function status(ok,msg){$('status').textContent=msg;$('status').classList.toggle('bad',!ok)}
 function error(title,message,options=[]){
-  status(false,'Нужна корректировка');
+  $('blinds').textContent='';status(false,'Нужна корректировка');
   $('nominal-stack').textContent='—';currentBase=null;renderRebuy();
   actions=options;
   $('output').innerHTML='<div class="error"><strong>'+title+'</strong><p>'+message+'</p></div>'+
@@ -91,7 +140,8 @@ function calc(){
   const limits=M.stockLimits(activeStock(),p);
   if(!limits)return error('Проверь запасы','Укажи целое число от 0 до 99 999 или оставь поле пустым.');
   const specified=config.denoms.some(d=>limits[d]!=null);
-  const r=M.autoStack(config.denoms,cents,limits,true);
+  let r=M.autoStack(config.denoms,cents,limits,true);
+  if(!r.ok&&specified)r=M.splitStack(config.denoms,cents,p,activeStock());
   if(!r.ok){
     const suggestions=[];
     // Offer omitting a single denomination only if it really solves the problem.
@@ -107,14 +157,14 @@ function calc(){
         if(candidate.ok)suggestions.push({denoms:usable,label:'Использовать доступные номиналы: '+usable.join(', ')+' · '+candidate.chips+' фишек на игрока'});
       }
     }
-    const detail=specified?'С имеющимися запасами не получается собрать одинаковые стеки на точную сумму. Проверь запасы или измени набор номиналов.':'Для этой суммы не нашлось подходящей пирамиды. Измени набор номиналов или взнос.';
+    const detail=specified?'Не удалось подобрать раздачу на точную сумму из имеющихся запасов. Проверь запасы или измени набор номиналов.':'Для этой суммы не нашлось подходящей пирамиды. Измени набор номиналов или взнос.';
     return error('Нет точного распределения',detail,suggestions);
   }
   status(true,'✓ Сумма точная');
   $('rate-help').textContent='1 единица = '+rateMoney(r.rate);
   const nominal=M.nominalTotal(r.rows);
   $('nominal-stack').textContent=number(nominal);
-  currentBase={p,cents,rate:r.rate,rows:r.rows,nominal,chips:r.chips,strict:r.strict,key:JSON.stringify([p,cents,r.rate,r.rows.map(row=>[row.denom,row.count])])};
+  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
   renderDistribution();
   renderRebuy();
 }
@@ -128,6 +178,20 @@ function renderDistribution(){
   const allKnown=rows.every(row=>limits[row.denom]!=null);
   const remainingTotal=allKnown?number(rows.reduce((sum,row)=>sum+limits[row.denom],0)):"—";
   const negative=rows.some(row=>limits[row.denom]<0);
+  const hint=M.blinds(b);
+  $('blinds').textContent=hint?'Блайнды '+number(hint.small)+' / '+number(hint.big)+' · '+money(Math.round(hint.small*b.rate))+' / '+money(Math.round(hint.big*b.rate))+' · '+Number(hint.depth.toFixed(1)).toLocaleString('ru-RU')+' BB':'';
+  if(b.groups){
+    const [a,z]=b.groups;
+    const qty=n=>n?number(n):'0';
+    $('output').innerHTML='<p class="result-note">Одинаковых стеков не хватает. Раздай по столбцам А и Б. Каждый получит по '+money(cents)+'.</p>'+
+      '<table class="result-table distribution-table split"><thead><tr><th>Фишка</th><th>А<span class="th-unit">'+a.players+' чел.</span></th><th>Б<span class="th-unit">'+z.players+' чел.</span></th><th>На всех</th><th>Остаток</th></tr></thead><tbody>'+
+      rows.map((r,i)=>'<tr><td>'+chipHTML(r.denom)+'<span class="denom-value">'+money(r.unitCents)+'</span></td><td>'+qty(a.rows[i].count)+'</td><td>'+qty(z.rows[i].count)+'</td><td class="all-quantity">'+number(r.issued)+'</td><td class="stock-remaining">'+(limits[r.denom]??'—')+'</td></tr>').join('')+
+      '</tbody><tfoot><tr><td>Итого</td><td>'+number(a.chips)+'</td><td>'+number(z.chips)+'</td><td>'+number(a.chips*a.players+z.chips*z.players)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
+      '<p class="result-note">В столбцах А и Б указаны фишки на одного игрока каждой группы.</p>'+
+      (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
+      (allKnown?'':'<p class="inventory-alert">Прочерк означает, что запас не указан.</p>');
+    return;
+  }
   const max=rows[0].count;
   $('output').innerHTML='<table class="result-table distribution-table with-stock"><thead><tr><th scope="col">Фишка</th><th scope="col">На игрока<span class="th-unit">шт. / сумма</span></th><th scope="col">На всех<span class="th-unit">шт.</span></th><th scope="col">Остаток<span class="th-unit">шт.</span></th></tr></thead><tbody>'+
     rows.map(row=>'<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td>'+

@@ -372,3 +372,58 @@ test('mixed extra denominations honor finite inventory and cents across multiple
   }
  }
 });
+
+test('split deal uses actual quantities through rebuy, join, undo and reload',()=>{
+ const stock={5:10,10:2},d=[5,10],p=3,cents=20;
+ assert.equal(M.autoStack(d,cents,M.stockLimits(stock,p),true).ok,false);
+ const base=JSON.parse(JSON.stringify({...M.splitStack(d,cents,p,stock),p,cents}));
+ assert.deepEqual(base.groups.map(g=>g.players),[2,1]);
+ assert.deepEqual(M.gameTotals(base,[]).issued,{5:8,10:2});
+ const limits=M.remainingStock(stock,base.rows,p);
+ assert.deepEqual(limits,{5:2,10:0});
+ assert.equal(M.issue(base.rows,15,base.rate,limits).ok,false);
+ const issue=M.issue(base.rows,5,base.rate,limits);
+ assert.ok(issue.ok);
+ const ledger=['join','rebuy'].map(kind=>({kind,amount:5,rows:issue.rows}));
+ assert.deepEqual(M.gameTotals(base,ledger),{players:4,bank:70,issued:{5:10,10:2}});
+ assert.deepEqual(M.remainingStock(stock,base.rows,p,ledger),{5:0,10:0});
+ ledger.pop();
+ assert.deepEqual(M.remainingStock(stock,base.rows,p,ledger),{5:1,10:0});
+ assert.equal(M.stackValue(base,ledger,{5:10}).ok,false);
+ assert.equal(M.stackValue(base,ledger,{5:9,10:2}).cents,65);
+});
+test('split deal refuses invalid inputs, unavailable values and impossible supplies',()=>{
+ for(const s of [{5:0,10:50},{5:2,10:1},{5:-1},{5:'1.5'},{}])assert.ok(!M.splitStack([5,10],20,3,s).ok);
+ for(const p of [1,0,2.5,31])assert.ok(!M.splitStack([5,10],20,p,{5:10,10:2}).ok);
+ assert.ok(!M.splitStack([5,10],23,3,{5:10,10:2}).ok);
+});
+test('split deals conserve money and chips for different group sizes, unknown stocks and rates',()=>{
+ let found=0;
+ for(const p of [2,3,6,7,10,30])for(const cents of [20,500,2000,3500])for(const d of [[5,10],[5,10,20,25],[5,10,25,50,100],[500,1000]]){
+   const stock={[d.at(-1)]:p-1,[d[0]]:p*25};
+   const r=M.splitStack(d,cents,p,stock);
+   if(!r.ok)continue;
+   found++;
+   assert.equal(r.groups.reduce((s,g)=>s+g.players,0),p);
+   for(const g of r.groups){
+     assert.equal(g.rows.reduce((s,x)=>s+x.count*x.unitCents,0),cents);
+     const used=g.rows.filter(x=>x.count);
+     assert.ok(used.every((x,i)=>Number.isInteger(x.count)&&x.count>0&&(!i||x.count<=used[i-1].count)));
+   }
+   const remaining=M.remainingStock(stock,r.rows,p);
+   for(const [i,v] of d.entries()){
+     const n=r.groups.reduce((s,g)=>s+g.players*g.rows[i].count,0);
+     assert.ok(n>0&&n<=(stock[v]??Infinity));
+     assert.equal(remaining[v],stock[v]==null?undefined:stock[v]-n);
+   }
+ }
+ assert.ok(found>25);
+});
+test('blinds target 100 BB, respect stack contents and skip unpayable pairs',()=>{
+ const rows=[{denom:5,count:10},{denom:10,count:5},{denom:100,count:9}];
+ assert.deepEqual(M.blinds({p:7,nominal:1000,rows}),{small:5,big:10,depth:100});
+ assert.equal(M.blinds({p:1,nominal:1000,rows}),null);
+ assert.equal(M.blinds({p:7,nominal:100,rows:[{denom:100,count:1}]}),null);
+ const groups=[{rows},{rows:[{denom:10,count:10},{denom:100,count:9}]}];
+ assert.deepEqual(M.blinds({p:7,nominal:1000,groups}),{small:10,big:20,depth:50});
+});

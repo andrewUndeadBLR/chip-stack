@@ -1,0 +1,40 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Chip Stack · Проверка раздачи</title>
+<body><p id="report">Проверка…</p><iframe title="Изолированный тест" sandbox="allow-scripts" width="320" height="810"></iframe>
+<script>
+function isolate(){
+ const memory=new Map();
+ Object.defineProperty(window,'localStorage',{value:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}});
+ Object.defineProperty(navigator,'locks',{value:undefined});
+}
+function exercise(){
+ const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+ const get=id=>document.getElementById(id),click=id=>get(id).click();
+ const input=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('input',{bubbles:true}))};
+ const mode=v=>document.querySelector('[data-view="'+v+'"]').click();
+ try{
+   check(get('blinds').textContent.includes('BB')&&!document.querySelector('.split'),'Блайнды');
+   for(const v of [20,25])document.querySelector('[data-denom="'+v+'"]').click();
+   input('stock-5',10);input('stock-10',2);
+   click('kits-open');input('kit-name','Дом');get('kit-save').requestSubmit();
+   input('kit-name','Клуб');get('kit-save').requestSubmit();
+   check(get('kit-list').children.length===2,'Сохранение');
+   click('kits-close');input('players',3);input('buyin','0,20');input('stock-10',0);
+   check(get('start').disabled,'Недоступный номинал');
+   click('kits-open');document.querySelector('.kit-item button').click();
+   check(get('stock-10').value==='2'&&get('players').value==='3'&&get('buyin').value==='0,20','Загрузка');
+   check(document.querySelector('.split')&&get('blinds').textContent.includes('5 / 10'),'Две группы');
+   const left=()=>Array.from(document.querySelectorAll('.split tbody .stock-remaining'),e=>e.textContent).join();
+   check(left()==='2,0','Остатки');
+   check(document.documentElement.scrollWidth<=innerWidth,'Ширина');
+   click('start');mode('rebuy');input('rebuy-amount','0,10');click('record-rebuy');
+   check(left()==='0,0'&&get('live-bank').textContent.includes('0,70'),'Докупка');
+   document.querySelector('[data-ledger="undo"]').click();
+   check(left()==='2,0','Отмена');
+   mode('deal');
+   parent.postMessage('OK — наборы, блайнды, две группы, остатки, докупка и отмена','*');
+ }catch(e){parent.postMessage('Ошибка — '+e.message,'*')}
+}
+const frame=document.querySelector('iframe');
+addEventListener('message',e=>{if(e.source===frame.contentWindow)document.getElementById('report').textContent=String(e.data)});
+fetch('./index.html').then(r=>r.text()).then(html=>{frame.srcdoc=html.replace('<head>',()=>'<head><script>('+isolate.toString()+')()<\/script>').replace('</body>',()=>'<script>('+exercise.toString()+')()<\/script></body>')});
+</script></body></html>

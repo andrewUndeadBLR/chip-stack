@@ -183,7 +183,7 @@
   function nominalTotal(rows){
     return rows.reduce((sum,row)=>sum+row.denom*row.count,0);
   }
-  // Remaining bank chips after the initial identical stacks and optional recorded buy-ins.
+  // Remaining bank chips after the initial stacks and optional recorded buy-ins.
   // Unspecified stock remains unknown, rather than being treated as zero.
   function remainingStock(stock,baseRows,players,entries=[]){
     const limits={};
@@ -191,7 +191,8 @@
       const available=parseStock(stock?.[d]);
       if(available===null)continue;
       if(Number.isNaN(available))return null;
-      const initial=(baseRows.find(row=>row.denom===d)?.count??0)*players;
+      const row=baseRows.find(row=>row.denom===d);
+      const initial=row?.issued??(row?.count??0)*players;
       const added=entries.reduce((sum,e)=>sum+(e.rows.find(row=>row.denom===d)?.count??0),0);
       limits[d]=available-initial-added;
     }
@@ -400,7 +401,7 @@
     const players=base.p+entries.filter(e=>e.kind==='join').length;
     const bank=base.p*base.cents+entries.reduce((s,e)=>s+e.amount,0);
     const issued={};
-    for(const r of base.rows)issued[r.denom]=r.count*base.p;
+    for(const r of base.rows)issued[r.denom]=r.issued??r.count*base.p;
     for(const e of entries)for(const r of e.rows)issued[r.denom]+=r.count;
     return {players,bank,issued};
   }
@@ -414,6 +415,110 @@
     }
     return {ok:true,nominal,chips,cents:Math.round(nominal*base.rate)};
   }
-  const api={issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  // Fallback only. Search two group sizes jointly, from high denominations
+  // down. An omitted denomination doesn't relax the order of the others.
+  function splitStack(denoms,cents,players,stock){
+    const d=[...new Set(denoms)].sort((a,b)=>a-b),n=d.length;
+    const supply=stockLimits(stock,1);
+    if(!supply||!Number.isInteger(players)||players<2||players>30||!Number.isSafeInteger(cents)||cents<1||cents>500000||
+       n<2||d.some(v=>!DENOMINATIONS.includes(v)||supply[v]===0)||!d.some(v=>supply[v]!=null))return {ok:false};
+    const rates=d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES;
+    let best=null,score=Infinity;
+    for(const rate of rates){
+      if(!validRate(d,rate))continue;
+      const units=d.map(v=>unitCents(v,rate));
+      const caps=d.map((v,i)=>supply[v]??players*Math.floor(cents/units[i]));
+      const capacity=[],divisor=[];
+      for(let i=0;i<n;i++){
+        capacity[i]=(capacity[i-1]||0)+caps[i]*units[i];
+        divisor[i]=gcd(divisor[i-1]||0,units[i]);
+      }
+      if(capacity[n-1]<players*cents||cents%divisor[n-1]||units[n-1]>cents)continue;
+      const weight=units.reduce((s,u,i)=>s+u*(n-i),0);
+      const a=Array(n),b=Array(n);
+      for(let q=1;q<=players/2;q++){
+        const p=players-q;
+        if(caps.some(c=>c<q))break;
+        // Bound synchronous work on large or unsatisfiable inventories.
+        let budget=Math.floor(14000/Math.floor(players/2));
+        function visit(i,x,y,loA,loB){
+          if(--budget<0||x*p+y*q>capacity[i]||x%divisor[i]||y%divisor[i])return;
+          const u=units[i];
+          // If only the smaller group can use a scarce colour, reserve it.
+          if(i>0){
+            let ga=0,gb=0,ma=0,mb=0;
+            for(let k=0;k<=i;k++){
+              const ca=Math.floor(caps[k]/p),cb=Math.floor(caps[k]/q);
+              const canA=ca>=loA&&x>=loA*units[k],canB=cb>=loB&&y>=loB*units[k];
+              if(!canA&&!canB)return;
+              if(canA){ga=gcd(ga,units[k]);ma+=ca*units[k]}
+              if(canB){gb=gcd(gb,units[k]);mb+=cb*units[k]}
+            }
+            if(x>ma||y>mb||x%ga||y%gb)return;
+          }
+          if(i===0){
+            a[0]=x/u;b[0]=y/u;
+            if(!x&&!y||x&&a[0]<loA||y&&b[0]<loB||a.every((v,j)=>v===b[j]))return;
+            const groups=[a,b].map((counts,k)=>{
+              const rows=d.map((denom,j)=>({denom,count:counts[j],unitCents:units[j],subtotalCents:counts[j]*units[j]}));
+              return {players:k?q:p,rows,chips:counts.reduce((s,v)=>s+v,0)};
+            });
+            const loss=groups.reduce((s,g)=>s+stackScore(g)+15*g.rows.filter(r=>!r.count).length,0)+
+              Math.abs(groups[0].chips-groups[1].chips)+a.reduce((s,v,j)=>s+Math.abs(v-b[j]),0);
+            if(loss<score){
+              score=loss;
+              const rows=groups[0].rows.map((row,j)=>({...row,issued:a[j]*p+b[j]*q}));
+              best={ok:true,rate,total:cents,rows,groups,chips:groups[0].chips};
+            }
+            return;
+          }
+          // Try quantities near a smooth pyramid first, then fan out.
+          const ideal=Math.round(cents*(n-i)/weight);
+          const maxA=Math.min(Math.floor(x/u),Math.floor(caps[i]/p)),midA=Math.min(maxA,ideal);
+          for(let j=0;j<=2*maxA&&budget>0;j++){
+            const ca=midA+(j%2?-(j+1)/2:j/2);
+            if(--budget<0)return;
+            if(ca<0||ca>maxA||ca&&ca<loA||(x-ca*u)%divisor[i-1])continue;
+            const maxB=Math.min(Math.floor(y/u),Math.floor((caps[i]-p*ca)/q)),midB=Math.min(maxB,ideal);
+            for(let k=0;k<=2*maxB&&budget>0;k++){
+              if(--budget<0)return;
+              const cb=midB+(k%2?-(k+1)/2:k/2);
+              if(cb<0||cb>maxB||cb&&cb<loB||!ca&&!cb)continue;
+              a[i]=ca;b[i]=cb;
+              visit(i-1,x-ca*u,y-cb*u,ca||loA,cb||loB);
+            }
+          }
+        }
+        visit(n-1,cents,cents,1,1);
+      }
+    }
+    return best||{ok:false};
+  }
+  // Both blinds must be payable without change by every starting stack.
+  function blinds(base){
+    if(base.p<2)return null;
+    const stacks=base.groups||[base];
+    const possible=stacks.map(({rows})=>{
+      let values=new Map([[0,0]]);
+      for(const {denom,count} of rows){
+        const previous=[...values];
+        for(const [v,n] of previous)for(let k=1;k<=Math.min(4-n,count);k++){
+          const amount=v+k*denom;
+          if(amount<base.nominal&&n+k<(values.get(amount)??Infinity))values.set(amount,n+k);
+        }
+      }
+      return values;
+    });
+    let best=null,score=Infinity;
+    for(const small of possible[0].keys()){
+      const big=2*small;
+      if(!small||!possible.every(m=>m.has(small)&&m.has(big)))continue;
+      const depth=base.nominal/big;
+      const loss=Math.abs(Math.log(depth/100))+.06*Math.max(...possible.map(m=>m.get(small)+m.get(big)));
+      if(loss<score){score=loss;best={small,big,depth}}
+    }
+    return best;
+  }
+  const api={splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
