@@ -17,6 +17,7 @@ function exercise(){
    q('[data-view="'+v+'"]').click();
  };
  const tap=(id,op)=>q('[data-seat="'+id+'"][data-op="'+op+'"]').click();
+ const center=el=>{const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]};
  const okWidth=()=>check(document.documentElement.scrollWidth<=innerWidth,'Ширина '+innerWidth);
  const value=(id,s)=>get(id).textContent.includes(s);
  const qty=(d,n)=>set(q('[data-return="'+d+'"]'),n);
@@ -29,6 +30,13 @@ function exercise(){
    check(!get('roster').hidden&&get('history').hidden&&get('elapsed').textContent.startsWith('00:00:'),'Запуск и таймер');
    check(getComputedStyle(get('modes')).position==='fixed'&&getComputedStyle(get('game')).position==='sticky','Навигация');
    check(!value('people','Докупки 0'),'Лишние нули');
+   check(document.elementFromPoint(...center(get('end')))===get('end'),'Доступность кнопки завершения');
+   click('end');check(!get('results').hidden&&value('end','Закрыть игру'),'Итоги');
+   click('end');check(get('finish').open&&value('final-bank','не завершён'),'Повторная кнопка');
+   click('cancel-end');check(!get('finish').open&&!get('results').hidden,'Отмена без потери игры');
+   click('resume');check(value('end','Завершить'),'Назад к игре');
+   const buttons=Array.from(q('#people .seat-buttons').children);
+   check(buttons.length===3&&buttons.every(b=>b.offsetTop===buttons[0].offsetTop&&b.clientWidth>=b.scrollWidth),'Три действия');
    mode('history');check(!get('history').hidden&&get('roster').hidden,'Пустая история');mode('roster');
    tap(1,'name');check(document.activeElement===get('person-name'),'Фокус имени');input('person-name','<b>Саша</b>');get('rename').requestSubmit();
    check(value('people','<b>Саша</b>')&&!q('#people b'),'Имя');
@@ -42,6 +50,11 @@ function exercise(){
    check(value('live-bank','40,00'),'Сумма после отмены');
    tap(1,'rebuy');input('rebuy-amount','10');click('record-rebuy');okWidth();
    mode('roster');tap(1,'profile');check(value('person-log','10,00'),'История');click('person-back');
+   const remaining=()=>Array.from(document.querySelectorAll('.distribution-table tbody .stock-remaining'),n=>n.textContent).join();
+   const before=remaining();
+   tap(1,'bust');check(!get('cash').open&&value('departed','-30,00')&&value('live-players','1'),'Вылет с докупкой');
+   check(value('live-bank','50,00')&&remaining()===before&&value('history','Вылет'),'Вылет сохраняет банк и запасы');
+   click('undo-now');check(value('live-players','2')&&q('[data-op="bust"][data-seat="1"]'),'Отмена вылета');
    tap(1,'exit');qty(5,101);check(get('cash-save').disabled,'Лишние');qty(5,-1);check(get('cash-save').disabled,'Отрицательные');
    qty(5,40);qty(10,20);get('paid').checked=true;click('cash-save');
    check(value('live-players','1')&&value('live-bank','30,00')&&value('live-rate','50,00')&&value('departed','Выплачено'),'Выход');
@@ -51,7 +64,7 @@ function exercise(){
    mode('history');undo();check(value('live-bank','30,00')&&!value('people','Оля'),'Отмена входа');
    click('end');tap(2,'final');qty(5,60);qty(10,30);click('cash-save');
    check(value('balance','Баланс сходится')&&get('pay-mode').disabled&&value('payments','30,00')&&!value('payments','Саша'),'Выплата');
-   okWidth();click('finish-review');click('cancel-end');check(value('payments','30,00'),'Отмена завершения');
+   okWidth();click('end');check(get('finish').open&&value('confirm-end','Завершить и очистить'),'Завершение после расчёта');click('cancel-end');click('finish-review');click('cancel-end');check(value('payments','30,00'),'Отмена завершения');
    finish();check(!q('.setup').hidden,'Завершение');
    click('start');mode('count');input('qty-5',40);input('qty-10',20);
    click('end');tap(1,'final');click('copy-stack');click('cash-save');
@@ -68,7 +81,7 @@ function exercise(){
    check(value('live-players','30')&&q('[data-view="join"]').disabled,'Лимит');
    mode('roster');tap(30,'exit');click('busted');check(value('departed','Вылетел')&&value('departed','-20,00'),'Нулевой выход');check(!q('[data-view="join"]').disabled,'Место освободилось');
    undo();check(q('[data-view="join"]').disabled,'Отмена выхода');
-   click('end');finish();
+   click('end');click('end');click('confirm-end');check(!q('.setup').hidden,'Закрытие через шапку');
    input('players',7);input('buyin','20');click('start');mode('roster');tap(2,'rebuy');input('rebuy-amount','10');click('record-rebuy');
    const key='chip-stack-game-v7',saved=JSON.parse(localStorage.getItem(key));
    delete saved.ledger.entries[0].player;saved.revision++;

@@ -19,7 +19,7 @@
   <div class="brand"><div class="brand-icon" aria-hidden="true">♠</div><div><h1>Chip Stack</h1><p>Калькулятор фишек</p></div></div>
 </header>
 <section id="game" class="panel" hidden>
-  <div class="live-top"><span>Игра идёт</span><time id="elapsed" aria-label="Длительность игры"></time><button id="end" class="quiet">Завершить</button></div>
+  <div class="live-top"><span id="game-stage">Игра идёт</span><time id="elapsed" aria-label="Длительность игры"></time><button id="end" type="button" class="quiet">Завершить</button></div>
   <details id="game-info"><summary><span>В игре <strong id="live-players"></strong><span id="all-players"></span></span><span>Банк <strong id="live-bank"></strong></span></summary>
   <div id="live-rate"></div></details>
   <nav id="modes" aria-label="Действия в игре"><button data-view="roster"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 3a4 4 0 1 0 .01 0 M17 4a4 4 0 0 1 0 7.5 M22 21v-2a4 4 0 0 0-3-4"/></svg>Игроки</button>
@@ -121,8 +121,8 @@
   <p id="kit-note" role="status"></p>
   <div id="kit-list"></div>
 </dialog>
-<dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Результаты, имена и история этой партии будут удалены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v9.0.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Результаты, имена и история этой партии будут удалены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
+<footer><span>Расчёт на устройстве · v9.0.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>

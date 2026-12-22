@@ -254,7 +254,10 @@ html:has(.playing){scroll-padding:145px 0 100px}
 .live-top{font-size:14px;font-weight:650;color:var(--green);border-bottom:1px solid var(--line)}
 .live-top>span:before,.state:before{content:'';display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:6px;vertical-align:2px}
 #elapsed{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
-#end{margin-left:auto;color:var(--err);min-height:44px}
+#end{margin-left:auto;color:var(--err);min-height:44px;padding:0 10px;border:1px solid #825c4e;border-radius:12px;touch-action:manipulation}
+#end:active{background:#543730}
+#finish{max-height:90dvh;overflow:auto}
+@media(max-width:360px){#end{padding-inline:6px;font-size:13px}.live-top{gap:5px;font-size:13px}}
 #game-info summary{min-height:46px;list-style:none;cursor:pointer;flex-wrap:wrap;line-height:1.3;font-size:14px;color:var(--muted);padding:6px 18px 6px 0;position:relative}
 #game-info summary::-webkit-details-marker{display:none}
 #game-info summary:after{content:'';position:absolute;right:2px;top:38%;width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
@@ -288,10 +291,13 @@ html:has(.playing){scroll-padding:145px 0 100px}
 .inactive .state{color:var(--err);background:#543730}
 .inactive .paid{color:var(--green);background:#22503e}
 #departed summary{font-size:16px;font-weight:650;cursor:pointer;padding:15px 0}
-#people .seat-buttons{margin-top:12px}
+#people .seat-buttons{margin-top:12px;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px}
 #people .seat-buttons button{min-height:46px;font-size:15px;font-weight:600}
 #people .seat-buttons button:first-child{background:var(--accent);color:var(--bg);border-color:transparent}
-#people .seat-buttons button:last-child{color:var(--text)}
+#people .seat-buttons button{padding-inline:2px}
+#people .seat-buttons button[data-op=exit]{color:var(--text)}
+#people .seat-buttons button[data-op=bust]{color:var(--err);border-color:#825c4e}
+@media(max-width:360px){#people .seat-buttons button{font-size:14px}}
 #people .seat-buttons button:active,#modes button:active,.pencil:active{opacity:.65}
 html:has(.sheet[open]){overflow:hidden}
 .sheet{margin:auto auto 0;width:min(100%,600px);max-width:100%;max-height:90dvh;overscroll-behavior:contain;padding:14px 16px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
@@ -315,7 +321,7 @@ html:has(.sheet[open]){overflow:hidden}
   <div class="brand"><div class="brand-icon" aria-hidden="true">♠</div><div><h1>Chip Stack</h1><p>Калькулятор фишек</p></div></div>
 </header>
 <section id="game" class="panel" hidden>
-  <div class="live-top"><span>Игра идёт</span><time id="elapsed" aria-label="Длительность игры"></time><button id="end" class="quiet">Завершить</button></div>
+  <div class="live-top"><span id="game-stage">Игра идёт</span><time id="elapsed" aria-label="Длительность игры"></time><button id="end" type="button" class="quiet">Завершить</button></div>
   <details id="game-info"><summary><span>В игре <strong id="live-players"></strong><span id="all-players"></span></span><span>Банк <strong id="live-bank"></strong></span></summary>
   <div id="live-rate"></div></details>
   <nav id="modes" aria-label="Действия в игре"><button data-view="roster"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 3a4 4 0 1 0 .01 0 M17 4a4 4 0 0 1 0 7.5 M22 21v-2a4 4 0 0 0-3-4"/></svg>Игроки</button>
@@ -417,8 +423,8 @@ html:has(.sheet[open]){overflow:hidden}
   <p id="kit-note" role="status"></p>
   <div id="kit-list"></div>
 </dialog>
-<dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Результаты, имена и история этой партии будут удалены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v9.0.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Результаты, имена и история этой партии будут удалены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
+<footer><span>Расчёт на устройстве · v9.0.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>
@@ -1674,7 +1680,7 @@ function renderPeople(){
        <div class="badges"><span class="state">${status}</span>${exit?.paid?'<span class="state paid">Выплачено</span>':''}</div>
      </div>
      ${exit?'<div class="seat-details">Внесено '+money(p.bought)+' · '+(exit.paid?'Получено':'Стек')+' '+money(exit.amount)+'</div>':extra?'<div class="seat-details">Взнос '+money(p.initial)+' · Докупки '+money(extra)+'</div>':''}
-     ${exit?'':'<div class="seat-buttons">'+action('rebuy',p.id,'Докупка')+action('exit',p.id,'Выход')+'</div>'}
+     ${exit?'':'<div class="seat-buttons">'+action('rebuy',p.id,'Докупка')+action('exit',p.id,'Выход')+action('bust',p.id,'Вылет')+'</div>'}
    </article>`;
  }
  $('people').innerHTML=active.map(card).join('')+(left.length?'<details id="departed" '+(expanded?'open':'')+'><summary>Вышедшие игроки · '+left.length+'</summary>'+left.map(card).join('')+'</details>':'');
@@ -1686,7 +1692,7 @@ function editPlayer(p,focus){
  $('person-title').textContent='Игрок №'+p.id;
  $('person-name').value=p.name;
  $('person-log').innerHTML='<div class="settle-row">Взнос<strong>'+money(p.initial)+'</strong></div>'+
- p.history.map(e=>'<div class="settle-row"><span>'+(e.kind==='exit'?'Выход':'Докупка')+'<br><small>'+e.rows.map(r=>r.count+'×'+r.denom).join(' · ')+'</small></span><strong>'+money(e.amount)+'</strong></div>').join('');
+ p.history.map(e=>'<div class="settle-row"><span>'+(e.kind==='exit'?(e.amount?'Выход':'Вылет'):'Докупка')+'<br><small>'+e.rows.map(r=>r.count+'×'+r.denom).join(' · ')+'</small></span><strong>'+money(e.amount)+'</strong></div>').join('');
  $('person-dialog').showModal();
  if(focus){$('person-name').focus();$('person-name').select()}
 }
@@ -1725,10 +1731,10 @@ function cashPreview(){
 $('cash-fields').oninput=cashPreview;
 $('cash-back').onclick=()=>$('cash').close();
 $('copy-stack').onclick=()=>fillCash(counts);
-function recordCash(zero){
+function recordCash(zero,id=cashId,exit=early){
  const data=zero?{values:{},amount:0}:cashPreview();
  if(!data||(!zero&&!data.amount))return;
- const id=cashId,exit=early,paid=exit&&data.amount>0&&$('paid').checked;
+ const paid=exit&&data.amount>0&&$('paid').checked;
  changeGame(()=>{
    const p=seats()[id-1];if(!p||p.exit)return;
    if(exit){
@@ -1738,8 +1744,8 @@ function recordCash(zero){
    }else{
      ledger.finals??={};ledger.finals[id]=data.values;
    }
-   writeGame();$('cash').close();redraw();
-   notify(exit?p.name+' вышел · '+money(data.amount):'');
+   writeGame();if($('cash').open)$('cash').close();redraw();
+   notify(exit?p.name+(zero?' · Вылет · 0 ₾':' вышел · '+money(data.amount)):'',exit&&zero);
  });
 }
 $('cash-save').onclick=()=>recordCash(false);
@@ -1751,6 +1757,7 @@ function seatClick(e){
  const op=btn.dataset.op;
  if(op==='name'||op==='profile')return editPlayer(p,op==='name');
  if(p.exit)return;
+ if(op==='bust')return recordCash(true,p.id,true);
  if(op==='rebuy'){
    openBuy('rebuy',p);
  }else openCash(p,op==='exit');
@@ -1802,7 +1809,7 @@ function renderLedger(){
     entries.map(e=>{
       const who=e.kind==='join'?++seat:e.player;
       const name=persons[who-1]?titleOf(persons[who-1]):'Не указан';
-      return '<div class="ledger-item"><strong>'+name+' · '+(e.kind==='exit'?'Выход ':e.kind==='join'?'Вход +':'Докупка +')+money(e.amount)+'</strong><span>'+number(M.nominalTotal(e.rows))+' ном. · '+e.rows.map(r=>r.count+'×'+r.denom).join(', ')+'</span></div>';
+      return '<div class="ledger-item"><strong>'+name+' · '+(e.kind==='exit'?(e.amount?'Выход ':'Вылет '):e.kind==='join'?'Вход +':'Докупка +')+money(e.amount)+'</strong><span>'+number(M.nominalTotal(e.rows))+' ном. · '+e.rows.map(r=>r.count+'×'+r.denom).join(', ')+'</span></div>';
     }).join('')+
     (playing?'':'<div class="game-bank"><div>Банк с докупками<br><span class="muted small">'+number(currentBase.nominal*currentBase.p+totalNominal)+' суммарный номинал</span></div><strong>'+money(currentBase.cents*currentBase.p+sum)+'</strong></div>')+
     '<div class="ledger-actions"><button type="button" data-ledger="undo">Отменить последнюю</button>'+(playing?'':'<button type="button" data-ledger="clear">Очистить учёт</button>')+'</div></div>';
@@ -2038,6 +2045,10 @@ function showView(next,restore=false){
  if(!playing)return;
  closeBuy();$('game-info').open=false;
  view=next;notify('');
+ const reviewing=view==='results';
+ $('game-stage').textContent=reviewing?'Итоги':'Игра идёт';
+ $('end').textContent=reviewing?'Закрыть игру':'Завершить';
+ $('end').setAttribute('aria-controls',reviewing?'finish':'results');
  $('roster').hidden=view!=='roster';$('results').hidden=view!=='results';
  deal.hidden=view!=='deal';$('counter').hidden=view!=='count';
  for(const button of $('modes').children)button.setAttribute('aria-pressed',String(button.dataset.view===view));
@@ -2068,11 +2079,18 @@ $('start').onclick=()=>{
 $('modes').onclick=e=>{const next=e.target.closest('button')?.dataset.view;if(next==='add')$('add-menu').showModal();else if(next)showView(next)};
 $('count-fields').oninput=e=>{if(e.target.dataset.qty){counts[e.target.dataset.qty]=e.target.value;renderCount();saveTab()}};
 $('clear-count').onclick=()=>{counts={};for(const el of $('count-fields').querySelectorAll('input'))el.value='';renderCount();saveTab()};
-$('end').onclick=()=>{showView('results')};
-$('finish-review').onclick=()=>{
+$('end').onclick=()=>{
+ if(view==='results')requestFinish();
+ else showView('results');
+};
+$('finish-review').onclick=requestFinish;
+function requestFinish(){
+ if(!playing||view!=='results'||$('finish').open)return;
  const t=M.gameTotals(currentBase,ledgerEntries());
  $('final-bank').textContent='Игроков '+t.players+' · Всего внесено '+money(t.bank);
- if(!M.settlement(currentBase,ledger).ok)$('final-bank').textContent+=' · Расчёт не завершён.';
+ const balanced=M.settlement(currentBase,ledger).ok;
+ if(!balanced)$('final-bank').textContent+=' · Расчёт не завершён.';
+ $('confirm-end').textContent=balanced?'Завершить и очистить':'Завершить без расчёта';
  $('finish').showModal();
 };
 $('cancel-end').onclick=()=>$('finish').close();
