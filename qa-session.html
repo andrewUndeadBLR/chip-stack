@@ -67,7 +67,7 @@ function exercise(){
    check(value('live-bank','50,00')&&value('people','Оля'),'Вход после возврата');
    mode('history');undo();check(value('live-bank','30,00')&&!value('people','Оля'),'Отмена входа');
    click('end');tap(2,'final');qty(5,60);qty(10,30);click('cash-save');
-   check(value('balance','Баланс сходится')&&get('pay-mode').disabled&&value('payments','30,00')&&!value('payments','Саша'),'Выплата');
+   check(value('balance','Баланс сходится')&&!get('pay-mode')&&value('payments','30,00')&&!value('payments','Саша'),'Выплата');
    okWidth();click('end');check(get('finish').open&&value('confirm-end','Завершить и очистить'),'Завершение после расчёта');click('cancel-end');click('finish-review');click('cancel-end');check(value('payments','30,00'),'Отмена завершения');
    finish();check(!q('.setup').hidden,'Завершение');
    click('start');mode('count');input('qty-5',40);input('qty-10',20);
@@ -78,14 +78,12 @@ function exercise(){
    tap(2,'final');click('busted');check(value('balance','Не хватает'),'Нехватка');
    tap(1,'final');qty(5,80);qty(10,40);click('cash-save');
    check(value('payments','40,00'),'Банк');
-   set(get('pay-mode'),'net','change');
-   check(value('payments','Игрок 2 → Игрок 1')&&value('payments','20,00'),'Взаиморасчёты');
+   check(!get('pay-mode')&&value('payments','Игрок 1')&&!value('payments','Игрок 2'),'Только выплаты из банка');
    okWidth();finish();
    click('start');tap(1,'bust');click('end');
    check(value('winner-result','Игрок 2')&&value('payments','40,00')&&!q('[data-op="final"]'),'Автостек победителя');
-   check(!get('payout-options').open&&get('skip-stacks').hidden,'Свёрнутый способ выплат');
-   get('payout-options').open=true;set(get('pay-mode'),'net','change');
-   check(value('payments','20,00')&&value('winner-result','+20,00'),'Переводы победителю');
+   check(!get('payout-options')&&get('skip-stacks').hidden,'Без выбора выплат');
+   check(value('payments','40,00')&&value('winner-result','+20,00'),'Выплата и чистая прибыль');
    finish();
    click('start');click('end');click('quick-finish');click('confirm-end');check(!q('.setup').hidden,'Закрытие без стеков');
    input('players',29);input('stock-5','');input('stock-10','');click('start');mode('join');click('record-rebuy');

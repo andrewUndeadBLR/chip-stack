@@ -201,7 +201,7 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .session-field,.seat-dialog .session-field{display:block;width:100%;min-width:0;min-height:46px;margin:7px 0;padding:9px 12px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:16px}
 .session-field:focus{outline:2px solid var(--accent)}
 .seat-dialog{width:430px;padding:18px;max-height:88dvh;overflow:auto}
-.seat-dialog h2,.seat-card,.settle-row,#person-log,#pay-info,#unassigned{overflow-wrap:anywhere}
+.seat-dialog h2,.seat-card,.settle-row,#person-log,#unassigned{overflow-wrap:anywhere}
 .seat-dialog h2{min-width:0;font-size:18px}
 .seat-dialog .quiet{flex-shrink:0}
 .seat-card{padding:13px 0;border-bottom:1px solid var(--line)}
@@ -301,7 +301,5 @@ html:has(.sheet[open]){overflow:hidden}
 .champion{margin:14px 0;padding:14px;border:1px solid #917d50;border-radius:14px;background:#263e2d;overflow-wrap:anywhere}
 .champion strong{display:block;font-size:18px;color:var(--accent);margin-bottom:4px}
 .champion div{color:var(--green);font-variant-numeric:tabular-nums}
-#payout-options{margin:14px 0;border-block:1px solid var(--line)}
-#payout-options summary{cursor:pointer;padding:13px 0;color:var(--accent)}
 #skip-stacks{margin:12px 0 18px}
 #skip-stacks button{margin-top:0}

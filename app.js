@@ -210,7 +210,6 @@ const escapeName=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const seats=()=>M.accounts(currentBase,ledger).people;
 const titleOf=p=>escapeName(p.name)+(p.name==='Игрок '+p.id?'':' · №'+p.id);
 const signed=c=>(c>0?'+':'')+money(c);
-const selectedName=(people,i)=>i?titleOf(people[i-1]):'Банк';
 const optionList=people=>people.map(p=>'<option value="'+p.id+'">'+titleOf(p)+'</option>').join('');
 const action=(name,id,label)=>'<button data-seat="'+id+'" data-op="'+name+'">'+label+'</button>';
 function redraw(){
@@ -336,10 +335,6 @@ function renderResults(){
  const r=M.settlement(currentBase,ledger);
  winnerPanel('winner-result',r);
  $('skip-stacks').hidden=r.ok;
- $('payout-label').textContent=r.mode==='bank'?'Выплаты из банка':'Переводы между игроками';
- $('payout-options').hidden=!r.ok&&!r.paid&&r.mode==='bank';
- $('pay-mode').value=r.mode;$('pay-mode').disabled=r.paid>0;
- $('pay-info').textContent=r.mode==='bank'?'Выплати стоимость оставшихся стеков из банка.'+(r.paid?' Уже выплачено '+money(r.paid)+'. Режим зафиксирован.':''):'Используй, только если взносы и выплаты ещё не передавали. Игроки переводят разницу напрямую.';
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
  $('scores').innerHTML=r.people.map(p=>'<div class="seat-card"><div class="seat-row"><b>'+titleOf(p)+'</b><strong class="'+(p.net<0?'negative':'positive')+'">'+(p.net==null||r.unassigned.length?'—':signed(p.net))+'</strong></div>'+
  '<div class="seat-details">Внесено '+money(p.bought)+' · Стек '+(p.value==null?'—':money(p.value))+'</div>'+
@@ -348,15 +343,12 @@ function renderResults(){
  $('balance').innerHTML='Всего внесено '+money(r.bank)+' · Учтено '+money(r.returned)+'<br>'+
  (r.ok?'<b class="positive">✓ Баланс сходится</b>':r.pending?'Осталось ввести стеков · '+r.pending:
  '<span class="negative">'+(r.gap?(r.gap>0?'Не хватает ':'Сверх банка ')+money(Math.abs(r.gap))+'<br>':'')+delta+(r.unassigned.length?' Уточни получателей докупок.':'')+'</span>');
- $('payments').innerHTML=!r.ok?'':'<h3>'+(r.mode==='bank'?'Выплаты из банка':'Кто кому переводит')+'</h3>'+
- (r.transfers.map(t=>'<div class="settle-row"><span>'+selectedName(r.people,t.from)+' → '+selectedName(r.people,t.to)+'</span><strong>'+money(t.amount)+'</strong></div>').join('')||'Все рассчитались.');
+ // Old sessions without a shared bank retain personal net results only.
+ $('payments').innerHTML=!r.ok||r.mode!=='bank'?'':'<h3>К выплате из банка</h3>'+
+ (r.transfers.map(t=>'<div class="settle-row"><span>'+titleOf(r.people[t.to-1])+'</span><strong>'+money(t.amount)+'</strong></div>').join('')||'Все рассчитались.');
  $('finish-review').hidden=!r.ok;
  $('finish-review').textContent=r.ok?'Закрыть игру':'Завершить без расчёта';
 }
-$('pay-mode').onchange=()=>{
- const mode=$('pay-mode').value;
- changeGame(()=>{ledger.mode=mode;writeGame();renderResults()});
-};
 $('unassigned').onclick=e=>{
  const btn=e.target.closest('[data-assign]');if(!btn)return;
  const id=Number(btn.previousElementSibling.value),index=Number(btn.dataset.assign);
@@ -672,7 +664,7 @@ $('confirm-end').onclick=()=>{
  changeGame(()=>{
    localStorage.removeItem(sessionKey);snapshot=null;gameId='';revision=0;
    try{sessionStorage.removeItem(tabKey)}catch{}
-   clearInterval(clock);notify('');$('payout-options').open=false;document.body.classList.remove('playing');$('game-info').open=false;
+   clearInterval(clock);notify('');document.body.classList.remove('playing');$('game-info').open=false;
    playing=false;view='deal';counts={};ledger={key:null,entries:[]};saveLedger();
    $('results').hidden=true;$('roster').hidden=true;$('new-name').value='';$('recipient').replaceChildren();
    setup.hidden=false;setup.inert=false;$('game').hidden=true;$('counter').hidden=true;
