@@ -78,6 +78,12 @@
     <div class="field"><label for="buyin">Взнос на игрока</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
     <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div></div>
   </div>
+  <details id="custom-entries" class="inventory">
+    <summary><span>Индивидуальные взносы</span><span id="entry-count" class="inventory-summary"></span></summary>
+    <p class="muted small">Укажи сумму только у тех, кто вносит больше или меньше. Пустое поле означает общий взнос.</p>
+    <div id="entry-fields"></div>
+    <button id="entry-clear" class="quiet" type="button" hidden>Вернуть всем стандартный взнос</button>
+  </details>
   <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери все номиналы, которые будут использоваться.</p><div id="denoms"><div id="main-denoms" class="chips"></div><details id="extra-denoms" class="extra-denoms"><summary><span>Дополнительные номиналы</span><span id="extra-summary" class="inventory-summary"></span></summary><div id="extra-chips" class="chips"></div></details></div></fieldset>
   <details class="inventory" open>
     <summary><span>Мой набор фишек</span><span id="inventory-summary" class="inventory-summary"></span></summary>
@@ -90,6 +96,7 @@
 <section class="panel result" aria-labelledby="result-title" aria-live="polite">
   <div class="section-head"><h2 id="result-title">Распределение</h2><span id="status" class="status"></span></div>
   <p id="rate-help" class="rate-note"></p>
+  <div id="bundle-list" hidden></div>
   <div id="summary" class="nominal-line"><span>Номинал стека игрока</span><strong id="nominal-stack">—</strong></div>
   <p id="blinds"></p>
   <div id="output"></div>
@@ -125,7 +132,7 @@
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Результаты, имена и история этой партии будут удалены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v9.1.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v9.2.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>

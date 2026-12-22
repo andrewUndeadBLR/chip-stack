@@ -303,3 +303,18 @@ html:has(.sheet[open]){overflow:hidden}
 .champion div{color:var(--green);font-variant-numeric:tabular-nums}
 #skip-stacks{margin:12px 0 18px}
 #skip-stacks button{margin-top:0}
+
+/* Individual starting amounts */
+#custom-entries{margin:0 0 18px}
+#custom-entries summary{gap:6px;min-height:26px;cursor:pointer}
+#entry-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:9px 16px}
+#entry-fields label{display:grid;grid-template-columns:1fr minmax(0,1.3fr);align-items:center;gap:8px;font-size:15px;font-weight:600}
+#entry-fields .money-input{min-height:44px}
+#entry-fields input{font-size:17px}
+#entry-fields input::placeholder{color:var(--muted);font-weight:400}
+#entry-fields .money-input:has([aria-invalid=true]){border-color:var(--err)}
+#entry-clear{min-height:44px}
+.bundle-picks{display:flex;flex-wrap:wrap;gap:8px}
+.bundle-picks button{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;font-size:14px;font-weight:600;background:var(--surface)}
+.bundle-picks button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+#bundle-list p{margin:10px 0;overflow-wrap:anywhere}

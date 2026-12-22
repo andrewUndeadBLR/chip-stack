@@ -125,3 +125,57 @@ test('solo start, cashouts and unassigned rebuys do not award an automatic win',
    const r=play({},entries);assert.equal(r.winner,null);assert.deepEqual(r.transfers,[]);
  }
 });
+function mixed(buyins,stock={}){
+ const r=M.mixedStacks([5,10,20,25],buyins,2000,stock);
+ assert.ok(r.ok);
+ return {...r,p:buyins.length,buyins,cents:2000,nominal:r.bundles[0].nominal};
+}
+test('six full stacks and a half buy-in share a rate, conserve stock and settle for the short player',()=>{
+ const stock={5:100,10:80,20:60,25:50};
+ const b=mixed([2000,2000,2000,2000,2000,2000,1000],stock);
+ assert.equal(M.gameTotals(b,[]).bank,13000);
+ assert.equal(b.bundles.length,2);
+ for(const g of b.bundles){
+   assert.equal(g.rows.reduce((s,r)=>s+r.subtotalCents,0),g.cents);
+   assert.equal(g.nominal*b.rate,g.cents);
+   assert.ok(g.rows.every((r,i)=>!i||r.count<=g.rows[i-1].count));
+ }
+ const left=M.remainingStock(stock,b.rows,b.p);
+ b.rows.forEach((r,i)=>assert.equal(stock[r.denom]-left[r.denom],b.bundles[0].rows[i].count*6+b.bundles[1].rows[i].count));
+ const entries=[1,2,3,4,5,6].map(id=>event('exit',id,0));
+ const a=M.settlement(JSON.parse(JSON.stringify(b)),{entries});
+ assert.equal(a.winner,7);assert.equal(a.people[6].net,12000);assert.equal(a.transfers[0].amount,13000);
+});
+test('custom initial amounts, join, rebuy, paid exit and undo',()=>{
+ const b=mixed([1000,2000,3500]),entries=[];
+ const add=(kind,player,amount)=>{
+   const r=M.issue(b.rows,amount,b.rate,{});assert.ok(r.ok);
+   entries.push({kind,player,amount,rows:r.rows});
+ };
+ add('join',null,1500);add('rebuy',1,1000);
+ assert.deepEqual(M.accounts(b,{entries}).people.map(p=>p.bought),[2000,2000,3500,1500]);
+ assert.equal(M.gameTotals(b,entries).bank,9000);
+ entries.pop();
+ const first=b.bundles.find(g=>g.cents===1000);
+ entries.push({kind:'exit',player:1,amount:1000,paid:true,rows:first.rows});
+ const finals={2:M.gameTotals(b,entries).issued,3:{},4:{}};
+ const r=M.settlement(b,{entries,finals});
+ assert.ok(r.ok);assert.equal(r.people[0].net,0);assert.equal(r.winner,null);
+ assert.deepEqual(r.transfers,[{from:0,to:2,amount:7000}]);
+});
+test('mixed entries reject invalid and unreachable money, and exhausted stock',()=>{
+ for(const v of [0,-1,500001,NaN,1,0.1])assert.equal(M.mixedStacks([5,10],[2000,v],2000).ok,false);
+ assert.equal(M.mixedStacks([5,10],[2000,1000],2000,{5:1,10:0}).ok,false);
+});
+test('many seats including decimal and repeated amounts have exact chip values',()=>{
+ for(const amounts of [[1050,2000,3525,1050],[10,2000],Array.from({length:30},(_,i)=>[1000,1500,2500][i%3])]){
+  const b=mixed(amounts);
+  const finals={};
+  for(const g of b.bundles)for(const id of g.ids){
+    finals[id]=Object.fromEntries(g.rows.map(r=>[r.denom,r.count]));
+    assert.equal(M.stackValue(b,[],finals[id]).cents,amounts[id-1]);
+  }
+  const r=M.settlement(b,{entries:[],finals});
+  assert.ok(r.ok);assert.ok(r.people.every(p=>p.net===0));
+ }
+});

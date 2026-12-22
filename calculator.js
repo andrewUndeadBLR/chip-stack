@@ -397,9 +397,57 @@
     if(left!==0||total!==amountCents||chips!==prev[target])throw new Error('Invalid exact change total');
     return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows),pyramid:'exact',omitted:d.filter(v=>!rows.some(r=>r.denom===v))};
   }
+  // All seats share a rate. Reserve actual chips after each group of equal entries.
+  function mixedStacks(denoms,buyins,standard,stock={}){
+    const d=[...new Set(denoms)].sort((a,b)=>a-b),supply=stockLimits(stock,1);
+    if(!supply||!d.length||!d.every(v=>DENOMINATIONS.includes(v))||!buyins.length||buyins.length>30||
+       !buyins.every(v=>Number.isSafeInteger(v)&&v>=1&&v<=500000))return {ok:false};
+    const groups=[...new Set(buyins)].map(cents=>({
+      cents,ids:buyins.flatMap((v,i)=>v===cents?[i+1]:[])
+    })).sort((a,b)=>Number(b.cents===standard)-Number(a.cents===standard)||b.ids.length-a.ids.length||b.cents-a.cents);
+    const rates=(d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES).filter(rate=>
+      validRate(d,rate)&&buyins.every(c=>c%d.map(v=>unitCents(v,rate)).reduce(gcd)===0));
+    const orders=[groups];
+    if(d.some(v=>supply[v]!=null))orders.push([...groups].reverse());
+    const bank=buyins.reduce((s,x)=>s+x,0);
+    let best=null,loss=Infinity;
+    for(const fallback of [false,true]){
+      for(const rate of rates){
+        const capacity=d.reduce((s,v)=>s+(supply[v]??Infinity)*unitCents(v,rate),0);
+        if(capacity<bank)continue;
+        for(const order of orders){
+          const left={...supply},deals=new Map();
+          let score=0;
+          for(const group of order){
+            const {ids,cents}=group,n=ids.length,limits=stockLimits(left,n);
+            let r=solve(d,cents,rate,{limits,strict:true});
+            if(!r.ok)r=solve(d,cents,rate,{limits,strict:false});
+            if(!r.ok&&fallback){
+              // Small buy-ins may need only a subset of the available denominations.
+              for(let k=d.length-1;k>0&&!r.ok;k--)r=solve(d.slice(0,k),cents,rate,{limits,strict:false});
+              if(!r.ok)r=solveExactChange(d,cents,rate,limits);
+            }
+            if(!r.ok||r.total!==cents)break;
+            const rows=d.map(denom=>r.rows.find(x=>x.denom===denom)||
+              {denom,count:0,unitCents:unitCents(denom,rate),subtotalCents:0});
+            for(const row of rows)if(left[row.denom]!=null)left[row.denom]-=n*row.count;
+            score+=n*(stackScore(r)+(r.strict===false?10:0)+(d.length-r.rows.length)*15+(r.pyramid==='exact'?80:0));
+            deals.set(cents,{cents,ids,rows,chips:r.chips,nominal:nominalTotal(rows)});
+          }
+          if(deals.size!==groups.length||score>=loss)continue;
+          const bundles=groups.map(g=>deals.get(g.cents));
+          const rows=bundles[0].rows.map((row,i)=>({...row,issued:bundles.reduce((s,g)=>s+g.ids.length*g.rows[i].count,0)}));
+          if(rows.some(r=>r.issued>(supply[r.denom]??Infinity)))continue;
+          loss=score;best={ok:true,rate,bundles,rows,chips:bundles[0].chips};
+        }
+      }
+      if(best)return best;
+    }
+    return {ok:false};
+  }
   function gameTotals(base,entries){
     const players=base.p+entries.reduce((n,e)=>n+(e.kind==='join'?1:e.kind==='exit'?-1:0),0);
-    const bank=base.p*base.cents+entries.reduce((s,e)=>s+(e.kind==='exit'?0:e.amount),0);
+    const bank=(base.buyins?.reduce((s,n)=>s+n,0)??base.p*base.cents)+entries.reduce((s,e)=>s+(e.kind==='exit'?0:e.amount),0);
     const issued={};
     for(const r of base.rows)issued[r.denom]=r.issued??r.count*base.p;
     for(const e of entries)for(const r of e.rows)issued[r.denom]+=(e.kind==='exit'?-1:1)*r.count;
@@ -497,14 +545,15 @@
   // Both blinds must be payable without change by every starting stack.
   function blinds(base){
     if(base.p<2)return null;
-    const stacks=base.groups||[base];
+    const stacks=base.bundles||base.groups||[base];
+    const nominal=base.bundles?Math.min(...stacks.map(g=>g.nominal)):base.nominal;
     const possible=stacks.map(({rows})=>{
       let values=new Map([[0,0]]);
       for(const {denom,count} of rows){
         const previous=[...values];
         for(const [v,n] of previous)for(let k=1;k<=Math.min(4-n,count);k++){
           const amount=v+k*denom;
-          if(amount<base.nominal&&n+k<(values.get(amount)??Infinity))values.set(amount,n+k);
+          if(amount<nominal&&n+k<(values.get(amount)??Infinity))values.set(amount,n+k);
         }
       }
       return values;
@@ -513,7 +562,7 @@
     for(const small of possible[0].keys()){
       const big=2*small;
       if(!small||!possible.every(m=>m.has(small)&&m.has(big)))continue;
-      const depth=base.nominal/big;
+      const depth=nominal/big;
       const loss=Math.abs(Math.log(depth/100))+.06*Math.max(...possible.map(m=>m.get(small)+m.get(big)));
       if(loss<score){score=loss;best={small,big,depth}}
     }
@@ -526,7 +575,7 @@
       const id=people.length+1;
       people.push({id,name:ledger.names?.[id]||'Игрок '+id,initial:amount,bought:amount,history:[],exit:null});
     }
-    for(let i=0;i<base.p;i++)seat(base.cents);
+    for(let i=0;i<base.p;i++)seat(base.buyins?.[i]??base.cents);
     ledger.entries.forEach((e,index)=>{
       if(e.kind==='join'){seat(e.amount);return}
       const person=people[e.player-1];
@@ -584,6 +633,6 @@
     }
     return {people,unassigned,paid,mode,pending,returned,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
-  const api={accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
