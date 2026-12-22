@@ -1,0 +1,102 @@
+const test=require('node:test'),assert=require('node:assert/strict'),M=require('./calculator');
+const base={p:2,cents:20,rate:1,rows:[{denom:5,count:2},{denom:10,count:1}]};
+const play=(finals,entries=[],mode='net')=>M.settlement(base,{finals,entries,mode});
+const event=(kind,player,n,paid=false)=>({kind,player,amount:n*5,paid,rows:n?[{denom:5,count:n}]:[]});
+const all={5:4,10:2};
+test('direct payments and cash bank are mutually exclusive',()=>{
+ const scores={1:all,2:{}};
+ assert.deepEqual(play(scores).transfers,[{from:2,to:1,amount:20}]);
+ assert.deepEqual(play(scores,[],'bank').transfers,[{from:0,to:1,amount:40}]);
+ assert.deepEqual(play({1:{5:2,10:1},2:{5:2,10:1}}).transfers,[]);
+});
+test('incomplete or invalid stacks never generate payments',()=>{
+ for(const count of [-1,1.2,'1e0','-0',5,'oops']){
+   const r=play({1:all,2:{5:count}});
+   assert.ok(!r.ok);assert.equal(r.transfers.length,0);
+ }
+ assert.equal(play({1:all}).pending,1);
+ assert.ok(play({1:all,2:{}}).ok);
+});
+test('equal monetary totals with incorrect physical denominations are blocked',()=>{
+ const result=play({1:{5:3,10:1},2:{5:3}});
+ assert.equal(result.gap,0);assert.deepEqual(result.diff,{5:-2,10:1});assert.ok(!result.ok);
+ assert.deepEqual(result.transfers,[]);
+});
+test('shortage and excess are reported separately',()=>{
+ assert.equal(play({1:{5:3,10:2},2:{}}).gap,5);
+ assert.equal(play({1:all,2:{5:3}}).gap,-15);
+});
+test('paid early exit can never receive another transfer',()=>{
+ const r=play({2:{5:2,10:2}},[event('exit',1,2,true)]);
+ assert.equal(r.paid,10);assert.equal(r.mode,'bank');assert.equal(r.bank,40);
+ assert.deepEqual(r.transfers,[{from:0,to:2,amount:30}]);
+});
+test('unpaid early exit participates in final settlements',()=>{
+ const e=[event('exit',1,2)];
+ assert.deepEqual(play({2:{5:2,10:2}},e).transfers,[{from:1,to:2,amount:10}]);
+ assert.equal(play({2:{5:2,10:2}},e,'bank').transfers.length,2);
+});
+test('redeal returned chips and undo with idempotent replay',()=>{
+ const s={5:4,10:2},entries=[event('exit',1,3,true)];
+ assert.deepEqual(M.remainingStock(s,base.rows,2,entries),{5:3,10:0});
+ entries.push(event('join',null,2),event('rebuy',3,1));
+ assert.deepEqual(M.remainingStock(s,base.rows,2,entries),{5:0,10:0});
+ assert.deepEqual(M.gameTotals(base,entries),{bank:55,players:2,issued:all});
+ const finals={2:all,3:{}};
+ assert.equal(play(finals,entries).people[2].bought,15);
+ assert.deepEqual(play(finals,entries),play(finals,JSON.parse(JSON.stringify(entries))));
+ entries.pop();entries.pop();entries.pop();
+ assert.deepEqual(M.gameTotals(base,entries),{players:2,bank:40,issued:all});
+});
+test('unknown old rebuys block settlement until assigned',()=>{
+ const entries=[event('rebuy',undefined,1)],finals={1:all,2:{5:1}};
+ assert.equal(play(finals,entries).unassigned.length,1);
+ assert.equal(play(finals,entries).transfers.length,0);
+ entries[0].player=2;assert.ok(play(finals,entries).ok);
+});
+test('a player cannot receive a rebuy after exit',()=>{
+ const r=play({2:{5:5,10:2}},[event('exit',1,0),event('rebuy',1,1)]);
+ assert.ok(!r.ok);
+});
+test('one player, all exited, split stacks, fractional rates',()=>{
+ const r=M.settlement({...base,p:1},{entries:[{kind:'exit',player:1,paid:true,amount:20,rows:base.rows}]});
+ assert.ok(r.ok);assert.deepEqual(r.transfers,[]);
+ const b={...M.splitStack([5,10],20,3,{5:10,10:2}),p:3,cents:20};
+ assert.ok(M.settlement(b,{entries:[],finals:{1:{5:8,10:2},2:{},3:{}}}).ok);
+ assert.ok(M.settlement({p:2,cents:1,rate:.0001,rows:[{denom:10000,count:1}]},{entries:[],finals:{1:{10000:2},2:{}}}).ok);
+});
+test('10,000 deterministic games preserve chip stocks, personal balances and transfers',()=>{
+ let seed=594;
+ const rnd=n=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)%n);
+ for(let k=0;k<10000;k++){
+   const p=2+rnd(28),b={...base,p},entries=[],costs=Array(p).fill(20);
+   const mode=k%2?'bank':'net';
+   let count=p*2,paid=0;
+   for(let j=0;j<k%9;j++){
+     const n=1+rnd(8),player=1+rnd(p);
+     entries.push(event('rebuy',player,n));count+=n;costs[player-1]+=5*n;
+   }
+   if(k%3===0){entries.push(event('join',null,2));count+=2;costs.push(10)}
+   const early=k%4!==0,n=early?rnd(count+1):0;
+   if(early){if(mode==='bank'&&k%3)paid=n*5;entries.push(event('exit',1,n,paid>0));count-=n}
+   const finals={},expected=Array(costs.length).fill(0);
+   if(early)expected[0]=n*5;
+   let tens=p;
+   for(let i=early?1:0;i<costs.length;i++){
+     const last=i===costs.length-1,f=last?count:rnd(count+1),t=last?tens:rnd(tens+1);
+     finals[i+1]={5:f,10:t};count-=f;tens-=t;expected[i]=f*5+t*10;
+   }
+   const r=M.settlement(b,{entries,mode,finals,names:{1:'А',2:'А'}});
+   assert.ok(r.ok);assert.equal(r.paid,paid);
+   const cash=Array(costs.length).fill(0);
+   for(const t of r.transfers){
+     assert.ok(Number.isSafeInteger(t.amount)&&t.amount>0&&t.from!==t.to);
+     if(t.from)cash[t.from-1]-=t.amount;
+     cash[t.to-1]+=t.amount;
+   }
+   for(let i=0;i<costs.length;i++){
+     assert.equal(r.people[i].net,expected[i]-costs[i]);
+     assert.equal(cash[i],expected[i]-(mode==='net'?costs[i]:i===0?paid:0));
+   }
+ }
+});

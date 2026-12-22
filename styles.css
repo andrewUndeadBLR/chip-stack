@@ -204,3 +204,41 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .kit-tools{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}
 .kit-tools .scan-action{gap:6px;font-size:14px;padding:6px}
 @media(max-width:420px){.kit-tools{grid-template-columns:1fr;gap:0}.kit-tools #scan-open{margin-top:0}}
+#game #modes{grid-template-columns:repeat(6,minmax(0,1fr))}
+#modes button{grid-column:span 2;padding:4px;font-size:14px}
+#modes button:nth-child(n+4){grid-column:span 3}
+.field-label{display:block;font-size:14px;font-weight:650;margin:14px 0 6px}
+.session-field,.seat-dialog .session-field{display:block;width:100%;min-width:0;min-height:46px;margin:7px 0;padding:9px 12px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:16px}
+.session-field:focus{outline:2px solid var(--accent)}
+.seat-dialog{width:430px;padding:18px;max-height:88dvh;overflow:auto}
+.seat-dialog h2,.seat-card,.settle-row,#person-log,#pay-info,#unassigned{overflow-wrap:anywhere}
+.seat-dialog h2{min-width:0;font-size:18px}
+.seat-dialog .quiet{flex-shrink:0}
+.seat-card{padding:13px 0;border-bottom:1px solid var(--line)}
+.seat-card:last-child{border:0}
+.seat-row,.settle-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.seat-row>:first-child,.settle-row>:first-child{min-width:0}
+.seat-row strong,.settle-row strong{white-space:nowrap;font-size:15px}
+.seat-row .quiet{padding:4px 0;text-align:left;font-size:16px;font-weight:700;overflow-wrap:anywhere}
+.seat-details{margin:4px 0;color:var(--muted);font-size:13px;line-height:1.6}
+.seat-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.seat-buttons button,#unassigned button{flex:1;min-height:42px;padding:7px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--accent);font-size:14px}
+.seat-buttons button:last-child:not(:first-child){color:var(--muted)}
+.settle-row{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+#balance{border-radius:12px;padding:13px;margin:14px 0;background:var(--surface);font-size:14px;line-height:1.7}
+#payments h3{margin:12px 0 6px;font-size:17px}
+#cash-fields label{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+#cash-fields .chip{width:38px;height:38px;font-size:11px}
+#cash-sum{color:var(--accent);font-weight:700;font-size:17px}
+#paid-label{font-size:14px}
+#paid{accent-color:var(--accent);width:18px;height:18px;vertical-align:middle}
+#busted,#resume{width:100%;min-height:44px;margin-top:6px}
+.positive{color:var(--green)}
+.negative,#unassigned{color:var(--err)}
+#notice:empty{display:none}
+#roster .muted,#results .muted{margin:10px 0}
+#unassigned>div{padding:10px 0}
+#unassigned button{width:100%}
+#person-log{font-size:14px}
+@media(min-width:570px){#game #modes{grid-template-columns:repeat(5,minmax(0,1fr))}#game #modes button{grid-column:span 1}}
+@media(max-width:360px){#game #modes button{font-size:12px}.seat-dialog{padding:13px}}

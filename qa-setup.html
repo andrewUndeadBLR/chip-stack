@@ -26,7 +26,7 @@ function exercise(){
    const left=()=>Array.from(document.querySelectorAll('.split tbody .stock-remaining'),e=>e.textContent).join();
    check(left()==='2,0','Остатки');
    check(document.documentElement.scrollWidth<=innerWidth,'Ширина');
-   click('start');mode('rebuy');input('rebuy-amount','0,10');click('record-rebuy');
+   click('start');mode('rebuy');get('recipient').value='1';input('rebuy-amount','0,10');click('record-rebuy');
    check(left()==='0,0'&&get('live-bank').textContent.includes('0,70'),'Докупка');
    document.querySelector('[data-ledger="undo"]').click();
    check(left()==='2,0','Отмена');

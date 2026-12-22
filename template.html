@@ -23,12 +23,47 @@
   <div class="game-totals"><div>Игроков<strong id="live-players"></strong></div><div>Банк<strong id="live-bank"></strong></div></div>
   <p id="live-rate" class="small muted"></p>
   <nav id="modes" aria-label="Действия в игре">
-    <button data-view="deal">Раздача</button><button data-view="rebuy">Докупка</button>
+    <button data-view="roster">Игроки</button><button data-view="deal">Раздача</button><button data-view="rebuy">Докупка</button>
     <button data-view="join">+ Игрок</button><button data-view="count">Мой стек</button>
   </nav>
   <p id="notice" role="status"></p>
 </section>
 
+<section id="roster" class="panel" hidden>
+  <h2>Игроки</h2>
+  <p class="small muted">Нажми на имя, чтобы изменить его или посмотреть историю.</p>
+  <div id="people"></div>
+</section>
+<section id="results" class="panel" hidden>
+  <h2>Итоги игры</h2>
+  <label class="field-label" for="pay-mode">Как рассчитываемся?</label>
+  <select class="session-field" id="pay-mode"><option value="bank">Взносы уже в банке</option><option value="net">Переводы после игры</option></select>
+  <p id="pay-info" class="small muted"></p>
+  <div id="unassigned"></div>
+  <div id="scores"></div>
+  <div id="balance" role="status"></div>
+  <div id="payments"></div>
+  <button id="finish-review" class="primary-action">Закрыть игру</button>
+  <button class="quiet" id="resume">Вернуться к игре</button>
+</section>
+<dialog id="person-dialog" class="seat-dialog">
+  <div class="section-head"><h2 id="person-title">Игрок</h2><button class="quiet" id="person-back">Закрыть</button></div>
+  <form id="rename"><label for="person-name">Имя игрока</label>
+    <input class="session-field" id="person-name" maxlength="30" autocomplete="off">
+    <button class="scan-action">Сохранить имя</button>
+  </form>
+  <div id="person-log"></div>
+</dialog>
+<dialog id="cash" class="seat-dialog" aria-labelledby="cash-title">
+  <div class="section-head"><h2 id="cash-title"></h2><button class="quiet" id="cash-back">Закрыть</button></div>
+  <p id="cash-note"></p>
+  <button id="copy-stack" class="quiet">Взять из «Мой стек»</button>
+  <div id="cash-fields"></div>
+  <p id="cash-sum" role="status"></p>
+  <label id="paid-label"><input type="checkbox" id="paid"> Уже выплатил из банка</label>
+  <button class="primary-action" id="cash-save"></button>
+  <button class="quiet" id="busted">Вылетел · 0 ₾</button>
+</dialog>
 <section class="panel setup" aria-labelledby="setup-title">
   <h2 id="setup-title">Настройки игры</h2>
   <div class="fields">
@@ -56,6 +91,8 @@
 <section class="panel rebuy" hidden aria-labelledby="rebuy-title">
   <div class="section-head"><h2 id="rebuy-title">Докупка</h2><span class="status" id="rebuy-status"></span></div>
   <p id="rebuy-context" class="muted small">Сначала рассчитай основную раздачу.</p>
+  <label id="recipient-label" class="field-label">Кому выдать<select class="session-field" id="recipient"></select></label>
+  <label id="new-name-label" class="field-label">Имя нового игрока<input class="session-field" id="new-name" maxlength="30" placeholder="Необязательно"></label>
   <div class="rebuy-input"><label for="rebuy-amount">Сумма дополнительного взноса</label><div class="money-input"><input id="rebuy-amount" type="text" value="" placeholder="Например, 10,50" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
   <div class="rebuy-presets" id="rebuy-presets"></div>
   <div id="rebuy-output" aria-live="polite"></div>
@@ -79,8 +116,8 @@
   <p id="kit-note" role="status"></p>
   <div id="kit-list"></div>
 </dialog>
-<dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Текущая история выдач и подсчёт стека будут очищены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить историю</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
-<footer><span>Расчёт на устройстве · v7.15</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Результаты, имена и история этой партии будут удалены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet">Продолжить игру</button></dialog>
+<footer><span>Расчёт на устройстве · v8.2</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>

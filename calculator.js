@@ -193,7 +193,7 @@
       if(Number.isNaN(available))return null;
       const row=baseRows.find(row=>row.denom===d);
       const initial=row?.issued??(row?.count??0)*players;
-      const added=entries.reduce((sum,e)=>sum+(e.rows.find(row=>row.denom===d)?.count??0),0);
+      const added=entries.reduce((sum,e)=>sum+(e.kind==='exit'?-1:1)*(e.rows.find(row=>row.denom===d)?.count??0),0);
       limits[d]=available-initial-added;
     }
     return limits;
@@ -398,11 +398,11 @@
     return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows),pyramid:'exact',omitted:d.filter(v=>!rows.some(r=>r.denom===v))};
   }
   function gameTotals(base,entries){
-    const players=base.p+entries.filter(e=>e.kind==='join').length;
-    const bank=base.p*base.cents+entries.reduce((s,e)=>s+e.amount,0);
+    const players=base.p+entries.reduce((n,e)=>n+(e.kind==='join'?1:e.kind==='exit'?-1:0),0);
+    const bank=base.p*base.cents+entries.reduce((s,e)=>s+(e.kind==='exit'?0:e.amount),0);
     const issued={};
     for(const r of base.rows)issued[r.denom]=r.issued??r.count*base.p;
-    for(const e of entries)for(const r of e.rows)issued[r.denom]+=r.count;
+    for(const e of entries)for(const r of e.rows)issued[r.denom]+=(e.kind==='exit'?-1:1)*r.count;
     return {players,bank,issued};
   }
   function stackValue(base,entries,counts){
@@ -519,6 +519,67 @@
     }
     return best;
   }
-  const api={splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  // Replay entries in order. Seat numbers are never recycled while a game is open.
+  function accounts(base,ledger){
+    const people=[],unassigned=[];
+    function seat(amount){
+      const id=people.length+1;
+      people.push({id,name:ledger.names?.[id]||'Игрок '+id,initial:amount,bought:amount,history:[],exit:null});
+    }
+    for(let i=0;i<base.p;i++)seat(base.cents);
+    ledger.entries.forEach((e,index)=>{
+      if(e.kind==='join'){seat(e.amount);return}
+      const person=people[e.player-1];
+      if(!person||person.exit){
+        unassigned.push({index,amount:e.amount,last:people.length});
+        return;
+      }
+      if(e.kind==='exit')person.exit=e;
+      else person.bought+=e.amount;
+      person.history.push(e);
+    });
+    return {people,unassigned};
+  }
+  function settlement(base,ledger){
+    const {people,unassigned}=accounts(base,ledger);
+    const totals=gameTotals(base,ledger.entries);
+    const diff={...totals.issued};
+    let pending=0,returned=0,paid=0;
+    for(const person of people){
+      const exit=person.exit,counts=ledger.finals?.[person.id];
+      if(exit){
+        person.value=exit.amount;
+        if(exit.paid)paid+=exit.amount;
+      }else{
+        if(!counts){pending++;continue}
+        const stack=stackValue(base,ledger.entries,counts);
+        if(!stack.ok){pending++;continue}
+        person.value=stack.cents;
+        for(const d of Object.keys(diff))diff[d]-=Number(counts[d]||0);
+      }
+      person.net=person.value-person.bought;
+      returned+=person.value;
+    }
+    const gap=totals.bank-returned;
+    const ok=!unassigned.length&&!pending&&!gap&&Object.values(diff).every(v=>v===0)&&people.reduce((s,x)=>s+x.net,0)===0;
+    const transfers=[];
+    const mode=paid||ledger.mode!=='net'?'bank':'net';
+    if(ok&&mode==='bank'){
+      for(const p of people)if(p.value&&!p.exit?.paid)transfers.push({from:0,to:p.id,amount:p.value});
+    }else if(ok){
+      const side=sign=>people.filter(p=>p.net*sign>0).map(p=>({id:p.id,left:Math.abs(p.net)})).sort((a,b)=>b.left-a.left);
+      const winners=side(1),losers=side(-1);
+      let i=0,j=0;
+      while(i<losers.length&&j<winners.length){
+        const a=losers[i],b=winners[j],amount=Math.min(a.left,b.left);
+        transfers.push({from:a.id,to:b.id,amount});
+        a.left-=amount;b.left-=amount;
+        if(!a.left)i++;
+        if(!b.left)j++;
+      }
+    }
+    return {people,unassigned,paid,mode,pending,returned,bank:totals.bank,gap,diff,ok,transfers};
+  }
+  const api={accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
