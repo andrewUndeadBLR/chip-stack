@@ -569,6 +569,12 @@
     return best;
   }
   // Replay entries in order. Seat numbers are never recycled while a game is open.
+  function labelSeats(people){
+    const keys=people.map(p=>p.name.trim().normalize().toLocaleLowerCase('ru'));
+    const counts=new Map();
+    for(const key of keys)counts.set(key,(counts.get(key)||0)+1);
+    return people.map((p,i)=>({...p,displayName:p.name+(counts.get(keys[i])>1?' · №'+p.id:'')}));
+  }
   function accounts(base,ledger){
     const people=[],unassigned=[];
     function seat(amount){
@@ -587,7 +593,7 @@
       else person.bought+=e.amount;
       person.history.push(e);
     });
-    return {people,unassigned};
+    return {people:labelSeats(people),unassigned};
   }
   function settlement(base,ledger){
     const {people,unassigned}=accounts(base,ledger);
@@ -644,6 +650,6 @@
     }
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
-  const api={mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

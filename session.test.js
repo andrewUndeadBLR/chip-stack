@@ -205,3 +205,11 @@ test('partial amount and chip finals require exact money and no overdrawn denomi
  assert.ok(run(2,37).ok);assert.ok(!run(2,36).ok);assert.ok(!run(7,12).ok);
  assert.ok(!run(2,-1).ok);assert.ok(!run(2,37.1).ok);
 });
+test('seat labels distinguish namesakes including departed players without changing IDs',()=>{
+ const ledger={entries:[event('join',null,2),event('exit',1,0)],names:{1:'Кирилл',3:'кирилл'}};
+ const labels=()=>M.accounts(base,ledger).people.map(p=>p.displayName);
+ assert.deepEqual(labels(),['Кирилл · №1','Игрок 2','кирилл · №3']);
+ ledger.names[1]='Оля';
+ assert.deepEqual(labels(),['Оля','Игрок 2','кирилл']);
+ assert.equal(M.accounts(base,ledger).people[0].exit.amount,0);
+});
