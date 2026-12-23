@@ -305,8 +305,6 @@ html:has(.sheet[open]){overflow:hidden}
 #skip-stacks button{margin-top:0}
 
 /* Individual starting amounts */
-#custom-entries{margin:0 0 18px}
-#custom-entries summary{gap:6px;min-height:26px;cursor:pointer}
 #entry-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:9px 16px}
 #entry-fields>div{display:grid;min-width:0;grid-template-columns:minmax(0,1.65fr) minmax(86px,1fr);align-items:center;gap:8px;font-size:15px;font-weight:600}
 #entry-fields .money-input{min-height:44px}
@@ -318,3 +316,24 @@ html:has(.sheet[open]){overflow:hidden}
 .bundle-picks button{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;font-size:14px;font-weight:600;background:var(--surface)}
 .bundle-picks button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
 #bundle-list p{margin:10px 0;overflow-wrap:anywhere}
+
+#end{margin:0 0 0 auto;padding:0 14px}
+#exit-choice,#cash-money{margin:16px 0}
+#undo-finish{width:100%;min-height:44px}
+#results .champion{overflow-wrap:anywhere}
+#entry-fields input[data-name],#entry-fields input[data-name]::placeholder{color:var(--text,#f4f2e9);font-weight:600;opacity:1}
+#entry-fields .personal{color:var(--accent)}
+#custom-entries{margin:18px 0 14px}
+.entry-labels{font-weight:700}
+#custom-entries p{margin:5px 0 12px}
+#roster #end{width:100%;min-height:48px;margin:14px 0 4px}
+#left-list{margin-top:10px}
+#take-rest{overflow-wrap:anywhere}
+#modes [data-view=count]{font-size:clamp(9px,2.55vw,13px)}
+#exit-choice button{flex:1;min-height:44px}
+.live-top{padding-block:8px;justify-content:space-between}
+#score-list summary{cursor:pointer;padding:14px 0;color:var(--accent);font-weight:600}
+#score-list:not([open]){margin-bottom:12px}
+#winner-result{text-align:center;padding:18px 10px}
+.prize{font-size:clamp(24px,6vw,36px);font-weight:750;color:var(--accent);margin:6px 0}
+#cash-note{font-size:14px}

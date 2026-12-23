@@ -11,14 +11,14 @@
   const validRate = (d,rate)=>(RATES.includes(rate)||EXTRA_RATES.includes(rate))&&d.every(v=>unitCents(v,rate)>0&&Math.abs(v*rate-unitCents(v,rate))<1e-8);
   const rowsValue = (rows,rate)=>rows.reduce((sum,r)=>sum+unitCents(r.denom,rate)*r.count,0);
   const gcd = (a,b) => b ? gcd(b,a%b) : a;
-  function parseMoney(s){
+  function parseMoney(s,max=500000){
     const raw=String(s).trim();
     if(/[ \u00a0\u202f]/.test(raw)&&!/^\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d{0,2})?$/.test(raw))return null;
     const v=raw.replace(/[ \u00a0\u202f]/g,'').replace(',', '.');
     if(!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(v)) return null;
     const [whole,frac='']=v.split('.');
     const cents=Number(whole)*100+Number(frac.padEnd(2,'0'));
-    return Number.isSafeInteger(cents)&&cents>0&&cents<=500000 ? cents : null;
+    return Number.isSafeInteger(cents)&&cents>0&&cents<=max ? cents : null;
   }
   // Each chosen denomination must appear. Strictly decreasing chip counts.
   // counts[i] = (n-i) + sum(q[j], j>=i), where every q[j] is a nonnegative integer.
@@ -594,17 +594,28 @@
     const totals=gameTotals(base,ledger.entries);
     const diff={...totals.issued};
     // Derive the last stack on each read. Undo and late entry must not leave a saved winner.
-    const survivor=people.length>1 && totals.players===1 && !unassigned.length &&
-      people.every(p=>!p.exit || (p.exit.amount===0 && p.exit.rows.length===0))
+    const survivor=people.length>1 && totals.players===1 && !unassigned.length
       ? people.find(p=>!p.exit) : null;
+    const remaining=totals.bank-people.reduce((sum,p)=>sum+(p.exit?.amount||0),0);
+    let moneyOnly=people.some(p=>p.exit?.moneyOnly);
     let pending=0,returned=0,paid=0;
     for(const person of people){
-      const exit=person.exit,counts=ledger.finals?.[person.id] ?? (person===survivor ? totals.issued : null);
+      const exit=person.exit,counts=ledger.finals?.[person.id];
       if(exit){
         person.value=exit.amount;
         if(exit.paid)paid+=exit.amount;
+      }else if(person===survivor && remaining>=0){
+        person.value=remaining;
+        for(const d of Object.keys(diff))diff[d]=0;
       }else{
         if(!counts){pending++;continue}
+        if(Number.isSafeInteger(counts.money)&&counts.money>=0){
+          moneyOnly=true;
+          person.value=counts.money;
+          person.net=person.value-person.bought;
+          returned+=person.value;
+          continue;
+        }
         const stack=stackValue(base,ledger.entries,counts);
         if(!stack.ok){pending++;continue}
         person.value=stack.cents;
@@ -614,7 +625,7 @@
       returned+=person.value;
     }
     const gap=totals.bank-returned;
-    const ok=!unassigned.length&&!pending&&!gap&&Object.values(diff).every(v=>v===0)&&people.reduce((s,x)=>s+x.net,0)===0;
+    const ok=remaining>=0&&!unassigned.length&&!pending&&!gap&&Object.values(diff).every(v=>moneyOnly?v>=0:v===0)&&people.reduce((s,x)=>s+x.net,0)===0;
     const transfers=[];
     const mode=paid||ledger.mode!=='net'?'bank':'net';
     if(ok&&mode==='bank'){
@@ -631,7 +642,7 @@
         if(!b.left)j++;
       }
     }
-    return {people,unassigned,paid,mode,pending,returned,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
+    return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
   const api={mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;

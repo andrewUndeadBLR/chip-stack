@@ -119,9 +119,9 @@ test('survivor includes rebuys, and adding another player cancels automatic payo
  entries.push(event('exit',2,0));assert.equal(play({},entries).winner,3);
  entries.push(event('exit',3,0));assert.equal(play({},entries).winner,null);
 });
-test('solo start, cashouts and unassigned rebuys do not award an automatic win',()=>{
+test('solo start and unassigned rebuys do not award an automatic win',()=>{
  assert.equal(M.settlement({...base,p:1},{entries:[]}).winner,null);
- for(const entries of [[event('exit',1,1)],[event('exit',1,1,true)],[event('rebuy',null,2),event('exit',1,0)]]){
+ for(const entries of [[event('rebuy',null,2),event('exit',1,0)]]){
    const r=play({},entries);assert.equal(r.winner,null);assert.deepEqual(r.transfers,[]);
  }
 });
@@ -178,4 +178,30 @@ test('many seats including decimal and repeated amounts have exact chip values',
   const r=M.settlement(b,{entries:[],finals});
   assert.ok(r.ok);assert.ok(r.people.every(p=>p.net===0));
  }
+});
+
+test('paid or deferred exits leave only the residual bank to the last player',()=>{
+ for(const paid of [true,false]){
+   const r=play({},[event('exit',1,1,paid)],'bank');
+   assert.equal(r.winner,2);assert.equal(r.people[1].value,35);
+   assert.equal(r.transfers.length,paid?1:2);
+ }
+});
+test('eight seats, 150 GEL, 20.50 paid by amount, six busts, undo and reload',()=>{
+ const b=mixed([...Array(7).fill(2000),1000]);
+ const entries=[{kind:'exit',player:1,amount:2050,paid:true,moneyOnly:true,rows:[]}];
+ for(const player of [2,4,5,6,7,8])entries.push(event('exit',player,0));
+ const r=M.settlement(b,JSON.parse(JSON.stringify({entries})));
+ assert.equal(r.winner,3);assert.equal(r.people[2].net,10950);
+ assert.deepEqual(r.transfers,[{from:0,to:3,amount:12950}]);
+ assert.deepEqual(M.gameTotals(b,entries).issued,M.gameTotals(b,[]).issued);
+ entries.pop();assert.equal(M.settlement(b,{entries}).winner,null);
+ entries.push(event('exit',8,0));entries[0].amount=15001;
+ assert.ok(!M.settlement(b,{entries}).ok);
+});
+test('partial amount and chip finals require exact money and no overdrawn denominations',()=>{
+ const exit={kind:'exit',player:3,amount:13,paid:true,moneyOnly:true,rows:[]};
+ const run=(n,v)=>M.settlement({...base,p:3},{entries:[exit],finals:{1:{5:n},2:{money:v}}});
+ assert.ok(run(2,37).ok);assert.ok(!run(2,36).ok);assert.ok(!run(7,12).ok);
+ assert.ok(!run(2,-1).ok);assert.ok(!run(2,37.1).ok);
 });

@@ -19,13 +19,13 @@
   <div class="brand"><div class="brand-icon" aria-hidden="true">♠</div><div><h1>Chip Stack</h1><p>Калькулятор фишек</p></div></div>
 </header>
 <section id="game" class="panel" hidden>
-  <div class="live-top"><span id="game-stage">Игра идёт</span><time id="elapsed" aria-label="Длительность игры"></time><button id="end" type="button" class="quiet">Завершить</button></div>
+  <div class="live-top"><span id="game-stage">Игра идёт</span><time id="elapsed" aria-label="Длительность игры"></time></div>
   <details id="game-info"><summary><span>В игре <strong id="live-players"></strong><span id="all-players"></span></span><span>Банк <strong id="live-bank"></strong></span></summary>
   <div id="live-rate"></div></details>
   <nav id="modes" aria-label="Действия в игре"><button data-view="roster"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 3a4 4 0 1 0 .01 0 M17 4a4 4 0 0 1 0 7.5 M22 21v-2a4 4 0 0 0-3-4"/></svg>Игроки</button>
 <button data-view="deal"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a9 4 0 1 0 18 0a9 4 0 1 0-18 0 M3 7v10c0 5 18 5 18 0V7 M3 12c0 5 18 5 18 0"/></svg>Раздача</button>
 <button data-view="add"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Добавить</button>
-<button data-view="count"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2 M8 7h8M8 12h.1M12 12h.1M16 12h.1M8 17h.1M12 17h.1M16 17h.1"/></svg>Мой стек</button>
+<button data-view="count"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2 M8 7h8M8 12h.1M12 12h.1M16 12h.1M8 17h.1M12 17h.1M16 17h.1"/></svg>Калькулятор</button>
 <button data-view="history"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/></svg>История</button>
 </nav>
   <div id="feedback"><span id="notice" role="status"></span><button id="undo-now" hidden>Отменить</button></div>
@@ -35,19 +35,23 @@
  <button class="scan-action" data-view="rebuy">Докупка</button><button class="scan-action" data-view="join">Новый игрок</button>
 </dialog>
 <section id="roster" class="panel" hidden>
-  <h2>Игроки <span id="roster-total"></span></h2>
+  <h2>Игроки</h2>
   <div id="champion" class="champion" role="status" hidden></div>
   <div id="people"></div>
+  <button id="end" type="button" class="quiet">Завершить игру</button>
+  <div id="left-list"></div>
 </section>
 <section id="results" class="panel" hidden>
   <h2>Итоги игры</h2>
   <div id="winner-result" class="champion" hidden></div>
+  <button class="quiet" id="undo-finish" hidden>Отменить последнее действие и продолжить</button>
   <div id="skip-stacks">
     <button id="quick-finish" class="primary-action">Завершить без расчёта</button>
-    <p class="small muted">Стеки можно не вводить. Для расчёта выплат укажи их ниже.</p>
+    <p class="small muted">Для расчёта выплат укажи суммы или фишки.</p>
   </div>
   <div id="unassigned"></div>
-  <div id="scores"></div>
+  <details id="score-list" open><summary>Результаты всех игроков</summary><div id="scores"></div></details>
+  <button id="take-rest" class="primary-action" hidden></button>
   <div id="balance" role="status"></div>
   <div id="payments"></div>
   <button id="finish-review" class="primary-action">Закрыть игру</button>
@@ -63,11 +67,13 @@
 </dialog>
 <dialog id="cash" class="seat-dialog" aria-labelledby="cash-title">
   <div class="section-head"><h2 id="cash-title"></h2><button class="quiet" id="cash-back">Закрыть</button></div>
+  <div id="exit-choice" class="bundle-picks"><button id="by-money" type="button">Суммой</button><button id="by-chips" type="button">Фишками</button></div>
+  <div id="cash-money"><label for="exit-amount">Сумма при выходе</label><div class="money-input"><input id="exit-amount" inputmode="decimal" placeholder="0,00" autocomplete="off"><span>₾</span></div></div>
   <p id="cash-note"></p>
-  <button id="copy-stack" class="quiet">Взять из «Мой стек»</button>
+  <button id="copy-stack" class="quiet">Из калькулятора</button>
   <div id="cash-fields"></div>
   <p id="cash-sum" role="status"></p>
-  <label id="paid-label"><input type="checkbox" id="paid"> Уже выплатил из банка</label>
+  
   <button class="primary-action" id="cash-save"></button>
   <button class="quiet" id="busted">Вылетел · 0 ₾</button>
 </dialog>
@@ -75,15 +81,15 @@
   <h2 id="setup-title">Настройки игры</h2>
   <div class="fields">
     <div class="field"><label for="players">Игроков</label><div class="stepper"><button id="minus" type="button" aria-label="Уменьшить число игроков">−</button><input id="players" type="number" min="1" max="30" step="1" value="5" inputmode="numeric"><button id="plus" type="button" aria-label="Увеличить число игроков">+</button></div></div>
-    <div class="field"><label for="buyin">Взнос на игрока</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
-    <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div></div>
+    <div class="field"><label for="buyin">Взнос по умолчанию</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
   </div>
-  <details id="custom-entries" class="inventory">
-    <summary><span>Имена и взносы</span><span id="entry-count" class="inventory-summary"></span></summary>
-    <p class="muted small">Имя можно оставить пустым. Сумму укажи только тем, кто вносит больше или меньше.</p>
+  <div id="custom-entries">
+    <div class="entry-labels">Игроки и взносы</div>
+    <p class="muted small">Чтобы изменить взнос игрока, введи сумму рядом с его именем.</p>
     <div id="entry-fields"></div>
     <button id="entry-clear" class="quiet" type="button" hidden>Вернуть всем стандартный взнос</button>
-  </details>
+  </div>
+  <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div></div>
   <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери все номиналы, которые будут использоваться.</p><div id="denoms"><div id="main-denoms" class="chips"></div><details id="extra-denoms" class="extra-denoms"><summary><span>Дополнительные номиналы</span><span id="extra-summary" class="inventory-summary"></span></summary><div id="extra-chips" class="chips"></div></details></div></fieldset>
   <details class="inventory" open>
     <summary><span>Мой набор фишек</span><span id="inventory-summary" class="inventory-summary"></span></summary>
@@ -114,7 +120,7 @@
 
 </section></dialog>
 <section id="counter" class="panel" hidden>
-  <div class="section-head"><h2>Мой стек</h2><button class="quiet" id="clear-count">Обнулить</button></div>
+  <div class="section-head"><h2>Калькулятор</h2><button class="quiet" id="clear-count">Обнулить</button></div>
   <p class="small muted">Введи количество фишек каждого номинала у одного игрока.</p>
   <div id="count-fields"></div>
   <div class="nominal-line" aria-live="polite"><span>Стоимость стека</span><strong id="value"></strong></div>
@@ -132,7 +138,7 @@
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Результаты, имена и история этой партии будут удалены. Настройки и набор фишек сохранятся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v9.2.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.0.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>
