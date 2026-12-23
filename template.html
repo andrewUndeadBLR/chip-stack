@@ -19,6 +19,7 @@
   <div class="brand"><div class="brand-icon" aria-hidden="true">♠</div><div><h1>Chip Stack</h1><p>Калькулятор фишек</p></div></div>
 </header>
 <section id="game" class="panel" hidden>
+  <div id="balance" role="status" hidden></div>
   <div class="live-top"><span id="game-stage">Игра идёт</span><time id="elapsed" aria-label="Длительность игры"></time></div>
   <details id="game-info"><summary><span>В игре <strong id="live-players"></strong><span id="all-players"></span></span><span>Банк <strong id="live-bank"></strong></span></summary>
   <div id="live-rate"></div></details>
@@ -26,7 +27,6 @@
 <button data-view="deal"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a9 4 0 1 0 18 0a9 4 0 1 0-18 0 M3 7v10c0 5 18 5 18 0V7 M3 12c0 5 18 5 18 0"/></svg>Раздача</button>
 <button data-view="add"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Добавить</button>
 <button data-view="count"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2 M8 7h8M8 12h.1M12 12h.1M16 12h.1M8 17h.1M12 17h.1M16 17h.1"/></svg>Калькулятор</button>
-<button data-view="history"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/></svg>История</button>
 </nav>
   <div id="feedback"><span id="notice" role="status"></span><button id="undo-now" hidden>Отменить</button></div>
 </section>
@@ -40,20 +40,18 @@
   <div id="people"></div>
   <button id="end" type="button" class="quiet">Завершить игру</button>
   <div id="left-list"></div>
+  <details id="history"><summary id="history-title">История операций</summary><div id="rebuy-ledger"></div></details>
 </section>
 <section id="results" class="panel" hidden>
   <div class="section-head"><h2>Итоги игры</h2><time id="final-duration" aria-label="Длительность игры" hidden></time></div>
   <div id="winner-result" class="champion" hidden></div>
   <button class="quiet" id="undo-finish" hidden>Отменить последнее действие и продолжить</button>
-  <div id="skip-stacks">
-    <button id="quick-finish" class="primary-action">Завершить без расчёта</button>
-    <p class="small muted">Для расчёта выплат укажи суммы или фишки.</p>
-  </div>
   <div id="unassigned"></div>
   <details id="score-list" open><summary>Результаты всех игроков</summary><div id="scores"></div></details>
   <button id="take-rest" class="primary-action" hidden></button>
-  <div id="balance" role="status"></div>
   <div id="payments"></div>
+  <button id="fix-stack" class="primary-action" hidden>Исправить расчёт</button>
+  <div id="skip-stacks"><button id="quick-finish" class="quiet">Завершить без расчёта</button></div>
   <button id="finish-review" class="primary-action">Новая игра</button>
   <button class="quiet" id="resume">Вернуться к игре</button>
 </section>
@@ -131,7 +129,7 @@
   <div class="nominal-line" aria-live="polite"><span>Стоимость стека</span><strong id="value"></strong></div>
   <p id="count-details" class="small muted"></p>
 </section>
-<section class="panel" id="history" hidden><div id="rebuy-ledger"></div></section>
+<div id="legacy-history"></div>
 <dialog id="kits" aria-labelledby="kits-title">
   <div class="section-head"><h2 id="kits-title">Мои наборы</h2><button class="quiet" id="kits-close">Закрыть</button></div>
   <p>Сохраняются выбранные номиналы и их запасы в этом браузере. Загрузка заменит текущий набор. Взнос и число игроков сохранятся.</p>
@@ -143,7 +141,7 @@
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.1.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.2.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>

@@ -110,7 +110,7 @@ const norm=s=>s.replace(/[\u00a0\u202f]/g,' ');
   assert.deepEqual(await focusStyle('#rebuy-amount'),playerFocus);
   await page.locator('#record-rebuy').click();await page.locator('#live-players').filter({hasText:/^30$/}).waitFor();
   assert.ok(await page.locator('[data-view="join"]').isDisabled());
-  await page.locator('[data-view="history"]').click();await page.getByText('Отменить последнюю').click();
+  await page.locator('[data-view="roster"]').click();if(!await page.locator('#history[open]').count())await page.locator('#history-title').click();await page.getByText('Отменить последнюю').click();
   await page.locator('#live-players').filter({hasText:/^29$/}).waitFor();
   assert.ok(await page.locator('[data-view="join"]').isEnabled());
   await endGame();await input('#players','7');await startBuy();
@@ -134,7 +134,7 @@ const norm=s=>s.replace(/[\u00a0\u202f]/g,' ');
   await val('.distribution-table tfoot .all-quantity','245');
   await checkStock(['2','3','13','18','36']);
   await page.reload();await val('#live-bank','150 ₾');await checkStock(['2','3','13','18','36']);
-  await page.locator('[data-view="history"]').click();await page.getByRole('button',{name:'Отменить последнюю'}).click();await page.locator('[data-view="deal"]').click();assert.equal(await page.locator('.distribution-table th').count(),4);await checkStock(['2','3','18','22','45']);
+  await page.locator('[data-view="roster"]').click();if(!await page.locator('#history[open]').count())await page.locator('#history-title').click();await page.getByRole('button',{name:'Отменить последнюю'}).click();await page.locator('[data-view="deal"]').click();assert.equal(await page.locator('.distribution-table th').count(),4);await checkStock(['2','3','18','22','45']);
   await endGame();await page.evaluate(()=>{
     const key='chip-stack-settings-v1';
     localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)),reserve:'10'}));
