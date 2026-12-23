@@ -337,3 +337,8 @@ html:has(.sheet[open]){overflow:hidden}
 #winner-result{text-align:center;padding:18px 10px}
 .prize{font-size:clamp(24px,6vw,36px);font-weight:750;color:var(--accent);margin:6px 0}
 #cash-note{font-size:14px}
+
+#final-duration{font-variant-numeric:tabular-nums;color:var(--muted)}
+#last-game{margin-top:12px}
+#last-summary .seat-row b{min-width:0;overflow-wrap:anywhere}
+#forget-last{color:var(--err);min-height:44px}

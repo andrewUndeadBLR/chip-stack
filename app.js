@@ -463,7 +463,9 @@ function renderResults(){
  $('payments').innerHTML=!r.ok||r.mode!=='bank'?'':'<h3>К выплате из банка</h3>'+
  (r.transfers.map(t=>'<div class="settle-row"><span>'+titleOf(r.people[t.to-1])+'</span><strong>'+money(t.amount)+'</strong></div>').join('')||'Все рассчитались.');
  $('finish-review').hidden=!r.ok;
- $('finish-review').textContent=r.winner?'Новая игра':'Завершить игру';
+ $('game').hidden=!!r.winner;
+ $('final-duration').hidden=!r.winner;
+ if(r.winner)$('final-duration').textContent=$('elapsed').textContent;
 }
 $('unassigned').onclick=e=>{
  const btn=e.target.closest('[data-assign]');if(!btn)return;
@@ -753,6 +755,7 @@ function showView(next,restore=false){
  const completed=!!M.settlement(currentBase,ledger).winner;
  view=completed?'results':next;notify('');
  $('modes').hidden=completed;
+ $('game').hidden=completed;
  tick();
  const reviewing=view==='results';
  $('game-stage').textContent=completed?'Игра завершена':reviewing?'Итоги':'Игра идёт';
@@ -793,24 +796,67 @@ $('clear-count').onclick=()=>{counts={};for(const el of $('count-fields').queryS
 $('end').onclick=()=>{
  showView('results');
 };
-$('quick-finish').onclick=$('finish-review').onclick=requestFinish;
-function requestFinish(){
+const lastKey='chip-stack-last-game-v1';
+function renderLast(){
+ const panel=$('last-game'),summary=$('last-summary');
+ panel.open=false;panel.hidden=true;summary.replaceChildren();
+ try{
+   const last=JSON.parse(localStorage.getItem(lastKey));
+   if(!last)return;
+   const r=M.settlement(last.base,last.ledger);
+   if(!r.ok)return;
+   const date=new Date(last.time).toLocaleDateString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+   const info=document.createElement('p');
+   info.className='small muted';
+   info.textContent=date+' · '+last.duration+' · Банк '+money(r.bank);
+   summary.append(info);
+   for(const p of r.people){
+     const row=document.createElement('div');
+     row.className='seat-card';
+     row.innerHTML='<div class="seat-row"><b>'+(r.winner===p.id?'🏆 ':'')+titleOf(p)+'</b><strong class="'+(p.net<0?'negative':'positive')+'">'+signed(p.net)+'</strong></div><div class="seat-details">Внесено '+money(p.bought)+' · '+(p.exit?.paid?'Получено ':'Стек ')+money(p.value)+'</div>';
+     summary.append(row);
+   }
+   panel.hidden=false;
+ }catch{summary.replaceChildren()}
+}
+$('forget-last').onclick=()=>{
+ if(!confirm('Удалить итоги последней партии?'))return;
+ localStorage.removeItem(lastKey);renderLast();
+};
+renderLast();
+$('finish-review').onclick=()=>nextGame(false);
+$('quick-finish').onclick=()=>{
  if(!playing||view!=='results'||$('finish').open)return;
  const t=M.gameTotals(currentBase,ledgerEntries());
- $('final-bank').textContent='Игроков '+seats().length+' · Всего внесено '+money(t.bank);
- const balanced=M.settlement(currentBase,ledger).ok;
- if(!balanced)$('final-bank').textContent+=' · Расчёт не завершён. Выплаты не будут рассчитаны.';
- $('confirm-end').textContent=balanced?'Завершить и очистить':'Завершить без расчёта';
+ $('final-bank').textContent='Игроков '+seats().length+' · Всего внесено '+money(t.bank)+' · Расчёт не завершён.';
+ $('confirm-end').textContent='Завершить без расчёта';
  $('finish').showModal();
 };
 $('cancel-end').onclick=()=>$('finish').close();
 $('confirm-end').onclick=()=>{
- $('finish').close();
+ if(!$('finish').open)return;
+ $('finish').close();nextGame(true);
+};
+function nextGame(discard){
+ if(!playing||view!=='results')return;
  changeGame(()=>{
+   const r=M.settlement(currentBase,ledger);
+   if(!r.ok&&!discard)return;
+   if(r.ok){
+     tick();
+     const last={base:currentBase,ledger,time:ledger.endedAt||Date.now(),duration:$('elapsed').textContent};
+     localStorage.setItem(lastKey,JSON.stringify(last));
+   }
+   const names={};
+   for(const p of r.people.slice(0,currentBase.p)){
+     if(p.name!=='Игрок '+p.id)names[p.id]=p.name;
+   }
+   const next={...config,names};
+   localStorage.setItem(storeKey,JSON.stringify(next));
    localStorage.removeItem(sessionKey);snapshot=null;gameId='';revision=0;
    try{sessionStorage.removeItem(tabKey)}catch{}
    clearInterval(clock);notify('');document.body.classList.remove('playing');$('game-info').open=false;
-   delete config.names;
+   config=next;renderLast();
    playing=false;view='deal';counts={};ledger={key:null,entries:[]};saveLedger();
    $('results').hidden=true;$('roster').hidden=true;$('new-name').value='';$('recipient').replaceChildren();
    setup.hidden=false;setup.inert=false;$('game').hidden=true;$('counter').hidden=true;

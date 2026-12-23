@@ -22,7 +22,7 @@ function exercise(){
  const value=(id,s)=>get(id).textContent.includes(s);
  const qty=(d,n)=>set(q('[data-return="'+d+'"]'),n);
  const undo=()=>q('[data-ledger="undo"]').click();
- const finish=()=>{click('finish-review');click('confirm-end')};
+ const finish=()=>{click('finish-review');check(!get('finish').open&&!q('.setup').hidden&&!get('last-game').hidden,'Новая игра без подтверждения')};
  try{
    check(get('entry-fields').offsetHeight>0,'Всегда видны взносы');
    input('name-7','  Лёша  ');input('name-1','<b>Лёша</b>');
@@ -40,8 +40,12 @@ function exercise(){
    click('undo-now');for(let i=1;i<=6;i++)tap(i,'bust');
    check(value('champion','Лёша'),'Имя победителя');
    check(value('champion','+120\u00a0₾'),'Победа с половинным взносом');
-   finish();click('entry-clear');check(value('bank','140\u00a0₾')&&get('bundle-list').hidden,'Возврат к общему взносу');
-   check(!get('name-1').value&&!get('name-7').value,'Очистка имён');
+   check(get('game').hidden&&get('final-duration').textContent.includes(':'),'Итоги без панели игры');
+   finish();check(get('entry-7').value==='10'&&value('bank','130\u00a0₾'),'Сохранение личного взноса');
+   check(value('last-summary','Лёша')&&value('last-summary','+120')&&!q('#last-summary b b'),'Сохранённые итоги');
+   click('entry-clear');check(value('bank','140\u00a0₾')&&get('bundle-list').hidden,'Возврат к общему взносу');
+   check(get('name-1').value==='<b>Лёша</b>'&&get('name-7').value==='Лёша','Сохранение имён');
+   input('name-1','');input('name-7','');
    
    input('players',8);input('entry-8','10');click('start');
    tap(1,'exit');check(get('busted').hidden&&!get('cash-money').hidden,'Простой выход');
@@ -99,8 +103,9 @@ function exercise(){
    check(!get('results').hidden&&value('winner-result','Игрок 2')&&!q('[data-op="final"]'),'Автофиниш при выходе');
    check(!q('[data-op="rebuy"][data-seat="1"]'),'Игрок вышел');
    check(value('balance','Баланс сходится')&&!get('pay-mode')&&value('payments','30\u00a0₾')&&!value('payments','Саша'),'Выплата');
-   okWidth();click('finish-review');check(get('finish').open&&value('confirm-end','Завершить и очистить'),'Завершение после расчёта');click('cancel-end');click('finish-review');click('cancel-end');check(value('payments','30\u00a0₾'),'Отмена завершения');
-   finish();check(!q('.setup').hidden,'Завершение');
+   okWidth();finish();
+   check(get('name-1').value==='<b>Саша</b>'&&value('last-summary','Саша'),'Имя изменено за столом');
+   input('name-1','');
    click('start');mode('count');input('qty-5',40);input('qty-10',20);
    mode('roster');click('end');tap(1,'final');click('by-chips');click('copy-stack');click('cash-save');
    check(value('balance','Осталось'),'Неполный ввод');
@@ -116,7 +121,8 @@ function exercise(){
    check(!get('payout-options')&&get('skip-stacks').hidden,'Без выбора выплат');
    check(value('payments','40\u00a0₾')&&value('winner-result','+20\u00a0₾'),'Выплата и чистая прибыль');
    finish();
-   click('start');click('end');click('quick-finish');click('confirm-end');check(!q('.setup').hidden,'Закрытие без стеков');
+   const previous=get('last-summary').textContent;
+   click('start');click('end');click('quick-finish');click('confirm-end');check(!q('.setup').hidden&&previous===get('last-summary').textContent,'Закрытие без стеков сохраняет прошлый результат');
    input('players',29);input('stock-5','');input('stock-10','');click('start');mode('join');click('record-rebuy');
    check(value('live-players','30')&&q('[data-view="join"]').disabled,'Лимит');
    mode('roster');tap(30,'bust');check(value('departed','Вылетел')&&value('departed','-20\u00a0₾'),'Нулевой выход');check(!q('[data-view="join"]').disabled,'Место освободилось');
