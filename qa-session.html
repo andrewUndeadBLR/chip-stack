@@ -54,7 +54,7 @@ function exercise(){
    click('end');check(value('balance','129,50')&&value('balance','0 из 7'),'Банк после выхода');click('resume');
    for(const id of [2,4,5,6,7,8])tap(id,'bust');
    check(!get('results').hidden&&get('modes').hidden&&value('winner-result','129,50')&&value('winner-result','+109,50'),'Автозавершение после выплаты');
-   check(!value('payments','Игрок 1')&&!q('#scores .seat-card:nth-child(2) .seat-details'),'Без двойной выплаты и дублей');
+   check(!value('payments','Игрок 1')&&!get('net-2').closest('.seat-card').querySelector('.seat-details'),'Без двойной выплаты и дублей');
    click('undo-finish');check(!get('roster').hidden&&!get('modes').hidden,'Продолжение после отмены');
    tap(8,'bust');finish();click('entry-clear');
    input('players',3);click('start');click('end');
