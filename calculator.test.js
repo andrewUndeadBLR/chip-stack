@@ -486,3 +486,69 @@ test('increasing stock to fit a manual stack recovers even when the pyramid sear
  assert.equal(r.rows.find(x=>x.denom===100).count,0);
  assert.equal(M.nominalTotal(r.rows),20);
 });
+
+test('joint opening fixes mixed compositions even when no pyramid fits',()=>{
+ const d=[10,20,50],stock={10:3,20:6,50:1},r=M.openingStack(d,2000,4,stock,40);
+ assert.ok(r.ok);assert.equal(r.rate,40);
+ assert.equal(r.groups.reduce((n,g)=>n+g.players,0),4);
+ assert.deepEqual(r.rows.map(v=>v.issued),[3,6,1]);
+ assert.ok(r.groups.every(g=>M.nominalTotal(g.rows)===50));
+ assert.deepEqual(r.groups.flatMap(g=>g.ids).sort((a,b)=>a-b),[1,2,3,4]);
+});
+test('joint search fixes greedy mixed buy-ins and conserves limited stock',()=>{
+ const d=[5,20,25],stock={5:7,20:2,25:5},amounts=[7000,4000,2000];
+ const r=M.mixedStacks(d,amounts,7000,stock,100);
+ assert.ok(r.ok);assert.equal(r.rate,100);
+ for(const g of r.bundles)for(const v of g.variants||[g]){
+   assert.equal(v.rows.reduce((n,x)=>n+x.subtotalCents,0),g.cents);
+   assert.ok(v.ids.every(id=>amounts[id-1]===g.cents));
+ }
+ assert.ok(r.rows.every(x=>x.issued<=stock[x.denom]));
+});
+test('nearest nominal validates currency and actual distribution, including a mixed anchor',()=>{
+ const d=[5,10,20,25],stock={5:80,10:80,20:80,25:80},amounts=Array(5).fill(2000);
+ const r=M.nearestStack(d,amounts,2000,stock,2000,1000);
+ assert.equal(r.nominal,625);assert.equal(r.nearest,true);
+ assert.ok(M.openingStack(d,2000,5,stock,r.rate).ok);
+ assert.equal(M.nearestStack(d,amounts,2000,{5:0,10:0,20:0,25:0},2000,1000),null);
+ const m=M.nearestStack(d,[2000,2000,1000],2000,{5:15,10:15,20:15,25:15},1000,999);
+ assert.ok(m);assert.ok(M.mixedStacks(d,[2000,2000,1000],2000,{5:15,10:15,20:15,25:15},m.rate).ok);
+});
+test('3,600 independently enumerated small inventories agree with joint exact allocation',()=>{
+ let seed=74129;const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)};
+ function can(d,s,ts){
+   const targets=[...ts].sort((a,b)=>b-a),patterns=new Map(targets.map(t=>[t,[]]));
+   function enumerate(i,rem,vec,arr){
+     if(i===d.length){if(rem===0)arr.push(vec);return}
+     for(let k=0;k<=Math.min(s[i],Math.floor(rem/d[i]));k++)enumerate(i+1,rem-k*d[i],[...vec,k],arr);
+   }
+   for(const [t,arr] of patterns)enumerate(0,t,[],arr);
+   const memo=new Set();
+   function rec(i,stock){
+     if(i===targets.length)return true;
+     const key=i+':'+stock;if(memo.has(key))return false;
+     for(const v of patterns.get(targets[i]))if(v.every((x,j)=>x<=stock[j])&&rec(i+1,stock.map((x,j)=>x-v[j])))return true;
+     memo.add(key);return false;
+   }
+   return rec(0,s);
+ }
+ for(const mixed of [false,true])for(let k=0;k<1800;k++){
+   const d=[5,10,15,20,25,50].filter(()=>rand(3)===0);if(d.length<2){k--;continue}
+   const p=2+rand(4),s=d.map(()=>rand(8)),stock=Object.fromEntries(d.map((v,i)=>[v,s[i]])),t=5*(1+rand(15)),ts=Array.from({length:p},()=>mixed?5*(1+rand(15)):t);
+   const expected=can(d,s,ts),r=mixed?M.mixedStacks(d,ts,ts[0],stock,1):M.openingStack(d,t,p,stock,1);
+   assert.equal(r.ok,expected,JSON.stringify({d,stock,ts}));
+   if(!r.ok)continue;
+   const groups=r.bundles?.flatMap(g=>(g.variants||[g]).map(v=>({n:v.ids.length,t:g.cents,rows:v.rows})))??r.groups?.map(g=>({n:g.players,t,rows:g.rows}))??[{n:p,t,rows:r.rows}];
+   assert.equal(groups.reduce((n,g)=>n+g.n,0),p);
+   for(const g of groups)assert.equal(M.nominalTotal(g.rows),g.t);
+   for(const v of d)assert.ok(groups.reduce((n,g)=>n+g.n*(g.rows.find(r=>r.denom===v)?.count??0),0)<=stock[v]);
+ }
+});
+
+test('three distinct equal stacks and split mixed bundles expose every seat',()=>{
+ const r=M.openingStack([5,15,20],35,5,{5:6,15:7,20:2},1);
+ assert.ok(r.ok);assert.equal(r.groups.length,3);assert.deepEqual(r.groups.flatMap(g=>g.ids).sort((a,b)=>a-b),[1,2,3,4,5]);
+ const m=M.mixedStacks([5,10,20,25],[25,70,70,70],70,{5:5,10:6,20:7,25:1},1);
+ assert.ok(m.ok);assert.equal(m.bundles.find(g=>g.cents===70).variants.length,2);
+ assert.deepEqual(m.bundles.flatMap(g=>g.variants.flatMap(v=>v.ids)).sort((a,b)=>a-b),[1,2,3,4]);
+});

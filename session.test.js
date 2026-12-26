@@ -255,3 +255,16 @@ test('cancel intermediate exit cannot exceed 30 active players',()=>{
  const ledger={entries:[event('exit',1,0),event('join',null,1)]};
  assert.equal(M.cancelOperation(b,ledger,0).reason,'players');
 });
+
+test('last survivor completes the game but the highest net cash result wins',()=>{
+ const b={p:2,cents:2000,rate:1,rows:[{denom:5,count:400}]};
+ const ledger={entries:[{kind:'exit',player:1,amount:4000,paid:true,moneyOnly:true,rows:[]}],mode:'bank'};
+ const r=M.settlement(b,ledger);
+ assert.ok(r.completed);assert.equal(r.winner,1);assert.deepEqual(r.leaders,[1]);
+ assert.deepEqual(r.people.map(p=>p.net),[2000,-2000]);assert.deepEqual(r.transfers,[]);
+ const tie=M.settlement(b,{entries:[{...ledger.entries[0],amount:2000}]});
+ assert.ok(tie.completed);assert.equal(tie.winner,null);assert.deepEqual(tie.leaders,[1,2]);
+ assert.deepEqual(tie.transfers,[{from:0,to:2,amount:2000}]);
+ const manual=M.settlement(b,{entries:[],finals:{1:{money:3000},2:{money:1000}}});
+ assert.ok(manual.ok);assert.equal(manual.completed,false);assert.deepEqual(manual.leaders,[1]);
+});

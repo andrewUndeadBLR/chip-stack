@@ -203,7 +203,7 @@ $('entry-fields').oninput=e=>{
     if(e.target.value.trim())config.names[seat]=e.target.value;
     else delete config.names[seat];
     save();
-    if(currentBase?.bundles)renderDistribution();
+    if(currentBase?.bundles||currentBase?.groups?.some(g=>g.ids))renderDistribution();
     return;
   }
   const id=e.target.dataset.entry;if(!id)return;
@@ -243,19 +243,23 @@ function calc(preserveStack=false){
   const maxDetail=capacity?.maxNominal!=null?
     'Максимальный номинал стека'+(amounts.some(x=>x!==anchor)?' при взносе '+money(anchor):'')+
     ' — '+number(capacity.maxNominal)+' без резерва (по общему запасу). ':'';
-  const impossible=()=>error('Стек недоступен',stockDetail+
+  const suggestion=()=>{
+    const candidate=M.nearestStack(config.denoms,amounts,cents,activeStock(),anchor,target);
+    return candidate?[{target:candidate.nominal,anchor,label:(candidate.nearest?'Ближайший доступный стек':'Доступный стек')+' · '+number(candidate.nominal)+' — применить'}]:[];
+  };
+  const impossible=(r)=>error('Стек недоступен',stockDetail+
     'Не удалось собрать точные стеки из выбранных номиналов и запасов.'+
-    (capacity?.available==null?' Указаны не все запасы.':'')+' Измени стек, набор или верни автоматический стек.');
+    (capacity?.available==null?' Указаны не все запасы.':'')+' Измени стек, набор или верни автоматический стек.'+(r?.limited?' Поиск сложной раскладки достиг лимита.':''),suggestion());
   if(fixed!==null){
     const incompatible=config.denoms.find(d=>!Number.isInteger(anchor*d/target));
-    if(incompatible!==undefined)return error('Стек недоступен','При таком стеке стоимость фишки номиналом '+number(incompatible)+' не выражается целым числом тетри. Измени стек, номиналы или верни автоматический стек.');
-    if(capacity?.required===null)return error('Стек недоступен','При таком курсе не все взносы переводятся в целые номиналы стеков. Измени стек или индивидуальные взносы.');
-    if(capacity?.insufficient)return error('Не хватает фишек',stockDetail+maxDetail+'Увеличь запас фишек или уменьши стек.');
+    if(incompatible!==undefined)return error('Стек недоступен','При таком стеке стоимость фишки номиналом '+number(incompatible)+' не выражается целым числом тетри. Измени стек, номиналы или верни автоматический стек.',suggestion());
+    if(capacity?.required===null)return error('Стек недоступен','При таком курсе не все взносы переводятся в целые номиналы стеков. Измени стек или индивидуальные взносы.',suggestion());
+    if(capacity?.insufficient)return error('Не хватает фишек',stockDetail+maxDetail+'Увеличь запас фишек или уменьши стек.',suggestion());
   }
   const individual=amounts.some(x=>x!==cents);
   if(individual){
     const r=M.mixedStacks(config.denoms,amounts,cents,activeStock(),fixed);
-    if(!r.ok&&fixed!==null)return impossible();
+    if(!r.ok&&fixed!==null)return impossible(r);
     if(!r.ok)return error('Нет общей раскладки','Не удалось подобрать единый курс и точные стеки. Проверь взносы, номиналы и запас фишек.');
     status(true,'✓ Суммы точные');
     $('rate-help').textContent='Единый курс · 1 единица = '+rateMoney(r.rate);
@@ -263,7 +267,7 @@ function calc(preserveStack=false){
     renderDistribution(preserveStack);renderRebuy();return;
   }
   const r=M.openingStack(config.denoms,cents,p,activeStock(),fixed);
-  if(!r.ok&&fixed!==null)return impossible();
+  if(!r.ok&&fixed!==null)return impossible(r);
   if(!r.ok){
     const suggestions=[];
     // Offer omitting a single denomination only if it really solves the problem.
@@ -311,6 +315,16 @@ function renderDistribution(preserveStack=false){
   const hint=M.blinds(b);
   $('blinds').textContent=hint?'Блайнды '+number(hint.small)+' / '+number(hint.big)+' · '+money(Math.round(hint.small*b.rate))+' / '+money(Math.round(hint.big*b.rate))+' · '+Number(hint.depth.toFixed(1)).toLocaleString('ru-RU')+' BB':'';
   if(group&&hint)$('blinds').textContent+=' · по меньшему стеку';
+  const variants=group?.variants?.length>1?group.variants:b.groups?.length>2?b.groups:null;
+  if(variants){
+    const labels=playing?seats():M.labelSeats(Array.from({length:p},(_,i)=>({id:i+1,name:config.names?.[i+1]?.trim()||'Игрок '+(i+1)})));
+    $('output').innerHTML='<p class="result-note">Точные стеки с разным составом фишек. Раздай по группам:</p>'+
+      variants.map((v,i)=>'<div class="deal-variant"><strong>'+v.ids.map(id=>titleOf(labels[id-1])).join(', ')+'</strong><span class="muted small">'+number(v.chips)+' шт. на человека · '+money(cents)+'</span><div class="variant-chips">'+v.rows.filter(r=>r.count).map(r=>'<span>'+chipHTML(r.denom)+' × '+number(r.count)+'</span>').join('')+'</div></div>').join('')+
+      '<table class="result-table distribution-table"><thead><tr><th>Фишка</th><th>На всех</th><th>Остаток</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr><td>'+chipHTML(r.denom)+'</td><td>'+number(r.issued)+'</td><td class="stock-remaining">'+(limits[r.denom]==null?'—':number(limits[r.denom]))+'</td></tr>').join('')+'</tbody></table>'+
+      (allKnown?'':'<p class="inventory-alert">Прочерк означает, что запас не указан.</p>');
+    return;
+  }
   if(b.groups){
     const [a,z]=b.groups;
     const qty=n=>n?number(n):'0';
@@ -319,6 +333,7 @@ function renderDistribution(preserveStack=false){
       rows.map((r,i)=>'<tr><td>'+chipHTML(r.denom)+'<span class="denom-value">'+money(r.unitCents)+'</span></td><td>'+qty(a.rows[i].count)+'</td><td>'+qty(z.rows[i].count)+'</td><td class="all-quantity">'+number(r.issued)+'</td><td class="stock-remaining">'+(limits[r.denom]??'—')+'</td></tr>').join('')+
       '</tbody><tfoot><tr><td>Итого</td><td>'+number(a.chips)+'</td><td>'+number(z.chips)+'</td><td>'+number(a.chips*a.players+z.chips*z.players)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
       '<p class="result-note">В столбцах А и Б указаны фишки на одного игрока каждой группы.</p>'+
+      (a.ids&&z.ids?'<p class="result-note">А: '+a.ids.map(id=>titleOf(playing?seats()[id-1]:{displayName:config.names?.[id]||'Игрок '+id})).join(', ')+' · Б: '+z.ids.map(id=>titleOf(playing?seats()[id-1]:{displayName:config.names?.[id]||'Игрок '+id})).join(', ')+'</p>':'')+
       (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
       (allKnown?'':'<p class="inventory-alert">Прочерк означает, что запас не указан.</p>');
     return;
@@ -364,9 +379,15 @@ function resultBreakdown(p,winner=false){
    cell('Выплата',p.value==null?'—':money(p.value),winner?'':'result-payout-'+p.id)+'</div>';
 }
 function winnerPanel(id,result){
- const panel=$(id),winner=result?.winner?result.people[result.winner-1]:null;
- panel.hidden=!winner;
- panel.innerHTML=winner?'<strong>🏆 Победитель · '+titleOf(winner)+'</strong><span class="prize-label">'+(winner.net>0?'Чистый выигрыш':'Чистый результат')+'</span><div class="prize '+(winner.net<0?'negative':winner.net>0?'positive':'')+'">'+signed(winner.net)+'</div>'+resultBreakdown(winner,true):'';
+ const panel=$(id),leaders=result?.ok?result.leaders||[]:[];
+ panel.hidden=!leaders.length;
+ if(!leaders.length){panel.innerHTML='';return}
+ const players=leaders.map(id=>result.people[id-1]),winner=players[0];
+ if(players.length>1){
+   panel.innerHTML='<strong>'+ (winner.net===0?'Ничья · все без прибыли':'🏆 Победители · '+players.map(titleOf).join(', '))+'</strong><div class="prize '+(winner.net>0?'positive':'')+'">'+signed(winner.net)+'</div>';
+   return;
+ }
+ panel.innerHTML='<strong>🏆 Победитель · '+titleOf(winner)+'</strong><span class="prize-label">'+(winner.net>0?'Чистый выигрыш':'Чистый результат')+'</span><div class="prize '+(winner.net<0?'negative':winner.net>0?'positive':'')+'">'+signed(winner.net)+'</div>'+resultBreakdown(winner,true);
 }
 function nextPlayerName(){
  const people=seats(),existing=new Set(people.map(p=>p.name));
@@ -488,10 +509,13 @@ function recordCash(zero,id=cashId,exit=early){
  changeGame(()=>{
    const p=seats()[id-1];if(!p||p.exit)return;
    if(exit){
+     const active=seats().filter(p=>!p.exit);
+     const outstanding=M.gameTotals(currentBase,ledger.entries).bank-seats().reduce((sum,p)=>sum+(p.exit?.amount||0),0);
+     if(active.length===1&&data.amount!==outstanding){alert('Последний игрок должен получить оставшийся банк: '+money(outstanding)+'.');return}
      if(!resetFinals())return;
      const rows=currentBase.rows.map(({denom})=>({denom,count:Number(data.values[denom]||0)})).filter(r=>r.count);
      ledger.entries.push({kind:'exit',player:id,rows,amount:data.amount,paid,moneyOnly:!!data.moneyOnly});
-     if(M.settlement(currentBase,ledger).winner)ledger.endedAt=Date.now();
+     if(M.settlement(currentBase,ledger).completed)ledger.endedAt=Date.now();
    }else{
      ledger.finals??={};ledger.finals[id]=data.values;
    }
@@ -522,13 +546,13 @@ function renderResults(){
  const r=M.settlement(currentBase,ledger);
  winnerPanel('winner-result',r);
 
- $('score-list').open=!r.winner;
- $('score-list').querySelector('summary').hidden=!r.winner;
- $('resume').hidden=!!r.winner;
+ $('score-list').open=!r.completed;
+ $('score-list').querySelector('summary').hidden=!r.completed;
+ $('resume').hidden=r.completed;
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
- const ranked=r.winner?[...r.people].sort((a,b)=>Number(b.id===r.winner)-Number(a.id===r.winner)):r.people;
+ const ranked=r.completed?[...r.people].sort((a,b)=>b.net-a.net||a.id-b.id):r.people;
  $('scores').innerHTML=ranked.map(p=>{
-   const editable=!p.exit&&!r.winner;
+   const editable=!p.exit&&!r.completed;
    const amount=p.value==null?'':String(p.value/100).replace('.',',');
    const controls=editable?`<div class="inline-stack">
      <label class="money-input"><input data-final="${p.id}" inputmode="decimal" autocomplete="off" aria-label="Итоговая сумма · ${titleOf(p)}" placeholder="Сумма" value="${amount}" aria-describedby="issue-${p.id}"><span>₾</span></label>
@@ -536,12 +560,12 @@ function renderResults(){
    </div><div class="stack-issue" id="issue-${p.id}"></div>`:'';
    return '<div class="seat-card score-card"><div class="seat-row"><b>'+titleOf(p)+'</b><span class="score-net"><small>Чистый результат</small><strong id="net-'+p.id+'"></strong></span></div>'+
    resultBreakdown(p)+
-   (p.id===r.winner?'<span class="state">Победитель</span>':p.exit?'<div class="badges inactive"><span class="state">'+(p.exit.amount?'Вышел':'Вылетел')+'</span>'+(p.exit.paid?'<span class="state paid">Выплачено</span>':'')+'</div>':controls)+'</div>';
+   (r.completed&&r.leaders.includes(p.id)&&p.net>0?'<span class="state">Победитель</span>':'')+(p.exit?'<div class="badges inactive"><span class="state">'+(p.exit.amount?'Вышел':'Вылетел')+'</span>'+(p.exit.paid?'<span class="state paid">Выплачено</span>':'')+'</div>':controls)+'</div>';
  }).join('');
  updateSummary(r);
- $('game').hidden=!!r.winner;
- $('final-duration').hidden=!r.winner;
- if(r.winner)$('final-duration').textContent=$('elapsed').textContent;
+ $('game').hidden=r.completed;
+ $('final-duration').hidden=!r.completed;
+ if(r.completed)$('final-duration').textContent=$('elapsed').textContent;
 }
 function updateSummary(r,invalid=false,edited=0){
  const last=r.people.find(p=>p.value==null);
@@ -555,6 +579,7 @@ function updateSummary(r,invalid=false,edited=0){
  const badChips=Object.values(r.diff).some(n=>n<0||(!r.pending&&!r.moneyOnly&&n>0));
  const error=invalid||excess||badChips||(!r.pending&&!r.ok&&!r.unassigned.length);
  const ready=r.ok&&!invalid;
+ winnerPanel('winner-result',ready?r:null);
  const balance=$('balance');
  const target=active.find(p=>p.id===edited&&p.value>0)?.id||active.find(p=>p.value>0)?.id;
  for(const p of r.people){
@@ -574,7 +599,7 @@ function updateSummary(r,invalid=false,edited=0){
  rest.hidden=rest.hidden||error;
  $('fix-stack').hidden=!error;
  $('quick-finish').textContent='Завершить без расчёта';
- $('finish-review').textContent=r.winner?'Новая игра':'Завершить игру';
+ $('finish-review').textContent=r.completed?'Новая игра':'Завершить игру';
  $('skip-stacks').hidden=ready;
  $('finish-review').hidden=!ready;
  balance.dataset.state=error?'error':ready?'ok':'pending';
@@ -584,8 +609,8 @@ function updateSummary(r,invalid=false,edited=0){
  '<div class="summary-status"><b>'+status+'</b><span>Стеки '+entered+' из '+active.length+'</span></div>'+
  '<progress aria-label="Заполнено стеков" max="'+(active.length||1)+'" value="'+entered+'"></progress>'+
  (badChips?'<div class="chip-warning">'+delta+'</div>':'');
- $('balance').hidden=!!r.winner;
- $('payments').hidden=!ready||!!r.winner&&r.transfers.length===1&&r.transfers[0].to===r.winner;
+ $('balance').hidden=r.completed;
+ $('payments').hidden=!ready||r.completed&&r.winner!==null&&r.transfers.length===1&&r.transfers[0].to===r.winner;
  $('payments').innerHTML=!ready||r.mode!=='bank'?'':'<h3>К выплате из банка</h3>'+
  (r.transfers.map(t=>'<div class="settle-row"><span>'+titleOf(r.people[t.to-1])+'</span><strong>'+money(t.amount)+'</strong></div>').join('')||'Все рассчитались.');
 }
@@ -644,7 +669,8 @@ function renderLedger(){
   if($('history').parentElement!==parent)parent.append($('history'));
   $('history').hidden=!playing&&!ledger.entries.length;
   $('history-title').textContent='История игры · '+ledger.entries.length;
-  $('start').disabled=!currentBase||!!(ledger.entries.length&&ledger.key!==currentBase.key)||!!(currentBase&&Object.values(M.remainingStock(activeStock(),currentBase.rows,currentBase.p,ledgerEntries())||{}).some(n=>n<0));
+  $('start').textContent=currentBase?.p===1?'Для игры нужны минимум 2 игрока':'Начать игру';
+  $('start').disabled=!currentBase||currentBase.p<2||!!(ledger.entries.length&&ledger.key!==currentBase.key)||!!(currentBase&&Object.values(M.remainingStock(activeStock(),currentBase.rows,currentBase.p,ledgerEntries())||{}).some(n=>n<0));
   updateGame();
   if(!ledger.entries.length){el.innerHTML='<p class="muted">Здесь появятся докупки, входы и выходы игроков.</p>';return}
   if(!currentBase||ledger.key!==currentBase.key){
@@ -801,7 +827,7 @@ $('rebuy-ledger').addEventListener('click',e=>{
      if(Object.keys(ledger.finals||{}).length&&!confirm('Отмена изменит баланс. Очистить введённые итоговые стеки?'))return;
      const endedAt=ledger.endedAt;
      ledger=result.ledger;
-     if(M.settlement(currentBase,ledger).winner)ledger.endedAt=endedAt||Date.now();
+     if(M.settlement(currentBase,ledger).completed)ledger.endedAt=endedAt||Date.now();
      if(!ledger.entries.length&&!playing)ledger.key=null;
    }else if(button.dataset.ledger==='clear'){
      if(!window.confirm('Очистить учёт всех докупок? Начальная раскладка и запасы сохранятся.'))return;
@@ -820,6 +846,7 @@ $('output').addEventListener('click',e=>{
   const a=actions[Number(b.dataset.action)];if(!a)return;
   if(a.remove!=null)config.denoms=config.denoms.filter(d=>d!==a.remove);
   if(a.denoms)config.denoms=a.denoms;
+  if(a.target!=null){config.target=String(a.target);selectedBuyin=a.anchor;if(a.anchor!==M.parseMoney(config.buyin))config.targetCents=a.anchor;else delete config.targetCents;}
   setInputs();calc();
 });
 $('bundle-list').onclick=e=>{
@@ -959,7 +986,7 @@ $('buy-sheet').oncancel=closeBuy;
 function showView(next,restore=false){
  if(!playing)return;
  closeBuy();$('game-info').open=false;
- const completed=!!M.settlement(currentBase,ledger).winner;
+ const completed=!!M.settlement(currentBase,ledger).completed;
  view=completed?'results':next;notify('');
  $('modes').hidden=completed;
  $('game').hidden=completed;
@@ -989,9 +1016,9 @@ function openGame(mode){
  renderDistribution();showView(mode,true);
 }
 $('start').onclick=()=>{
- if(!currentBase||playing||$('start').disabled)return;
+ if(!currentBase||currentBase.p<2||playing||$('start').disabled)return;
  changeGame(()=>{
-     if(!currentBase||playing||$('start').disabled)return;
+     if(!currentBase||currentBase.p<2||playing||$('start').disabled)return;
      gameId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
      trimSeats(currentBase.p);
      ledger.names=Object.fromEntries(Object.entries(config.names||{}).map(([id,name])=>[id,name.trim()]));

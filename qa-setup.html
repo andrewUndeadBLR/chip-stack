@@ -25,6 +25,9 @@ function exercise(){
    input('players',5);stock(60);input('nominal-stack','1000');
    check(get('start').disabled&&txt().includes('Необходимо 5 000, доступно 3 600')&&txt().includes('720 без резерва'),'Недостаток общего номинала 60');
    stock(80);check(get('start').disabled&&stack()==='1000'&&txt().includes('Необходимо 5 000, доступно 4 800')&&txt().includes('960 без резерва'),'Живой пересчёт запасов 80');
+   check(txt().includes('Ближайший доступный стек · 625'),'Ближайший точный номинал, а не верхняя граница 960');
+   document.querySelector('[data-action]').click();check(stack()==='625'&&!get('start').disabled,'Применение ближайшего стека');
+   input('nominal-stack','1000');
    stock(85);check(!get('start').disabled&&stack()==='1000'&&txt().includes('Точная выдача без пирамиды'),'Точный стек при 85 без пирамиды');
    stock(90);check(!get('start').disabled&&stack()==='1000'&&!txt().includes('Точная выдача без пирамиды'),'Пирамида при 90');
    stock(80);check(get('start').disabled&&stack()==='1000'&&txt().includes('4 800'),'Уменьшение запаса снова показывает ошибку');
@@ -33,6 +36,8 @@ function exercise(){
    click('entry-clear');input('nominal-stack','999');check(get('start').disabled&&txt().includes('целым числом тетри')&&!txt().includes('Не хватает фишек'),'Отдельная причина для курса');
    input('nominal-stack','1000');input('stock-5','');
    check(!txt().includes('доступно 3 300')&&!txt().includes('Не хватает фишек'),'Неизвестный запас не равен нулю');
+   input('players',1);stock('');click('stack-auto');
+   check(get('start').disabled&&get('start').textContent.includes('2 игрока')&&document.querySelector('.distribution-table'),'Один игрок: только калькулятор');
    input('players',7);stock('');click('stack-auto');
    check(!get('start').disabled&&get('nominal-stack').value===recommended,'Ручной пересчёт не меняет автоматический режим после сброса');
 
@@ -54,7 +59,22 @@ function exercise(){
    document.querySelector('[data-ledger="cancel"]').click();
    check(left()==='2,0','Отмена');
    mode('deal');
-   parent.postMessage('OK — запасы 60/80/85/90, пересчёт стека, причины ошибок, наборы, блайнды, две группы, докупка и отмена','*');
+   click('end');click('quick-finish');click('confirm-end');
+   const toggle=d=>document.querySelector('[data-denom="'+d+'"]').click();
+   toggle(5);toggle(20);toggle(50);
+   input('players',4);input('buyin','20');
+   input('stock-10',3);input('stock-20',6);input('stock-50',1);input('nominal-stack','50');
+   check(!get('start').disabled&&document.querySelector('.split')&&txt().includes('Игрок'),'Совместная точная раздача без пирамиды');
+   check(Array.from(document.querySelectorAll('.split tbody .stock-remaining'),e=>e.textContent).join()==='0,0,0','Точные остатки');
+   toggle(10);toggle(50);toggle(5);toggle(15);
+   input('players',5);input('buyin','0,35');input('stock-5',6);input('stock-15',7);input('stock-20',2);input('nominal-stack','35');
+   check(!get('start').disabled&&document.querySelectorAll('.deal-variant').length===3,'Три разных состава стека');
+   check(document.documentElement.scrollWidth<=innerWidth,'Ширина трёх групп');
+   toggle(15);toggle(25);
+   input('players',3);input('buyin','70');input('entry-2','40');input('entry-3','20');
+   input('stock-5',7);input('stock-20',2);input('stock-25',5);input('nominal-stack','70');
+   check(!get('start').disabled&&document.querySelectorAll('[data-bundle]').length===3,'Совместная раздача с тремя взносами');
+   parent.postMessage('OK — запасы 60/80/85/90, ближайший стек, один игрок, совместная раздача, три группы, смешанные взносы, наборы, докупка и отмена','*');
  }catch(e){parent.postMessage('Ошибка — '+e.message,'*')}
 }
 const frame=document.querySelector('iframe');

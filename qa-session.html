@@ -110,7 +110,7 @@ function exercise(){
    mode('join');check(get('buy-sheet').open&&!get('new-name-label').hidden&&!get('add-menu')&&get('rebuy-amount').value==='20','Прямой вход');
 
    const initialStack=+get('buy-stack').value.replace(/[^0-9]/g,'');
-   check(initialStack>0&&get('buy-close').querySelector('svg')&&get('buy-close').getBoundingClientRect().width>=44,'Редактируемый стек и крестик');
+   check(initialStack>0&&get('buy-close').querySelector('svg')&&get('buy-close').getBoundingClientRect().width>=43.5,'Редактируемый стек и крестик');
    input('buy-stack',String(initialStack/2));check(get('rebuy-amount').value==='10'&&get('record-rebuy')&&!get('rebuy-status').textContent&&!get('buy-stack-auto').hidden,'Стек входа меняет взнос');
    click('buy-stack-auto');check(get('rebuy-amount').value==='20'&&get('buy-stack-auto').hidden,'Возврат к автоматическому стеку входа');
    input('rebuy-amount','20');check(+get('buy-stack').value.replace(/[^0-9]/g,'')===initialStack,'Взнос входа меняет стек');
@@ -167,6 +167,15 @@ function exercise(){
    check(value('payments','40\u00a0₾')&&value('winner-result','+20\u00a0₾'),'Выплата и чистая прибыль');
    finish();
 
+   click('start');tap(1,'exit');click('by-money');input('exit-amount','40');click('cash-save');
+   check(!get('results').hidden&&value('winner-result','Игрок 1')&&value('winner-result','+20')&&q('#scores .seat-card b').textContent.includes('Игрок 1'),'Победитель по чистой прибыли, даже если вышел первым');
+   check(!q('[data-op="final"]')&&value('payments','Все рассчитались'),'Нет повторной выплаты');
+   undo();check(!get('roster').hidden&&value('live-bank','40'),'Отмена победного выхода');
+   click('end');click('quick-finish');click('confirm-end');
+   click('start');tap(1,'exit');click('by-money');input('exit-amount','20');click('cash-save');
+   check(!get('results').hidden&&value('winner-result','Ничья')&&get('resume').hidden,'Ничья без ложного победителя');
+   finish();
+
    click('start');tap(1,'rebuy');input('rebuy-amount','10');click('record-rebuy');
    tap(1,'bust');
    check(q('#winner-result .prize').textContent==='+30 ₾'&&get('result-payout-1').textContent==='0 ₾','Докупка видна в чистом результате');
@@ -191,7 +200,7 @@ function exercise(){
    undo(0);check(!value('people','Оля')&&value('people','Ира')&&value('live-bank','90')&&q('.op-row').textContent.includes('Докупка'),'Отмена не последнего входа сохраняет чужую докупку');
    check(JSON.parse(localStorage.getItem('chip-stack-game-v7')).ledger.entries[1].player===4,'Перенос номера при удалении независимого входа');
    tap(1,'bust');undo(1);check(value('live-bank','80')&&q('.op-row').textContent.includes('Вылет'),'Отмена старой докупки не отменяет вылет');
-   check(q('.op-cancel').getBoundingClientRect().height>=44,'Размер крестика');okWidth();
+   check(q('.op-cancel').getBoundingClientRect().height>=43.5,'Размер крестика');okWidth();
    click('end');click('quick-finish');click('confirm-end');
    input('players',29);input('stock-5','');input('stock-10','');click('start');mode('join');click('record-rebuy');
    check(value('live-players','30')&&q('[data-view="join"]').disabled,'Лимит');

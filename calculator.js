@@ -437,7 +437,105 @@
     if(left!==0||total!==amountCents||chips!==prev[target])throw new Error('Invalid exact change total');
     return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows),pyramid:'exact',omitted:d.filter(v=>!rows.some(r=>r.denom===v))};
   }
+  // Joint exact fallback. Allocate all seats against the same inventory,
+  // not a sequence of independent greedy group choices. Equal stacks remain
+  // preferred by the fast paths; this search permits arbitrary compositions.
+  function jointStacks(denoms,buyins,standard,stock,rate,mixed=false){
+    const d=[...new Set(denoms)].sort((a,b)=>a-b),supply=stockLimits(stock,1);
+    if(!supply||!d.length||!d.every(v=>DENOMINATIONS.includes(v))||!validRate(d,rate)||
+       !buyins.length||buyins.length>30||!buyins.every(v=>Number.isSafeInteger(v)&&v>0&&v<=500000))return {ok:false};
+    const raw=d.map(v=>unitCents(v,rate)),g=raw.reduce(gcd);
+    if(buyins.some(v=>v%g))return {ok:false};
+    const units=raw.map(v=>v/g),seats=buyins.map((v,i)=>({id:i+1,cents:v,target:v/g})).sort((a,b)=>b.target-a.target);
+    const total=seats.reduce((n,p)=>n+p.target,0),n=d.length;
+    const caps=d.map((v,i)=>Math.min(supply[v]??Infinity,Math.floor(total/units[i])));
+    const remaining=Array(seats.length+1).fill(0);
+    for(let i=seats.length-1;i>=0;i--)remaining[i]=remaining[i+1]+seats[i].target;
+    const failed=new Set(),allocations=[];
+    let budget=250000,limited=false;
+    function spend(){if(--budget<0){limited=true;return false}return true}
+    function seat(i){
+      if(i===seats.length)return true;
+      if(!spend())return false;
+      const key=i+':'+caps.join(',');
+      if(failed.has(key))return false;
+      if(caps.reduce((s,v,j)=>s+v*units[j],0)<remaining[i])return false;
+      const counts=Array(n).fill(0),target=seats[i].target;
+      function pick(j,left){
+        if(!spend())return false;
+        if(left===0){
+          allocations[i]=counts.slice();
+          if(seat(i+1))return true;
+          return false;
+        }
+        if(j<0)return false;
+        let capacity=0,divisor=0;
+        for(let k=0;k<=j;k++)if(caps[k]){capacity+=caps[k]*units[k];divisor=gcd(divisor,units[k])}
+        if(left>capacity||!divisor||left%divisor)return false;
+        const u=units[j],max=Math.min(caps[j],Math.floor(left/u)),min=Math.max(0,Math.ceil((left-capacity+caps[j]*u)/u));
+        // Favor roughly equal shares; explore every remaining count if needed.
+        const mid=Math.max(min,Math.min(max,Math.round(caps[j]*target/remaining[i])));
+        for(let z=0;z<=2*Math.max(mid-min,max-mid)&&!limited;z++){
+          const c=mid+(z%2?-(z+1)/2:z/2);
+          if(c<min||c>max)continue;
+          if(!spend())break;
+          counts[j]=c;caps[j]-=c;
+          if(pick(j-1,left-c*u))return true;
+          caps[j]+=c;counts[j]=0;
+        }
+        return false;
+      }
+      if(pick(n-1,target))return true;
+      if(!limited)failed.add(key);
+      return false;
+    }
+    if(!seat(0))return {ok:false,limited};
+    const variants=[];
+    for(let i=0;i<seats.length;i++){
+      const p=seats[i],counts=allocations[i],key=p.cents+':'+counts.join(',');
+      let v=variants.find(v=>v.key===key);
+      if(!v){
+        const rows=d.map((denom,j)=>({denom,count:counts[j],unitCents:raw[j],subtotalCents:counts[j]*raw[j]}));
+        v={key,cents:p.cents,ids:[],players:0,rows,chips:counts.reduce((a,b)=>a+b,0),nominal:nominalTotal(rows)};
+        variants.push(v);
+      }
+      v.ids.push(p.id);v.players++;
+    }
+    variants.sort((a,b)=>Number(b.cents===standard)-Number(a.cents===standard)||b.cents-a.cents||b.players-a.players||a.ids[0]-b.ids[0]);
+    const rows=variants[0].rows.map((row,j)=>({...row,issued:variants.reduce((sum,v)=>sum+v.players*v.rows[j].count,0)}));
+    if(!mixed&&buyins.every(v=>v===buyins[0]))return {ok:true,rate,total:buyins[0],rows,groups:variants.length>1?variants:undefined,chips:variants[0].chips,pyramid:'exact'};
+    const bundles=[...new Set(variants.map(v=>v.cents))].map(cents=>{
+      const groups=variants.filter(v=>v.cents===cents);
+      return {...groups[0],ids:groups.flatMap(v=>v.ids).sort((a,b)=>a-b),variants:groups};
+    });
+    return {ok:true,rate,rows,bundles,chips:bundles[0].chips,pyramid:'exact'};
+  }
+  // A common integer-tetri rate must be k/gcd(denominations), where k
+  // divides every contribution. Enumerate those finite candidates by distance.
+  function nearestStack(denoms,buyins,standard,stock,anchor,target){
+    if(!Number.isSafeInteger(target)||target<1||!Number.isSafeInteger(anchor)||anchor<1||
+       !denoms.length||!buyins.length||!buyins.every(v=>Number.isSafeInteger(v)&&v>0))return null;
+    const dg=denoms.reduce(gcd),cg=buyins.reduce(gcd),candidates=[];
+    const capacity=manualStackStock(denoms,stock,buyins,anchor,target);
+    if(!capacity)return null;
+    function add(k){
+      const nominal=anchor*dg/k;
+      if(Number.isSafeInteger(nominal)&&nominal>0&&nominal<=9999999999&&nominal!==target&&
+         (capacity.maxNominal===null||BigInt(nominal)<=capacity.maxNominal))candidates.push({nominal,rate:k/dg});
+    }
+    for(let k=1;k*k<=cg;k++)if(cg%k===0){add(k);if(k*k!==cg)add(cg/k)}
+    candidates.sort((a,b)=>Math.abs(a.nominal-target)-Math.abs(b.nominal-target)||a.nominal-b.nominal);
+    let limited=false;
+    for(const candidate of candidates){
+      const r=buyins.every(v=>v===buyins[0])?openingStack(denoms,buyins[0],buyins.length,stock,candidate.rate):
+        mixedStacks(denoms,buyins,standard,stock,candidate.rate);
+      if(r.ok)return {...candidate,nearest:!limited};
+      limited||=!!r.limited;
+    }
+    return null;
+  }
   function openingStack(denoms,cents,players,stock={},fixed=null){
+    if(!Number.isInteger(players)||players<1||players>30||!Number.isSafeInteger(cents)||cents<1||cents>500000)return {ok:false};
     const limits=stockLimits(stock,players);
     if(!limits)return {ok:false};
     let r=autoStack(denoms,cents,limits,true,fixed);
@@ -451,6 +549,15 @@
           {denom:d,count:0,unitCents:unitCents(d,fixed),subtotalCents:0});
         return {...exact,rows};
       }
+    }
+    if(!r.ok&&denoms.some(d=>limits[d]!=null)){
+      let limited=false;
+      for(const rate of fixed!==null?[fixed]:denoms.some(d=>d>=500)?[...EXTRA_RATES,...RATES]:RATES){
+        const joint=jointStacks(denoms,Array(players).fill(cents),cents,stock,rate);
+        if(joint.ok)return joint;
+        limited||=!!joint.limited;
+      }
+      return {ok:false,limited};
     }
     return r;
   }
@@ -500,7 +607,13 @@
       }
       if(best)return best;
     }
-    return {ok:false};
+    let limited=false;
+    for(const rate of rates){
+      const joint=jointStacks(d,buyins,standard,stock,rate,true);
+      if(joint.ok)return joint;
+      limited||=!!joint.limited;
+    }
+    return {ok:false,limited};
   }
   function gameTotals(base,entries){
     const players=base.p+entries.reduce((n,e)=>n+(e.kind==='join'?1:e.kind==='exit'?-1:0),0);
@@ -602,7 +715,7 @@
   // Both blinds must be payable without change by every starting stack.
   function blinds(base){
     if(base.p<2)return null;
-    const stacks=base.bundles||base.groups||[base];
+    const stacks=base.bundles?.flatMap(b=>b.variants||[b])||base.groups||[base];
     const nominal=base.bundles?Math.min(...stacks.map(g=>g.nominal)):base.nominal;
     const possible=stacks.map(({rows})=>{
       let values=new Map([[0,0]]);
@@ -760,8 +873,12 @@
         if(!b.left)j++;
       }
     }
-    return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
+    const completed=!!(ok&&survivor);
+    const bestNet=ok?Math.max(...people.map(p=>p.net)):null;
+    const leaders=ok?people.filter(p=>p.net===bestNet).map(p=>p.id):[];
+    return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,
+      completed,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
   }
-  const api={manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

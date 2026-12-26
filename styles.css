@@ -432,3 +432,9 @@ html:has(.sheet[open]){overflow:hidden}
  .result-breakdown span,.score-net small{font-size:11px}
  .score-net strong{font-size:17px}
 }
+
+/* Distinct exact stacks for a constrained inventory. */
+.deal-variant{display:grid;gap:6px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+.deal-variant strong{overflow-wrap:anywhere}.variant-chips{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.variant-chips>span{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.variant-chips .chip{width:32px;height:32px;font-size:11px}
