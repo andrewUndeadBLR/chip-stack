@@ -8,7 +8,7 @@
   // physical chip is still worth a positive whole number of tetri.
   const EXTRA_RATES = [0.0001,0.0002,0.0005,0.001,0.002,0.004,0.005,0.01,0.02,0.04,0.05,0.1,0.2,0.4,0.5];
   const unitCents = (d,rate)=>Math.round(d*rate);
-  const validRate = (d,rate)=>(RATES.includes(rate)||EXTRA_RATES.includes(rate))&&d.every(v=>unitCents(v,rate)>0&&Math.abs(v*rate-unitCents(v,rate))<1e-8);
+  const validRate = (d,rate)=>(Number.isFinite(rate)&&rate>0&&rate<=500000)&&d.every(v=>unitCents(v,rate)>0&&Math.abs(v*rate-unitCents(v,rate))<1e-8);
   const rowsValue = (rows,rate)=>rows.reduce((sum,r)=>sum+unitCents(r.denom,rate)*r.count,0);
   const gcd = (a,b) => b ? gcd(b,a%b) : a;
   function parseMoney(s,max=500000){
@@ -152,8 +152,13 @@
     const deviation=rows.reduce((sum,row,i)=>sum+Math.abs(row.count/chips-(n-i)/weight),0);
     return Math.abs(chips-45)+50*deviation;
   }
-  function autoStack(denoms,cents,limits={},allowEqual=false){
+  function autoStack(denoms,cents,limits={},allowEqual=false,fixed=null){
     for(const strict of allowEqual?[true,false]:[true]){
+      if(fixed!==null){
+        const exact=solve(denoms,cents,fixed,{limits,strict});
+        if(exact.ok)return exact;
+        continue;
+      }
       const best=alternatives(denoms,cents,null,{limits,strict})[0];
       if(best)return best;
     }
@@ -398,14 +403,14 @@
     return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows),pyramid:'exact',omitted:d.filter(v=>!rows.some(r=>r.denom===v))};
   }
   // All seats share a rate. Reserve actual chips after each group of equal entries.
-  function mixedStacks(denoms,buyins,standard,stock={}){
+  function mixedStacks(denoms,buyins,standard,stock={},fixed=null){
     const d=[...new Set(denoms)].sort((a,b)=>a-b),supply=stockLimits(stock,1);
     if(!supply||!d.length||!d.every(v=>DENOMINATIONS.includes(v))||!buyins.length||buyins.length>30||
        !buyins.every(v=>Number.isSafeInteger(v)&&v>=1&&v<=500000))return {ok:false};
     const groups=[...new Set(buyins)].map(cents=>({
       cents,ids:buyins.flatMap((v,i)=>v===cents?[i+1]:[])
     })).sort((a,b)=>Number(b.cents===standard)-Number(a.cents===standard)||b.ids.length-a.ids.length||b.cents-a.cents);
-    const rates=(d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES).filter(rate=>
+    const rates=(fixed!==null?[fixed]:d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES).filter(rate=>
       validRate(d,rate)&&buyins.every(c=>c%d.map(v=>unitCents(v,rate)).reduce(gcd)===0));
     const orders=[groups];
     if(d.some(v=>supply[v]!=null))orders.push([...groups].reverse());
@@ -465,12 +470,12 @@
   }
   // Fallback only. Search two group sizes jointly, from high denominations
   // down. An omitted denomination doesn't relax the order of the others.
-  function splitStack(denoms,cents,players,stock){
+  function splitStack(denoms,cents,players,stock,fixed=null){
     const d=[...new Set(denoms)].sort((a,b)=>a-b),n=d.length;
     const supply=stockLimits(stock,1);
     if(!supply||!Number.isInteger(players)||players<2||players>30||!Number.isSafeInteger(cents)||cents<1||cents>500000||
        n<2||d.some(v=>!DENOMINATIONS.includes(v)||supply[v]===0)||!d.some(v=>supply[v]!=null))return {ok:false};
-    const rates=d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES;
+    const rates=fixed!==null?[fixed]:d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES;
     let best=null,score=Infinity;
     for(const rate of rates){
       if(!validRate(d,rate))continue;

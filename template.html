@@ -80,11 +80,6 @@
 </dialog>
 <section class="panel setup" aria-labelledby="setup-title">
   <h2 id="setup-title">Настройки игры</h2>
-  <details id="last-game" class="inventory" hidden>
-    <summary>Последняя партия</summary>
-    <div id="last-summary"></div>
-    <button id="forget-last" class="quiet" type="button">Удалить сохранённые итоги</button>
-  </details>
   <div class="fields">
     <div class="field"><label for="players">Игроков</label><div class="stepper"><button id="minus" type="button" aria-label="Уменьшить число игроков">−</button><input id="players" type="number" min="1" max="30" step="1" value="5" inputmode="numeric"><button id="plus" type="button" aria-label="Увеличить число игроков">+</button></div></div>
     <div class="field"><label for="buyin">Взнос по умолчанию</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
@@ -107,6 +102,11 @@
 </section>
 <section class="panel result" aria-labelledby="result-title" aria-live="polite">
   <div class="section-head"><h2 id="result-title">Распределение</h2><span id="status" class="status"></span></div>
+  <div class="stack-setting">
+    <label for="stack-target">Стек на <span id="stack-base">основной взнос</span></label>
+    <input id="stack-target" inputmode="numeric" autocomplete="off" placeholder="Авто" maxlength="10">
+    <button type="button" id="stack-auto" disabled>Авто</button>
+  </div>
   <p id="rate-help" class="rate-note"></p>
   <div id="bundle-list" hidden></div>
   <div id="summary" class="nominal-line"><span>Номинал стека игрока</span><strong id="nominal-stack">—</strong></div>
@@ -143,7 +143,7 @@
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.3.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.4.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>
@@ -160,6 +160,7 @@
    <div id="scan-stage"><canvas id="scan-preview" aria-label="Найденные группы фишек"></canvas></div>
    <div class="scan-tools"><span id="scan-live" aria-live="polite"></span><button id="scan-minus" aria-label="Уменьшить">−</button><button id="scan-plus" aria-label="Увеличить">+</button><button class="quiet" id="scan-zoom" aria-expanded="false">На весь экран</button></div>
   </div>
+  <label id="tray-control" hidden>Фишек в полном ряду <input id="tray-size" class="session-field" inputmode="numeric" maxlength="4"></label>
   <p class="small muted">Нажми на рамку, чтобы убрать или вернуть группу. Проверь номиналы и количество. Ноль исключает цвет.</p>
   <div class="scan-row scan-head"><span>Цвет</span><span>Номинал</span><span>Штук</span></div>
   <div id="scan-rows"></div>

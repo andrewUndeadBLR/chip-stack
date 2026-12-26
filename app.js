@@ -25,7 +25,7 @@ try{
   if(saved && typeof saved==='object'){
     const d=Array.isArray(saved.denoms)?saved.denoms.filter(v=>M.DENOMINATIONS.includes(v)):defaults.denoms;
     const stock={};for(const v of M.DENOMINATIONS)if(saved.stock?.[v]!=null)stock[v]=String(saved.stock[v]);
-    config={names:Object.fromEntries(Object.entries(saved.names||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==='string'&&v.length<=30)),players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
+    config={target:typeof saved.target==="string"?saved.target:"",names:Object.fromEntries(Object.entries(saved.names||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==='string'&&v.length<=30)),players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
   }
 }catch{}
 const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2}).format(c/100)+'\u00a0₾';
@@ -34,7 +34,9 @@ const activeStock=()=>Object.fromEntries(config.denoms.map(d=>[d,config.stock[d]
 const number=n=>new Intl.NumberFormat('ru-RU').format(n);
 function chipHTML(d){return '<span class="chip'+(d>=10000?' chip-five':d>=1000?' chip-four':'')+'" style="--chip-color:'+colors[d]+';--chip-text:'+(d===5?'#1a2824':'#fff')+'">'+d+'</span>'}
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(config))}catch{}}
-function setInputs(){$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock();$('extra-denoms').open=config.denoms.some(d=>M.EXTRA_DENOMINATIONS.includes(d))}
+$('stack-target').oninput=e=>{config.target=e.target.value.trim();calc()};
+$('stack-auto').onclick=()=>{config.target='';$('stack-target').value='';calc()};
+function setInputs(){$('stack-target').value=config.target||'';$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock();$('extra-denoms').open=config.denoms.some(d=>M.EXTRA_DENOMINATIONS.includes(d))}
 function renderChips(){
   const buttons=denoms=>denoms.map(d=>'<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+config.denoms.includes(d)+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(config.denoms.includes(d)?'✓':'—')+'</span></button>').join('');
   $('main-denoms').innerHTML=buttons(M.BASIC_DENOMINATIONS);
@@ -180,6 +182,8 @@ function calc(){
   actions=[];selectedBuyin=null;$('bundle-list').hidden=true;
   const p=Number(config.players), cents=M.parseMoney(config.buyin);
   $('rate-help').textContent='';
+  $('stack-base').textContent=cents?money(cents):'основной взнос';
+  $('stack-auto').disabled=!config.target;
   const playerValid=Number.isInteger(p)&&p>=1&&p<=30;
   if(playerValid&&document.activeElement!==$('players'))trimSeats(p);
   save();
@@ -194,17 +198,24 @@ function calc(){
   const limits=M.stockLimits(activeStock(),p);
   if(!limits)return error('Проверь запасы','Укажи целое число от 0 до 99 999 или оставь поле пустым.');
   const specified=config.denoms.some(d=>limits[d]!=null);
+  const fixed=config.target?cents/Number(config.target):null;
+  if(config.target&&(!/^[0-9]+$/.test(config.target)||!Number.isSafeInteger(+config.target)||+config.target<1))
+    return error('Проверь стек','Введи целый номинал больше нуля или нажми «Авто».');
+  const impossible=()=>error('Стек недоступен','Для такого стека нужна точная сумма в тетри по каждому номиналу и достаточно фишек для всех взносов. Измени стек, набор или нажми «Авто».');
+  if(fixed!==null&&config.denoms.some(d=>!Number.isInteger(cents*d/Number(config.target))))return impossible();
   const individual=amounts.some(x=>x!==cents);
   if(individual){
-    const r=M.mixedStacks(config.denoms,amounts,cents,activeStock());
+    const r=M.mixedStacks(config.denoms,amounts,cents,activeStock(),fixed);
+    if(!r.ok&&fixed!==null)return impossible();
     if(!r.ok)return error('Нет общей раскладки','Не удалось подобрать единый курс и точные стеки. Проверь взносы, номиналы и запас фишек.');
     status(true,'✓ Суммы точные');
     $('rate-help').textContent='Единый курс · 1 единица = '+rateMoney(r.rate);
     currentBase={...r,p,cents,buyins:amounts,nominal:r.bundles[0].nominal,key:JSON.stringify([p,cents,r.rate,amounts,r.rows])};
     renderDistribution();renderRebuy();return;
   }
-  let r=M.autoStack(config.denoms,cents,limits,true);
-  if(!r.ok&&specified)r=M.splitStack(config.denoms,cents,p,activeStock());
+  let r=M.autoStack(config.denoms,cents,limits,true,fixed);
+  if(!r.ok&&specified)r=M.splitStack(config.denoms,cents,p,activeStock(),fixed);
+  if(!r.ok&&fixed!==null)return impossible();
   if(!r.ok){
     const suggestions=[];
     // Offer omitting a single denomination only if it really solves the problem.
@@ -454,7 +465,8 @@ function renderResults(){
  $('undo-finish').hidden=!r.winner;
  $('resume').hidden=!!r.winner;
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
- $('scores').innerHTML=r.people.map(p=>{
+ const ranked=r.winner?[...r.people].sort((a,b)=>Number(b.id===r.winner)-Number(a.id===r.winner)):r.people;
+ $('scores').innerHTML=ranked.map(p=>{
    const editable=!p.exit&&!r.winner;
    const amount=p.value==null?'':String(p.value/100).replace('.',',');
    const controls=editable?`<div class="inline-stack">
@@ -897,34 +909,6 @@ $('clear-count').onclick=()=>{counts={};for(const el of $('count-fields').queryS
 $('end').onclick=()=>{
  showView('results');
 };
-const lastKey='chip-stack-last-game-v1';
-function renderLast(){
- const panel=$('last-game'),summary=$('last-summary');
- panel.open=false;panel.hidden=true;summary.replaceChildren();
- try{
-   const last=JSON.parse(localStorage.getItem(lastKey));
-   if(!last)return;
-   const r=M.settlement(last.base,last.ledger);
-   if(!r.ok)return;
-   const date=new Date(last.time).toLocaleDateString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
-   const info=document.createElement('p');
-   info.className='small muted';
-   info.textContent=date+' · '+last.duration+' · Банк '+money(r.bank);
-   summary.append(info);
-   for(const p of r.people){
-     const row=document.createElement('div');
-     row.className='seat-card';
-     row.innerHTML='<div class="seat-row"><b>'+(r.winner===p.id?'🏆 ':'')+titleOf(p)+'</b><strong class="'+(p.net<0?'negative':'positive')+'">'+signed(p.net)+'</strong></div><div class="seat-details">Внесено '+money(p.bought)+' · '+(p.exit?.paid?'Получено ':'Стек ')+money(p.value)+'</div>';
-     summary.append(row);
-   }
-   panel.hidden=false;
- }catch{summary.replaceChildren()}
-}
-$('forget-last').onclick=()=>{
- if(!confirm('Удалить итоги последней партии?'))return;
- localStorage.removeItem(lastKey);renderLast();
-};
-renderLast();
 $('finish-review').onclick=()=>nextGame(false);
 $('quick-finish').onclick=()=>{
  if(!playing||view!=='results'||$('finish').open)return;
@@ -943,11 +927,6 @@ function nextGame(discard){
  changeGame(()=>{
    const r=M.settlement(currentBase,ledger);
    if(!r.ok&&!discard)return;
-   if(r.ok&&!discard){
-     tick();
-     const last={base:currentBase,ledger,time:ledger.endedAt||Date.now(),duration:$('elapsed').textContent};
-     localStorage.setItem(lastKey,JSON.stringify(last));
-   }
    const names={};
    for(const p of r.people.slice(0,currentBase.p)){
      if(p.name!=='Игрок '+p.id)names[p.id]=p.name;
@@ -957,7 +936,7 @@ function nextGame(discard){
    localStorage.removeItem(sessionKey);snapshot=null;gameId='';revision=0;
    try{sessionStorage.removeItem(tabKey)}catch{}
    clearInterval(clock);notify('');document.body.classList.remove('playing');$('game-info').open=false;
-   config=next;renderLast();
+   config=next;
    playing=false;view='deal';counts={};ledger={key:null,entries:[]};saveLedger();
    $('results').hidden=true;$('roster').hidden=true;$('new-name').value='';recipientId=null;
    setup.hidden=false;setup.inert=false;$('game').hidden=true;$('counter').hidden=true;
@@ -1002,7 +981,7 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
  $('scan-close').onclick=()=>dialog.close();
  dialog.onclose=clear;
  function validate(){
-   const stock={},links={};let total=0,invalid=false;
+   const stock={},links={};let total=0,invalid=!!groups[0]?.tray&&!M.parseStock($('tray-size').value);
    for(const row of rows.children){
      const [color,d,qty]=row.children,n=M.parseStock(qty.value);
      if(n===0)continue;
@@ -1136,6 +1115,17 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
    else qty.value=(+qty.value||0)+g.removed;
    g.off=!g.off;draw();validate();
  };
+ $('tray-size').oninput=e=>{
+   const size=M.parseStock(e.target.value);
+   if(!size){$('scan-apply').disabled=true;return}
+   const totals=new Map();
+   for(const g of groups){
+     g.count=size;g.removed=size;
+     totals.set(g.row,(totals.get(g.row)||0)+(g.off?0:size));
+   }
+   for(const [row,count] of totals)row.children[2].value=count;
+   draw();validate();
+ };
  function review(found){
    if(!found.length){
      $('scan-status').textContent='Не удалось уверенно распознать фишки. Сними их крупнее, без посторонних предметов, или введи запасы вручную в разделе «Мой набор фишек».';
@@ -1149,7 +1139,9 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
    for(const g of groups)totals.set(g.color,(totals.get(g.color)||0)+g.count);
    const colors=[...totals.keys()];
    suggestions=suggestChipValues(colors,mapping,M.DENOMINATIONS,Object.fromEntries(totals));
-   $('scan-status').textContent=groups.some(g=>g.uncertain)?'Оценки расходятся. Проверь рамки и количество.':'Проверь предложенные номиналы и количество.';
+   $('tray-control').hidden=!groups[0].tray;
+   $('tray-size').value=groups[0].tray?groups[0].count:'';
+   $('scan-status').textContent=groups[0].tray?'Найдено рядов — '+groups.length+'. Оценка для одинаковых полных рядов. Уточни размер ряда, затем поправь неполные ряды и отдельные фишки в таблице.':groups.some(g=>g.uncertain)?'Оценки расходятся. Проверь рамки и количество.':'Проверь предложенные номиналы и количество.';
    $('scan-review').hidden=false;
    for(const color of colors.sort((a,b)=>suggestions[a]-suggestions[b])){
      add(color,totals.get(color));

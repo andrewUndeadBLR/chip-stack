@@ -1,6 +1,86 @@
 'use strict';
 if(typeof module!=='undefined')var chipModel=require('./chip-model');
 function scanChips({width,height,data}){
+ // In a packed tray the white edge markings break each colour into many
+ // disconnected pieces. Look for parallel channels before labelling blobs.
+ function tray(w,h,rgba){
+   if(w<240||h<120)return [];
+   const light=(x,y)=>rgba[(y*w+x)*4+1];
+   const step=Math.max(1,Math.round(w/500));
+   let start=-1,top=0,end=0;
+   for(let y=0;y+step*4<h;y+=step*4){
+     let edges=0;
+     for(let x=0;x<w;x+=step)for(let j=0;j<4;j++)
+       if(Math.abs(light(x,y+j*step)-light(x,y+(j+1)*step))>30)edges++;
+     if(edges*step>w*.48){if(start<0)start=y}
+     else start=-1;
+     if(start>=0&&y-start>end-top){top=start;end=y}
+   }
+   let len=end-top;
+   if(len<w*.15||len>w*.85)return [];
+   for(let y=top+Math.floor(len*.65);y<end;y++){let dark=0;for(let x=0;x<w;x++)if(light(x,y)<50)dark++;if(dark>w*.6){len=y-top;break}}
+   const profile=new Float64Array(w);
+   for(let x=0;x<w;x++){
+     for(let y=top+Math.round(len*.08);y<top+len*.68;y++)profile[x]+=light(x,y);
+     profile[x]/=len*.6;
+   }
+   const valleys=[],rad=Math.max(3,Math.round(len*.05));
+   for(let x=rad;x<w-rad;x++){
+     let min=true;
+     for(let i=x-rad;i<=x+rad;i++)if(profile[i]<profile[x]){min=false;break}
+     if(min&&profile[x]<108&&Math.min(profile[x-rad],profile[x+rad])-profile[x]>22&&x-(valleys.at(-1)??-w)>rad)valleys.push(x);
+   }
+   const gaps=valleys.slice(1).map((x,i)=>x-valleys[i]).filter(v=>v>len*.14&&v<len*.45).sort((a,b)=>a-b);
+   if(gaps.length<5)return [];
+   const pitch=gaps[Math.floor(gaps.length/2)],rows=[];
+   if(w-valleys.at(-1)<pitch*1.2)valleys.push(w);
+   if(valleys[0]>pitch*.8&&valleys[0]<pitch*1.2)valleys.unshift(0);
+   for(let i=1;i<valleys.length;i++){
+     const x=valleys[i-1],dx=valleys[i]-x;
+     if(Math.abs(dx-pitch)>pitch*.23)continue;
+     let r=0,g=0,b=0,n=0,edges=0;
+     for(let y=top+Math.round(len*.08);y<top+len*.68;y++)
+       for(let u=x+Math.ceil(dx*.2);u<x+dx*.8;u++){
+         const k=(y*w+u)*4;
+         r+=rgba[k];g+=rgba[k+1];b+=rgba[k+2];n++;
+         if(Math.abs(light(u,y)-light(u,y+step))>27)edges++;
+       }
+     if(edges<n*.09)continue;
+     const color=r>g*1.32?'Красный':g>r*1.055&&g>b*1.05?'Зелёный':b>g*1.045&&b>r*1.015?'Синий':g/n>158?'Белый':'Чёрный';
+     rows.push({x,y:top,dx,dy:len,color,uncertain:true,tray:true});
+   }
+   if(rows.length<6||rows.length*pitch<w*.46||new Set(rows.map(r=>r.color)).size<3)return [];
+   // Find the common period of the rim edges. Vote across channels so
+   // a reflection, a loose disc or a label cannot set the scale alone.
+   const periods=[];
+   for(const row of rows){
+     const signal=[];
+     for(let y=top+step*2;y<top+len*.8;y++){
+       let delta=0;
+       for(let x=row.x+Math.ceil(row.dx*.2);x<row.x+row.dx*.8;x++)delta+=light(x,y)-light(x,y+step);
+       signal.push(delta);
+     }
+     let best=0,period=0;
+     for(let i=60;i<=115;i++){
+       const p=i*pitch/1000;
+       if(p<2.2)continue;
+       let a=0,b=0;
+       for(let j=0;j<signal.length;j++){
+         a+=signal[j]*Math.cos(j*2*Math.PI/p);
+         b+=signal[j]*Math.sin(j*2*Math.PI/p);
+       }
+       const power=a*a+b*b;
+       if(power>best){best=power;period=p}
+     }
+     if(period)periods.push(period);
+   }
+   const period=periods.sort((a,b)=>a-b)[Math.floor(periods.length/2)];
+   if(!period||periods.filter(p=>Math.abs(p-period)<period*.055).length<rows.length*.55)return [];
+   // Exclude the outer lip at the end of the channel.
+   for(const row of rows)row.count=Math.max(1,Math.round(len/period)-1);
+   return rows;
+ }
+
  // Estimate illuminant from the lightest pixels, with bounded correction for colored backgrounds.
  const hist=[0,1,2].map(()=>new Uint32Array(256));
  for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++)hist[c][data[i+c]]++;
@@ -10,6 +90,22 @@ function scanChips({width,height,data}){
  let pixels=new Uint8ClampedArray(data.length);
  for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++)pixels[i+c]=data[i+c]*gain[c];
  const passes=[];
+ let frame=data,bestTray=[];
+ for(let turn=0;turn<4;turn++){
+   const w=turn%2?height:width,h=turn%2?width:height;
+   const packed=tray(w,h,frame);
+   if(packed.length){
+     for(const g of packed)for(let j=0;j<turn;j++)
+       [g.x,g.y,g.dx,g.dy]=[g.y,(j%2?h:w)-g.x-g.dx,g.dy,g.dx];
+     if(packed.length>bestTray.length)bestTray=packed;
+   }
+   if(turn===3)break;
+   const next=new Uint8ClampedArray(frame.length);
+   const src=new Uint32Array(frame.buffer,frame.byteOffset,w*h),dst=new Uint32Array(next.buffer);
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++)dst[x*h+h-1-y]=src[y*w+x];
+   frame=next;
+ }
+ if(bestTray.length)return bestTray;
  let w=width,h=height;
  for(let turn=0;turn<4;turn++){
    const groups=detect(w,h,pixels);

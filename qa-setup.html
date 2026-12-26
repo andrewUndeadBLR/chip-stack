@@ -12,6 +12,8 @@ function exercise(){
  const input=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('input',{bubbles:true}))};
  const mode=v=>document.querySelector('[data-view="'+v+'"]').click();
  try{
+   input('stack-target','1000');check(get('nominal-stack').textContent.replace(/[^0-9]/g,'')==='1000'&&!get('start').disabled,'Заданный стек');
+   input('stack-target','999');check(get('start').disabled,'Недоступный стек');click('stack-auto');
    check(get('blinds').textContent.includes('BB')&&!document.querySelector('.split'),'Блайнды');
    for(const v of [20,25])document.querySelector('[data-denom="'+v+'"]').click();
    input('stock-5',10);input('stock-10',2);

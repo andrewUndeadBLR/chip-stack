@@ -427,3 +427,13 @@ test('blinds target 100 BB, respect stack contents and skip unpayable pairs',()=
  const groups=[{rows},{rows:[{denom:10,count:10},{denom:100,count:9}]}];
  assert.deepEqual(M.blinds({p:7,nominal:1000,groups}),{small:10,big:20,depth:50});
 });
+
+test('fixed stack keeps the same rate for all entries and never silently reprices',()=>{
+ const d=[5,10,20,25];
+ const mixed=M.mixedStacks(d,[...Array(7).fill(2000),1000],2000,{},2);
+ assert.deepEqual(mixed.bundles.map(b=>b.nominal),[1000,500]);
+ assert.equal(M.autoStack(d,3500,{},true,3.5).ok,false);
+ assert.equal(M.nominalTotal(M.autoStack(d,3000,{},true,3).rows),1000);
+ assert.equal(M.autoStack(d,2000,{5:1,10:1,20:1,25:1},true,2).ok,false);
+ assert.equal(M.autoStack(d,2000,{},true,2000/999).ok,false);
+});

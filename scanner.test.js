@@ -127,3 +127,17 @@ test('bundled scanner worker runs without a network or external model files',()=
  vm.runInNewContext(script+'\nonmessage({data:frame})',{frame:{width,height,data},postMessage:groups=>result=groups});
  assert.ok(result.some(g=>Math.abs(g.count-20)<=1));
 });
+
+test('packed channels separate adjacent colours and ignore the untextured centre',()=>{
+ const shades=[[60,65,125],[65,125,70],[170,170,170],[175,45,45],[40,40,40]];
+ const result=sample((x,y)=>{
+   if(y<80||y>=240)return [12,12,12];
+   const i=Math.floor(x/40);
+   if((i===5||i===6)&&x%40>=4)return [195,190,170];
+   if(x%40<4)return [15,15,15];
+   return y%3===0?[245,245,245]:shades[i<5?i:i-7];
+ });
+ assert.equal(result.length,10);
+ assert.equal(new Set(result.map(g=>g.color)).size,5);
+ assert.ok(result.every(g=>g.tray&&g.uncertain&&Math.abs(g.count-53)<=2));
+});

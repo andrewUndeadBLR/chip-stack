@@ -349,9 +349,7 @@ html:has(.sheet[open]){overflow:hidden}
 #cash-note{font-size:14px}
 
 #final-duration{font-variant-numeric:tabular-nums;color:var(--muted)}
-#last-game{margin-top:12px}
-#last-summary .seat-row b{min-width:0;overflow-wrap:anywhere}
-#forget-last{color:var(--err);min-height:44px}
+
 #history>summary{font-size:16px;font-weight:650;cursor:pointer;padding:15px 0;border-top:1px solid var(--line)}
 #game:has(#balance:not([hidden])){position:sticky}
 #balance{--tone:var(--accent);margin:0;background:none;border-radius:0;padding:8px 0;line-height:1.3}
@@ -403,6 +401,12 @@ html:has(.sheet[open]){overflow:hidden}
 #history .ledger-actions{margin:6px 0}
 #history .ledger-actions button{min-height:44px;font-size:14px}
 #person-title{overflow-wrap:anywhere}
+
+.stack-setting{display:grid;grid-template-columns:1fr minmax(76px,30%) auto;align-items:center;gap:8px;margin:14px 0;font-size:14px}
+.stack-setting input{width:100%;min-width:0;text-align:center;font-size:16px;padding:10px 4px;color:var(--accent);background:#102a24;border:1px solid #708a79;border-radius:10px}
+.stack-setting button{min-height:44px;padding:0 10px;border:1px solid currentColor;border-radius:10px;color:var(--accent)}
+.stack-setting button:disabled{opacity:.45}
+.playing .stack-setting{display:none}
 
 </style>
 </head>
@@ -473,11 +477,6 @@ html:has(.sheet[open]){overflow:hidden}
 </dialog>
 <section class="panel setup" aria-labelledby="setup-title">
   <h2 id="setup-title">Настройки игры</h2>
-  <details id="last-game" class="inventory" hidden>
-    <summary>Последняя партия</summary>
-    <div id="last-summary"></div>
-    <button id="forget-last" class="quiet" type="button">Удалить сохранённые итоги</button>
-  </details>
   <div class="fields">
     <div class="field"><label for="players">Игроков</label><div class="stepper"><button id="minus" type="button" aria-label="Уменьшить число игроков">−</button><input id="players" type="number" min="1" max="30" step="1" value="5" inputmode="numeric"><button id="plus" type="button" aria-label="Увеличить число игроков">+</button></div></div>
     <div class="field"><label for="buyin">Взнос по умолчанию</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
@@ -500,6 +499,11 @@ html:has(.sheet[open]){overflow:hidden}
 </section>
 <section class="panel result" aria-labelledby="result-title" aria-live="polite">
   <div class="section-head"><h2 id="result-title">Распределение</h2><span id="status" class="status"></span></div>
+  <div class="stack-setting">
+    <label for="stack-target">Стек на <span id="stack-base">основной взнос</span></label>
+    <input id="stack-target" inputmode="numeric" autocomplete="off" placeholder="Авто" maxlength="10">
+    <button type="button" id="stack-auto" disabled>Авто</button>
+  </div>
   <p id="rate-help" class="rate-note"></p>
   <div id="bundle-list" hidden></div>
   <div id="summary" class="nominal-line"><span>Номинал стека игрока</span><strong id="nominal-stack">—</strong></div>
@@ -536,7 +540,7 @@ html:has(.sheet[open]){overflow:hidden}
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.3.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.4.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>
@@ -553,6 +557,7 @@ html:has(.sheet[open]){overflow:hidden}
    <div id="scan-stage"><canvas id="scan-preview" aria-label="Найденные группы фишек"></canvas></div>
    <div class="scan-tools"><span id="scan-live" aria-live="polite"></span><button id="scan-minus" aria-label="Уменьшить">−</button><button id="scan-plus" aria-label="Увеличить">+</button><button class="quiet" id="scan-zoom" aria-expanded="false">На весь экран</button></div>
   </div>
+  <label id="tray-control" hidden>Фишек в полном ряду <input id="tray-size" class="session-field" inputmode="numeric" maxlength="4"></label>
   <p class="small muted">Нажми на рамку, чтобы убрать или вернуть группу. Проверь номиналы и количество. Ноль исключает цвет.</p>
   <div class="scan-row scan-head"><span>Цвет</span><span>Номинал</span><span>Штук</span></div>
   <div id="scan-rows"></div>
@@ -575,7 +580,7 @@ html:has(.sheet[open]){overflow:hidden}
   // physical chip is still worth a positive whole number of tetri.
   const EXTRA_RATES = [0.0001,0.0002,0.0005,0.001,0.002,0.004,0.005,0.01,0.02,0.04,0.05,0.1,0.2,0.4,0.5];
   const unitCents = (d,rate)=>Math.round(d*rate);
-  const validRate = (d,rate)=>(RATES.includes(rate)||EXTRA_RATES.includes(rate))&&d.every(v=>unitCents(v,rate)>0&&Math.abs(v*rate-unitCents(v,rate))<1e-8);
+  const validRate = (d,rate)=>(Number.isFinite(rate)&&rate>0&&rate<=500000)&&d.every(v=>unitCents(v,rate)>0&&Math.abs(v*rate-unitCents(v,rate))<1e-8);
   const rowsValue = (rows,rate)=>rows.reduce((sum,r)=>sum+unitCents(r.denom,rate)*r.count,0);
   const gcd = (a,b) => b ? gcd(b,a%b) : a;
   function parseMoney(s,max=500000){
@@ -719,8 +724,13 @@ html:has(.sheet[open]){overflow:hidden}
     const deviation=rows.reduce((sum,row,i)=>sum+Math.abs(row.count/chips-(n-i)/weight),0);
     return Math.abs(chips-45)+50*deviation;
   }
-  function autoStack(denoms,cents,limits={},allowEqual=false){
+  function autoStack(denoms,cents,limits={},allowEqual=false,fixed=null){
     for(const strict of allowEqual?[true,false]:[true]){
+      if(fixed!==null){
+        const exact=solve(denoms,cents,fixed,{limits,strict});
+        if(exact.ok)return exact;
+        continue;
+      }
       const best=alternatives(denoms,cents,null,{limits,strict})[0];
       if(best)return best;
     }
@@ -965,14 +975,14 @@ html:has(.sheet[open]){overflow:hidden}
     return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows),pyramid:'exact',omitted:d.filter(v=>!rows.some(r=>r.denom===v))};
   }
   // All seats share a rate. Reserve actual chips after each group of equal entries.
-  function mixedStacks(denoms,buyins,standard,stock={}){
+  function mixedStacks(denoms,buyins,standard,stock={},fixed=null){
     const d=[...new Set(denoms)].sort((a,b)=>a-b),supply=stockLimits(stock,1);
     if(!supply||!d.length||!d.every(v=>DENOMINATIONS.includes(v))||!buyins.length||buyins.length>30||
        !buyins.every(v=>Number.isSafeInteger(v)&&v>=1&&v<=500000))return {ok:false};
     const groups=[...new Set(buyins)].map(cents=>({
       cents,ids:buyins.flatMap((v,i)=>v===cents?[i+1]:[])
     })).sort((a,b)=>Number(b.cents===standard)-Number(a.cents===standard)||b.ids.length-a.ids.length||b.cents-a.cents);
-    const rates=(d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES).filter(rate=>
+    const rates=(fixed!==null?[fixed]:d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES).filter(rate=>
       validRate(d,rate)&&buyins.every(c=>c%d.map(v=>unitCents(v,rate)).reduce(gcd)===0));
     const orders=[groups];
     if(d.some(v=>supply[v]!=null))orders.push([...groups].reverse());
@@ -1032,12 +1042,12 @@ html:has(.sheet[open]){overflow:hidden}
   }
   // Fallback only. Search two group sizes jointly, from high denominations
   // down. An omitted denomination doesn't relax the order of the others.
-  function splitStack(denoms,cents,players,stock){
+  function splitStack(denoms,cents,players,stock,fixed=null){
     const d=[...new Set(denoms)].sort((a,b)=>a-b),n=d.length;
     const supply=stockLimits(stock,1);
     if(!supply||!Number.isInteger(players)||players<2||players>30||!Number.isSafeInteger(cents)||cents<1||cents>500000||
        n<2||d.some(v=>!DENOMINATIONS.includes(v)||supply[v]===0)||!d.some(v=>supply[v]!=null))return {ok:false};
-    const rates=d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES;
+    const rates=fixed!==null?[fixed]:d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES;
     let best=null,score=Infinity;
     for(const rate of rates){
       if(!validRate(d,rate))continue;
@@ -1275,6 +1285,86 @@ if(typeof module!=='undefined')module.exports=chipModel;
 'use strict';
 if(typeof module!=='undefined')var chipModel=require('./chip-model');
 function scanChips({width,height,data}){
+ // In a packed tray the white edge markings break each colour into many
+ // disconnected pieces. Look for parallel channels before labelling blobs.
+ function tray(w,h,rgba){
+   if(w<240||h<120)return [];
+   const light=(x,y)=>rgba[(y*w+x)*4+1];
+   const step=Math.max(1,Math.round(w/500));
+   let start=-1,top=0,end=0;
+   for(let y=0;y+step*4<h;y+=step*4){
+     let edges=0;
+     for(let x=0;x<w;x+=step)for(let j=0;j<4;j++)
+       if(Math.abs(light(x,y+j*step)-light(x,y+(j+1)*step))>30)edges++;
+     if(edges*step>w*.48){if(start<0)start=y}
+     else start=-1;
+     if(start>=0&&y-start>end-top){top=start;end=y}
+   }
+   let len=end-top;
+   if(len<w*.15||len>w*.85)return [];
+   for(let y=top+Math.floor(len*.65);y<end;y++){let dark=0;for(let x=0;x<w;x++)if(light(x,y)<50)dark++;if(dark>w*.6){len=y-top;break}}
+   const profile=new Float64Array(w);
+   for(let x=0;x<w;x++){
+     for(let y=top+Math.round(len*.08);y<top+len*.68;y++)profile[x]+=light(x,y);
+     profile[x]/=len*.6;
+   }
+   const valleys=[],rad=Math.max(3,Math.round(len*.05));
+   for(let x=rad;x<w-rad;x++){
+     let min=true;
+     for(let i=x-rad;i<=x+rad;i++)if(profile[i]<profile[x]){min=false;break}
+     if(min&&profile[x]<108&&Math.min(profile[x-rad],profile[x+rad])-profile[x]>22&&x-(valleys.at(-1)??-w)>rad)valleys.push(x);
+   }
+   const gaps=valleys.slice(1).map((x,i)=>x-valleys[i]).filter(v=>v>len*.14&&v<len*.45).sort((a,b)=>a-b);
+   if(gaps.length<5)return [];
+   const pitch=gaps[Math.floor(gaps.length/2)],rows=[];
+   if(w-valleys.at(-1)<pitch*1.2)valleys.push(w);
+   if(valleys[0]>pitch*.8&&valleys[0]<pitch*1.2)valleys.unshift(0);
+   for(let i=1;i<valleys.length;i++){
+     const x=valleys[i-1],dx=valleys[i]-x;
+     if(Math.abs(dx-pitch)>pitch*.23)continue;
+     let r=0,g=0,b=0,n=0,edges=0;
+     for(let y=top+Math.round(len*.08);y<top+len*.68;y++)
+       for(let u=x+Math.ceil(dx*.2);u<x+dx*.8;u++){
+         const k=(y*w+u)*4;
+         r+=rgba[k];g+=rgba[k+1];b+=rgba[k+2];n++;
+         if(Math.abs(light(u,y)-light(u,y+step))>27)edges++;
+       }
+     if(edges<n*.09)continue;
+     const color=r>g*1.32?'Красный':g>r*1.055&&g>b*1.05?'Зелёный':b>g*1.045&&b>r*1.015?'Синий':g/n>158?'Белый':'Чёрный';
+     rows.push({x,y:top,dx,dy:len,color,uncertain:true,tray:true});
+   }
+   if(rows.length<6||rows.length*pitch<w*.46||new Set(rows.map(r=>r.color)).size<3)return [];
+   // Find the common period of the rim edges. Vote across channels so
+   // a reflection, a loose disc or a label cannot set the scale alone.
+   const periods=[];
+   for(const row of rows){
+     const signal=[];
+     for(let y=top+step*2;y<top+len*.8;y++){
+       let delta=0;
+       for(let x=row.x+Math.ceil(row.dx*.2);x<row.x+row.dx*.8;x++)delta+=light(x,y)-light(x,y+step);
+       signal.push(delta);
+     }
+     let best=0,period=0;
+     for(let i=60;i<=115;i++){
+       const p=i*pitch/1000;
+       if(p<2.2)continue;
+       let a=0,b=0;
+       for(let j=0;j<signal.length;j++){
+         a+=signal[j]*Math.cos(j*2*Math.PI/p);
+         b+=signal[j]*Math.sin(j*2*Math.PI/p);
+       }
+       const power=a*a+b*b;
+       if(power>best){best=power;period=p}
+     }
+     if(period)periods.push(period);
+   }
+   const period=periods.sort((a,b)=>a-b)[Math.floor(periods.length/2)];
+   if(!period||periods.filter(p=>Math.abs(p-period)<period*.055).length<rows.length*.55)return [];
+   // Exclude the outer lip at the end of the channel.
+   for(const row of rows)row.count=Math.max(1,Math.round(len/period)-1);
+   return rows;
+ }
+
  // Estimate illuminant from the lightest pixels, with bounded correction for colored backgrounds.
  const hist=[0,1,2].map(()=>new Uint32Array(256));
  for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++)hist[c][data[i+c]]++;
@@ -1284,6 +1374,22 @@ function scanChips({width,height,data}){
  let pixels=new Uint8ClampedArray(data.length);
  for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++)pixels[i+c]=data[i+c]*gain[c];
  const passes=[];
+ let frame=data,bestTray=[];
+ for(let turn=0;turn<4;turn++){
+   const w=turn%2?height:width,h=turn%2?width:height;
+   const packed=tray(w,h,frame);
+   if(packed.length){
+     for(const g of packed)for(let j=0;j<turn;j++)
+       [g.x,g.y,g.dx,g.dy]=[g.y,(j%2?h:w)-g.x-g.dx,g.dy,g.dx];
+     if(packed.length>bestTray.length)bestTray=packed;
+   }
+   if(turn===3)break;
+   const next=new Uint8ClampedArray(frame.length);
+   const src=new Uint32Array(frame.buffer,frame.byteOffset,w*h),dst=new Uint32Array(next.buffer);
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++)dst[x*h+h-1-y]=src[y*w+x];
+   frame=next;
+ }
+ if(bestTray.length)return bestTray;
  let w=width,h=height;
  for(let turn=0;turn<4;turn++){
    const groups=detect(w,h,pixels);
@@ -1646,7 +1752,7 @@ try{
   if(saved && typeof saved==='object'){
     const d=Array.isArray(saved.denoms)?saved.denoms.filter(v=>M.DENOMINATIONS.includes(v)):defaults.denoms;
     const stock={};for(const v of M.DENOMINATIONS)if(saved.stock?.[v]!=null)stock[v]=String(saved.stock[v]);
-    config={names:Object.fromEntries(Object.entries(saved.names||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==='string'&&v.length<=30)),players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
+    config={target:typeof saved.target==="string"?saved.target:"",names:Object.fromEntries(Object.entries(saved.names||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==='string'&&v.length<=30)),players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
   }
 }catch{}
 const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2}).format(c/100)+'\u00a0₾';
@@ -1655,7 +1761,9 @@ const activeStock=()=>Object.fromEntries(config.denoms.map(d=>[d,config.stock[d]
 const number=n=>new Intl.NumberFormat('ru-RU').format(n);
 function chipHTML(d){return '<span class="chip'+(d>=10000?' chip-five':d>=1000?' chip-four':'')+'" style="--chip-color:'+colors[d]+';--chip-text:'+(d===5?'#1a2824':'#fff')+'">'+d+'</span>'}
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(config))}catch{}}
-function setInputs(){$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock();$('extra-denoms').open=config.denoms.some(d=>M.EXTRA_DENOMINATIONS.includes(d))}
+$('stack-target').oninput=e=>{config.target=e.target.value.trim();calc()};
+$('stack-auto').onclick=()=>{config.target='';$('stack-target').value='';calc()};
+function setInputs(){$('stack-target').value=config.target||'';$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock();$('extra-denoms').open=config.denoms.some(d=>M.EXTRA_DENOMINATIONS.includes(d))}
 function renderChips(){
   const buttons=denoms=>denoms.map(d=>'<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+config.denoms.includes(d)+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(config.denoms.includes(d)?'✓':'—')+'</span></button>').join('');
   $('main-denoms').innerHTML=buttons(M.BASIC_DENOMINATIONS);
@@ -1801,6 +1909,8 @@ function calc(){
   actions=[];selectedBuyin=null;$('bundle-list').hidden=true;
   const p=Number(config.players), cents=M.parseMoney(config.buyin);
   $('rate-help').textContent='';
+  $('stack-base').textContent=cents?money(cents):'основной взнос';
+  $('stack-auto').disabled=!config.target;
   const playerValid=Number.isInteger(p)&&p>=1&&p<=30;
   if(playerValid&&document.activeElement!==$('players'))trimSeats(p);
   save();
@@ -1815,17 +1925,24 @@ function calc(){
   const limits=M.stockLimits(activeStock(),p);
   if(!limits)return error('Проверь запасы','Укажи целое число от 0 до 99 999 или оставь поле пустым.');
   const specified=config.denoms.some(d=>limits[d]!=null);
+  const fixed=config.target?cents/Number(config.target):null;
+  if(config.target&&(!/^[0-9]+$/.test(config.target)||!Number.isSafeInteger(+config.target)||+config.target<1))
+    return error('Проверь стек','Введи целый номинал больше нуля или нажми «Авто».');
+  const impossible=()=>error('Стек недоступен','Для такого стека нужна точная сумма в тетри по каждому номиналу и достаточно фишек для всех взносов. Измени стек, набор или нажми «Авто».');
+  if(fixed!==null&&config.denoms.some(d=>!Number.isInteger(cents*d/Number(config.target))))return impossible();
   const individual=amounts.some(x=>x!==cents);
   if(individual){
-    const r=M.mixedStacks(config.denoms,amounts,cents,activeStock());
+    const r=M.mixedStacks(config.denoms,amounts,cents,activeStock(),fixed);
+    if(!r.ok&&fixed!==null)return impossible();
     if(!r.ok)return error('Нет общей раскладки','Не удалось подобрать единый курс и точные стеки. Проверь взносы, номиналы и запас фишек.');
     status(true,'✓ Суммы точные');
     $('rate-help').textContent='Единый курс · 1 единица = '+rateMoney(r.rate);
     currentBase={...r,p,cents,buyins:amounts,nominal:r.bundles[0].nominal,key:JSON.stringify([p,cents,r.rate,amounts,r.rows])};
     renderDistribution();renderRebuy();return;
   }
-  let r=M.autoStack(config.denoms,cents,limits,true);
-  if(!r.ok&&specified)r=M.splitStack(config.denoms,cents,p,activeStock());
+  let r=M.autoStack(config.denoms,cents,limits,true,fixed);
+  if(!r.ok&&specified)r=M.splitStack(config.denoms,cents,p,activeStock(),fixed);
+  if(!r.ok&&fixed!==null)return impossible();
   if(!r.ok){
     const suggestions=[];
     // Offer omitting a single denomination only if it really solves the problem.
@@ -2075,7 +2192,8 @@ function renderResults(){
  $('undo-finish').hidden=!r.winner;
  $('resume').hidden=!!r.winner;
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
- $('scores').innerHTML=r.people.map(p=>{
+ const ranked=r.winner?[...r.people].sort((a,b)=>Number(b.id===r.winner)-Number(a.id===r.winner)):r.people;
+ $('scores').innerHTML=ranked.map(p=>{
    const editable=!p.exit&&!r.winner;
    const amount=p.value==null?'':String(p.value/100).replace('.',',');
    const controls=editable?`<div class="inline-stack">
@@ -2518,34 +2636,6 @@ $('clear-count').onclick=()=>{counts={};for(const el of $('count-fields').queryS
 $('end').onclick=()=>{
  showView('results');
 };
-const lastKey='chip-stack-last-game-v1';
-function renderLast(){
- const panel=$('last-game'),summary=$('last-summary');
- panel.open=false;panel.hidden=true;summary.replaceChildren();
- try{
-   const last=JSON.parse(localStorage.getItem(lastKey));
-   if(!last)return;
-   const r=M.settlement(last.base,last.ledger);
-   if(!r.ok)return;
-   const date=new Date(last.time).toLocaleDateString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
-   const info=document.createElement('p');
-   info.className='small muted';
-   info.textContent=date+' · '+last.duration+' · Банк '+money(r.bank);
-   summary.append(info);
-   for(const p of r.people){
-     const row=document.createElement('div');
-     row.className='seat-card';
-     row.innerHTML='<div class="seat-row"><b>'+(r.winner===p.id?'🏆 ':'')+titleOf(p)+'</b><strong class="'+(p.net<0?'negative':'positive')+'">'+signed(p.net)+'</strong></div><div class="seat-details">Внесено '+money(p.bought)+' · '+(p.exit?.paid?'Получено ':'Стек ')+money(p.value)+'</div>';
-     summary.append(row);
-   }
-   panel.hidden=false;
- }catch{summary.replaceChildren()}
-}
-$('forget-last').onclick=()=>{
- if(!confirm('Удалить итоги последней партии?'))return;
- localStorage.removeItem(lastKey);renderLast();
-};
-renderLast();
 $('finish-review').onclick=()=>nextGame(false);
 $('quick-finish').onclick=()=>{
  if(!playing||view!=='results'||$('finish').open)return;
@@ -2564,11 +2654,6 @@ function nextGame(discard){
  changeGame(()=>{
    const r=M.settlement(currentBase,ledger);
    if(!r.ok&&!discard)return;
-   if(r.ok&&!discard){
-     tick();
-     const last={base:currentBase,ledger,time:ledger.endedAt||Date.now(),duration:$('elapsed').textContent};
-     localStorage.setItem(lastKey,JSON.stringify(last));
-   }
    const names={};
    for(const p of r.people.slice(0,currentBase.p)){
      if(p.name!=='Игрок '+p.id)names[p.id]=p.name;
@@ -2578,7 +2663,7 @@ function nextGame(discard){
    localStorage.removeItem(sessionKey);snapshot=null;gameId='';revision=0;
    try{sessionStorage.removeItem(tabKey)}catch{}
    clearInterval(clock);notify('');document.body.classList.remove('playing');$('game-info').open=false;
-   config=next;renderLast();
+   config=next;
    playing=false;view='deal';counts={};ledger={key:null,entries:[]};saveLedger();
    $('results').hidden=true;$('roster').hidden=true;$('new-name').value='';recipientId=null;
    setup.hidden=false;setup.inert=false;$('game').hidden=true;$('counter').hidden=true;
@@ -2623,7 +2708,7 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
  $('scan-close').onclick=()=>dialog.close();
  dialog.onclose=clear;
  function validate(){
-   const stock={},links={};let total=0,invalid=false;
+   const stock={},links={};let total=0,invalid=!!groups[0]?.tray&&!M.parseStock($('tray-size').value);
    for(const row of rows.children){
      const [color,d,qty]=row.children,n=M.parseStock(qty.value);
      if(n===0)continue;
@@ -2757,6 +2842,17 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
    else qty.value=(+qty.value||0)+g.removed;
    g.off=!g.off;draw();validate();
  };
+ $('tray-size').oninput=e=>{
+   const size=M.parseStock(e.target.value);
+   if(!size){$('scan-apply').disabled=true;return}
+   const totals=new Map();
+   for(const g of groups){
+     g.count=size;g.removed=size;
+     totals.set(g.row,(totals.get(g.row)||0)+(g.off?0:size));
+   }
+   for(const [row,count] of totals)row.children[2].value=count;
+   draw();validate();
+ };
  function review(found){
    if(!found.length){
      $('scan-status').textContent='Не удалось уверенно распознать фишки. Сними их крупнее, без посторонних предметов, или введи запасы вручную в разделе «Мой набор фишек».';
@@ -2770,7 +2866,9 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
    for(const g of groups)totals.set(g.color,(totals.get(g.color)||0)+g.count);
    const colors=[...totals.keys()];
    suggestions=suggestChipValues(colors,mapping,M.DENOMINATIONS,Object.fromEntries(totals));
-   $('scan-status').textContent=groups.some(g=>g.uncertain)?'Оценки расходятся. Проверь рамки и количество.':'Проверь предложенные номиналы и количество.';
+   $('tray-control').hidden=!groups[0].tray;
+   $('tray-size').value=groups[0].tray?groups[0].count:'';
+   $('scan-status').textContent=groups[0].tray?'Найдено рядов — '+groups.length+'. Оценка для одинаковых полных рядов. Уточни размер ряда, затем поправь неполные ряды и отдельные фишки в таблице.':groups.some(g=>g.uncertain)?'Оценки расходятся. Проверь рамки и количество.':'Проверь предложенные номиналы и количество.';
    $('scan-review').hidden=false;
    for(const color of colors.sort((a,b)=>suggestions[a]-suggestions[b])){
      add(color,totals.get(color));
