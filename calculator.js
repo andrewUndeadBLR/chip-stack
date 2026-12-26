@@ -623,15 +623,22 @@
     for(const e of entries)for(const r of e.rows)issued[r.denom]+=(e.kind==='exit'?-1:1)*r.count;
     return {players,bank,issued};
   }
-  function stackValue(base,entries,counts){
-    const {issued}=gameTotals(base,entries);
-    let nominal=0,chips=0;
+  // The standalone counter is not an inventory operation. Only cash/settlement
+  // calculations pass issued quantities to enforce the recorded chip balance.
+  function countStack(base,counts,issued=null){
+    let nominal=0,chips=0,cents=0;
     for(const {denom} of base.rows){
       const raw=String(counts[denom]??'').trim(),n=Number(raw);
-      if(!/^\d*$/.test(raw)||!Number.isSafeInteger(n)||n>issued[denom])return {ok:false,denom,max:issued[denom]};
-      nominal+=denom*n;chips+=n;
+      if(!/^\d*$/.test(raw))return {ok:false,denom,...(issued?{max:issued[denom]}:{reason:'count'})};
+      if(!Number.isSafeInteger(n)||(issued&&n>issued[denom]))
+        return {ok:false,denom,...(issued?{max:issued[denom]}:{reason:'range'})};
+      nominal+=denom*n;chips+=n;cents+=unitCents(denom,base.rate)*n;
+      if(![nominal,chips,cents].every(Number.isSafeInteger))return {ok:false,denom,reason:'range',...(issued?{max:issued[denom]}:{})};
     }
-    return {ok:true,nominal,chips,cents:Math.round(nominal*base.rate)};
+    return {ok:true,nominal,chips,cents};
+  }
+  function stackValue(base,entries,counts){
+    return countStack(base,counts,gameTotals(base,entries).issued);
   }
   // Fallback only. Search two group sizes jointly, from high denominations
   // down. An omitted denomination doesn't relax the order of the others.
@@ -879,6 +886,6 @@
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,
       completed,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
   }
-  const api={nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

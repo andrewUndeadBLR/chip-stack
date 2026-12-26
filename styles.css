@@ -324,8 +324,6 @@ html:has(.sheet[open]){overflow:hidden}
 #take-rest{overflow-wrap:anywhere}
 #exit-choice button{flex:1;min-height:44px}
 .live-top{padding-block:8px;justify-content:space-between}
-#score-list summary{cursor:pointer;padding:14px 0;color:var(--accent);font-weight:600}
-#score-list:not([open]){margin-bottom:12px}
 #winner-result{text-align:center;padding:18px 10px}
 .prize{font-size:clamp(24px,6vw,36px);font-weight:750;color:var(--accent);margin:6px 0}
 #cash-note{font-size:14px}
@@ -417,20 +415,16 @@ html:has(.sheet[open]){overflow:hidden}
 .champion .prize:not(.positive):not(.negative){color:var(--text)}
 .result-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:10px 0 12px}
 .result-breakdown>div{min-width:0;padding:9px 10px;background:var(--surface);border-radius:9px}
-.result-breakdown span,.score-net small{display:block;color:var(--muted);font-size:12px;font-weight:500;line-height:1.25}
+.result-breakdown span{display:block;color:var(--muted);font-size:12px;font-weight:500;line-height:1.25}
 .result-breakdown strong,.champion .result-breakdown strong{display:block;margin:4px 0 0;font-size:16px;color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .winner-breakdown{border-top:1px solid #ffffff21;padding-top:12px;margin-bottom:0}
 .winner-breakdown>div{background:#102b244a}
-.score-net{flex:none;text-align:right}
-.score-net strong{display:block;font-size:19px;margin-top:2px;font-variant-numeric:tabular-nums}
-#scores .score-card{padding:14px 0}
 @media(max-width:360px){
  .op-row{grid-template-columns:minmax(0,1fr) auto 28px 40px;gap:3px}
  .op-row .op-cancel{width:40px}
  .result-breakdown{gap:6px}
  .result-breakdown>div{padding:8px}
- .result-breakdown span,.score-net small{font-size:11px}
- .score-net strong{font-size:17px}
+ .result-breakdown span{font-size:11px}
 }
 
 /* Distinct exact stacks for a constrained inventory. */
@@ -438,3 +432,28 @@ html:has(.sheet[open]){overflow:hidden}
 .deal-variant strong{overflow-wrap:anywhere}.variant-chips{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .variant-chips>span{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
 .variant-chips .chip{width:32px;height:32px;font-size:11px}
+
+/* Two-stage closing: only active stacks before confirmation, compact results after. */
+.playing.settlement-view .shell{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.settlement-view #game{padding-top:4px}
+.settlement-player{padding:12px 0;border-bottom:1px solid var(--line)}
+.settlement-player .seat-row{flex-wrap:wrap;row-gap:2px}
+.settlement-player .seat-row b{overflow-wrap:anywhere}
+.settlement-player .inline-stack input::placeholder{font-size:14px;font-weight:500;color:var(--muted)}
+#results #finish-review{margin-top:16px}
+#results #skip-stacks{margin-top:10px}
+#results #resume,#results #result-corrections,#back-results{width:100%;min-height:44px}
+#results #result-corrections{margin-top:8px}
+#final-balance{margin:14px 0 4px}
+.final-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.final-table th,.final-table td{padding:10px 3px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle;overflow-wrap:anywhere;font-size:14px}
+.final-table thead th{font-size:12px;color:var(--muted);font-weight:600;vertical-align:bottom}
+.final-table th:first-child{text-align:left;width:32%;padding-left:0}
+.final-table th:last-child,.final-table td:last-child{padding-right:0}
+.final-table tbody th{font-weight:650}
+.final-person{background:none;border:0;color:var(--text);text-align:left;font-weight:700;min-height:44px;padding:4px 0;overflow-wrap:anywhere;max-width:100%}
+.final-table small{display:block;color:var(--muted);font-size:11px;font-weight:500}
+#results .champion{margin-bottom:16px}
+#results #payments h3{font-size:15px;margin:14px 0 3px}
+#roster.corrections #champion,#roster.corrections .seat-buttons,#roster.corrections .pencil{display:none}
+@media(max-width:390px){.final-table th,.final-table td{font-size:12px;padding-inline:2px}.final-table thead th{font-size:11px}.final-table th:first-child{width:31%}}

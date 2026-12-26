@@ -243,6 +243,21 @@ test('stack value validates physical counts against issued chips and uses game r
  assert.equal(M.stackValue(base,[],{}).cents,0);
 });
 
+test('standalone counter accepts exchanged chips beyond the issued quantities without changing the game',()=>{
+ const base={p:7,cents:2000,rate:2,rows:[5,10,20,25,50,100].map(denom=>({denom,count:5}))};
+ const counts={5:'50',10:'55',20:'50',25:'50',50:'50',100:'50'};
+ const before=JSON.stringify(base);
+ assert.deepEqual(M.countStack(base,counts),{ok:true,chips:305,nominal:10550,cents:21100});
+ assert.equal(M.stackValue(base,[],counts).ok,false);
+ assert.equal(JSON.stringify(base),before);
+ assert.deepEqual(M.countStack(base,{25:'',100:'0'}),{ok:true,chips:0,nominal:0,cents:0});
+ for(const bad of ['-1','1.5','abc','1e3','+1','1 0','9007199254740992'])
+   assert.equal(M.countStack(base,{25:bad}).ok,false,bad);
+ assert.equal(M.countStack(base,{100:'9007199254740991'}).reason,'range');
+ assert.equal(M.countStack(base,{25:'1000000'}).cents,50000000);
+ assert.deepEqual(M.countStack({rate:0.002,rows:[{denom:500},{denom:1000}]},{500:3,1000:4}),{ok:true,chips:7,nominal:5500,cents:11});
+});
+
 test('25 GEL, seven players: spread the extra value across denominations',()=>{
  const d=[5,10,15,20,25,50,100];
  const r=M.solve(d,2500,2);

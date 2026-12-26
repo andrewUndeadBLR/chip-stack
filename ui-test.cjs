@@ -93,7 +93,7 @@ const norm=s=>s.replace(/[\u00a0\u202f]/g,' ');
   };
   const endGame=async()=>{
     if(await page.locator('#buy-sheet').isVisible())await page.locator('#buy-close').click();
-    await page.locator('[data-view=roster]').click();await page.locator('#end').click();await page.locator('#quick-finish:visible, #finish-review:visible').click();await page.locator('#confirm-end').click();
+    await page.locator('[data-view=roster]').click();await page.locator('#end').click();await page.locator('#quick-finish:visible').click();await page.locator('#confirm-end').click();
     await page.locator('#start').waitFor({state:'visible'});
     assert.equal(await page.locator('.rebuy').isVisible(),false);
   };
