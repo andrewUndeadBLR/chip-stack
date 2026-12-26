@@ -34,7 +34,7 @@ function exercise(){
    check(document.documentElement.scrollWidth<=innerWidth,'Ширина');
    click('start');document.querySelector('[data-op="rebuy"][data-seat="1"]').click();input('rebuy-amount','0,10');click('record-rebuy');
    check(left()==='0,0'&&get('live-bank').textContent.includes('0,70'),'Докупка');
-   document.querySelector('[data-ledger="undo"]').click();
+   document.querySelector('[data-ledger="cancel"]').click();
    check(left()==='2,0','Отмена');
    mode('deal');
    parent.postMessage('OK — наборы, блайнды, две группы, остатки, докупка и отмена','*');

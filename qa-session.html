@@ -122,12 +122,12 @@ function exercise(){
    check(get('buy-sheet').scrollWidth<=get('buy-sheet').clientWidth,'Ширина докупки');
    input('buy-stack',String(initialStack/2));check(get('rebuy-amount').value==='10'&&!get('buy-stack-auto').hidden,'Пересчёт докупки');
    click('buy-stack-auto');check(get('rebuy-amount').value==='20'&&get('buy-stack-auto').hidden,'Возврат к полному взносу');
-   input('rebuy-amount','15');input('buy-stack','0');click('buy-stack-auto');check(get('rebuy-amount').value==='15'&&get('record-rebuy'),'Возврат к последнему выбранному взносу после ошибки');
+   input('rebuy-amount','5');input('buy-stack','0');click('buy-stack-auto');check(get('rebuy-amount').value==='5'&&get('record-rebuy'),'Возврат к последнему выбранному взносу после ошибки');
    input('buy-stack',String(initialStack/2));check(!get('buy-stack-auto').hidden,'Повторное изменение');
    okWidth();click('record-rebuy');
    check(value('live-bank','50\u00a0₾')&&value('people','30\u00a0₾'),'Докупка');
    check(!get('buy-sheet').open&&!get('roster').hidden,'Возврат к списку');
-   const sum=q('#people .seat-sum strong');sum.click();check(!get('person-dialog').open&&document.elementFromPoint(...center(sum))===sum,'Сумма не открывает карточку игрока');
+   const sum=q('#people .seat-sum strong');sum.scrollIntoView({block:'center'});sum.click();check(!get('person-dialog').open&&document.elementFromPoint(...center(sum))===sum,'Сумма не открывает карточку игрока');
    check(!get('undo-now')&&!q('.undo-history')&&!get('notice').textContent&&q('.op-cancel'),'Только крестик в истории');undo();
    check(value('live-bank','40\u00a0₾'),'Сумма после отмены');
    tap(1,'rebuy');input('rebuy-amount','10');click('record-rebuy');okWidth();
