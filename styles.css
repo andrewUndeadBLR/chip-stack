@@ -442,8 +442,8 @@ html:has(.sheet[open]){overflow:hidden}
 .settlement-player .inline-stack input::placeholder{font-size:14px;font-weight:500;color:var(--muted)}
 #results #finish-review{margin-top:16px}
 #results #skip-stacks{margin-top:10px}
-#results #resume,#results #result-corrections,#back-results{width:100%;min-height:44px}
-#results #result-corrections{margin-top:8px}
+#results #resume,#results #reopen-result{width:100%;min-height:44px}
+#results #reopen-result{margin-top:8px}
 #final-balance{margin:14px 0 4px}
 .final-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .final-table th,.final-table td{padding:10px 3px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle;overflow-wrap:anywhere;font-size:14px}
@@ -455,5 +455,4 @@ html:has(.sheet[open]){overflow:hidden}
 .final-table small{display:block;color:var(--muted);font-size:11px;font-weight:500}
 #results .champion{margin-bottom:16px}
 #results #payments h3{font-size:15px;margin:14px 0 3px}
-#roster.corrections #champion,#roster.corrections .seat-buttons,#roster.corrections .pencil{display:none}
 @media(max-width:390px){.final-table th,.final-table td{font-size:12px;padding-inline:2px}.final-table thead th{font-size:11px}.final-table th:first-child{width:31%}}

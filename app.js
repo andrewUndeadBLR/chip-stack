@@ -547,7 +547,7 @@ function renderResults(){
  const r=M.settlement(currentBase,ledger),finished=isFinished(r);
  $('results-title').textContent=finished?'Итоги игры':'Расчёт выплат';
  $('resume').hidden=finished;
- $('result-corrections').hidden=!finished;
+ $('reopen-result').hidden=!finished;
  $('final-balance').hidden=!finished;
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
  if(finished){
@@ -827,7 +827,7 @@ $('rebuy-ledger').addEventListener('click',e=>{
    }else return;
    saveLedger();
    if(playing){
-     if(view==='results'||view==='corrections'||ledger.endedAt){renderDistribution();showView(ledger.endedAt?'results':'roster')}
+     if(view==='results'||ledger.endedAt){renderDistribution();showView(ledger.endedAt?'results':'roster')}
      else redraw();
      $('history').open=true;
    }else redraw();
@@ -977,8 +977,7 @@ function showView(next,restore=false){
  if(!playing)return;
  closeBuy();$('game-info').open=false;
  const completed=isFinished();
- view=completed?(next==='corrections'?'corrections':'results'):(next==='corrections'?'roster':next);notify('');
- const corrections=view==='corrections';
+ view=completed?'results':(next==='corrections'?'roster':next);notify('');
  $('modes').hidden=completed||view==='results';
  document.body.classList.toggle('settlement-view',completed||view==='results');
  $('game').hidden=completed;
@@ -990,9 +989,7 @@ function showView(next,restore=false){
  $('game-stage').textContent=completed?'Игра завершена':reviewing?'Расчёт выплат':'Игра идёт';
 
  $('end').setAttribute('aria-controls','results');
- $('roster').hidden=view!=='roster'&&!corrections;$('results').hidden=view!=='results';
- $('roster').classList.toggle('corrections',corrections);$('end').hidden=corrections;$('back-results').hidden=!corrections;
- if(corrections)$('history').open=true;
+ $('roster').hidden=view!=='roster';$('results').hidden=view!=='results';
  deal.hidden=view!=='deal';$('counter').hidden=view!=='count';
  for(const button of $('modes').children)button.setAttribute('aria-pressed',String(button.dataset.view===view));
  renderRebuy();saveTab();
@@ -1035,8 +1032,32 @@ $('finish-review').onclick=()=>{
    ledger.endedAt=Date.now();writeGame();showView('results');
  });
 };
-$('result-corrections').onclick=()=>showView('corrections');
-$('back-results').onclick=()=>showView('results');
+// A manual finish can be reopened without changing any recorded operations.
+ // An automatic finish has only one remaining player, so revoking the last
+ // exit is required to return to the ordinary game. Never undo a payout
+ // without explicit confirmation that the paid money has been returned.
+$('reopen-result').onclick=()=>{
+ if(!playing||view!=='results'||!isFinished())return;
+ changeGame(()=>{
+   const r=M.settlement(currentBase,ledger);
+   if(!isFinished(r))return;
+   if(!r.completed){
+     delete ledger.endedAt;
+     writeGame();showView('results');
+     return;
+   }
+   const index=ledger.entries.findLastIndex(e=>e.kind==='exit');
+   if(index<0)return;
+   const entry=ledger.entries[index],person=r.people[entry.player-1];
+   const result=M.cancelOperation(currentBase,ledger,index,activeStock());
+   if(!result.ok){alert('Не удалось безопасно отменить последний выход. Текущий расчёт сохранён.');return}
+   const message='Игра завершилась автоматически. Чтобы исправить расчёт, нужно возобновить игру и отменить '+(entry.amount?'выход':'вылет')+' игрока '+person.displayName+'.'+
+     (entry.paid?' Сначала верни в банк уже выплаченные '+money(entry.amount)+'.':'')+
+     ' Продолжить?';
+   if(!confirm(message))return;
+   ledger=result.ledger;writeGame();renderDistribution();showView('roster');$('history').open=true;
+ });
+};
 $('quick-finish').onclick=()=>{
  if(!playing||view!=='results'||isFinished()||$('finish').open)return;
  const t=M.gameTotals(currentBase,ledgerEntries());

@@ -22,8 +22,8 @@ function exercise(){
  const value=(id,s)=>get(id).textContent.includes(s);
  const qAllCount=()=>document.querySelectorAll('[data-final]').length;
  const qty=(d,n)=>set(q('[data-return="'+d+'"]'),n);
- const undo=(index=null)=>{if(!get('results').hidden&&!get('result-corrections').hidden)click('result-corrections');(index===null?q('[data-ledger="cancel"]'):q('[data-ledger="cancel"][data-index="'+index+'"]')).click()};
- const confirmResult=()=>{click('finish-review');check(value('results-title','Итоги игры')&&q('.final-table')&&get('modes').hidden&&get('balance').hidden&&!get('final-balance').hidden&&!get('result-corrections').hidden,'Отдельный экран итогов');check(!!JSON.parse(localStorage.getItem('chip-stack-game-v7')).ledger.endedAt,'Завершение сохранено');};
+ const undo=(index=null)=>{if(!get('results').hidden&&!get('reopen-result').hidden){click('reopen-result');if(index===null||get('roster').hidden)return}(index===null?q('[data-ledger="cancel"]'):q('[data-ledger="cancel"][data-index="'+index+'"]')).click()};
+ const confirmResult=()=>{click('finish-review');check(value('results-title','Итоги игры')&&q('.final-table')&&get('modes').hidden&&get('balance').hidden&&!get('final-balance').hidden&&!get('reopen-result').hidden,'Отдельный экран итогов');check(!!JSON.parse(localStorage.getItem('chip-stack-game-v7')).ledger.endedAt,'Завершение сохранено');};
  const finish=()=>{if(value('results-title','Расчёт выплат'))confirmResult();click('finish-review');check(!get('finish').open&&!q('.setup').hidden&&!get('last-game'),'Новая игра без подтверждения')};
  try{
    check(get('entry-fields').offsetHeight>0,'Всегда видны взносы');
@@ -148,7 +148,7 @@ function exercise(){
    check(get('history').parentElement.id==='roster'&&get('roster').hidden&&!get('result-history'),'История только у игроков');
    const snapshotBeforeDecline=localStorage.getItem('chip-stack-game-v7');
    window.confirm=()=>false;undo();window.confirm=()=>true;
-   check(snapshotBeforeDecline===localStorage.getItem('chip-stack-game-v7')&&!get('roster').hidden,'Отказ отменять выплаченный выход не меняет игру');click('back-results');
+   check(snapshotBeforeDecline===localStorage.getItem('chip-stack-game-v7')&&get('roster').hidden&&!get('results').hidden,'Отказ отменять выплаченный выход не меняет игру');
    check(value('balance','Баланс сходится')&&!get('pay-mode')&&value('payments','30\u00a0₾')&&!value('payments','Саша'),'Выплата');
    okWidth();finish();
    check(get('name-1').value==='<b>Саша</b>','Имя изменено за столом');
@@ -187,7 +187,7 @@ function exercise(){
    click('start');tap(1,'rebuy');input('rebuy-amount','10');click('record-rebuy');
    tap(1,'bust');
    check(q('#winner-result .prize').textContent==='+30 ₾'&&get('result-payout-1').textContent==='0 ₾','Докупка видна в чистом результате');
-   undo(0);check(!get('results').hidden&&q('#winner-result .prize').textContent==='+20 ₾'&&value('history','Вылетел'),'Отмена старой докупки пересчитывает победителя без отмены вылета');
+   undo(0);check(!get('roster').hidden&&value('live-bank','40'),'Возобновление и отмена старой докупки');tap(1,'bust');check(!get('results').hidden&&q('#winner-result .prize').textContent==='+20 ₾','Пересчёт победителя');
    undo();check(!get('roster').hidden&&!get('modes').hidden&&value('live-bank','40'),'Отмена вылета из итогов возобновляет игру');click('end');click('quick-finish');click('confirm-end');
 
    click('start');click('end');click('quick-finish');click('confirm-end');check(!q('.setup').hidden&&!get('last-game'),'Закрытие без стеков не показывает прошлый результат');

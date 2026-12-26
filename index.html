@@ -456,8 +456,8 @@ html:has(.sheet[open]){overflow:hidden}
 .settlement-player .inline-stack input::placeholder{font-size:14px;font-weight:500;color:var(--muted)}
 #results #finish-review{margin-top:16px}
 #results #skip-stacks{margin-top:10px}
-#results #resume,#results #result-corrections,#back-results{width:100%;min-height:44px}
-#results #result-corrections{margin-top:8px}
+#results #resume,#results #reopen-result{width:100%;min-height:44px}
+#results #reopen-result{margin-top:8px}
 #final-balance{margin:14px 0 4px}
 .final-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .final-table th,.final-table td{padding:10px 3px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle;overflow-wrap:anywhere;font-size:14px}
@@ -469,7 +469,6 @@ html:has(.sheet[open]){overflow:hidden}
 .final-table small{display:block;color:var(--muted);font-size:11px;font-weight:500}
 #results .champion{margin-bottom:16px}
 #results #payments h3{font-size:15px;margin:14px 0 3px}
-#roster.corrections #champion,#roster.corrections .seat-buttons,#roster.corrections .pencil{display:none}
 @media(max-width:390px){.final-table th,.final-table td{font-size:12px;padding-inline:2px}.final-table thead th{font-size:11px}.final-table th:first-child{width:31%}}
 
 </style>
@@ -496,7 +495,6 @@ html:has(.sheet[open]){overflow:hidden}
   <div id="champion" class="champion" role="status" hidden></div>
   <div id="people"></div>
   <button id="end" type="button" class="quiet">Завершить игру</button>
-  <button id="back-results" type="button" class="quiet" hidden>К итогам игры</button>
   <details id="history">
     <summary id="history-title">История игры</summary>
     <div id="rebuy-ledger"></div>
@@ -510,9 +508,9 @@ html:has(.sheet[open]){overflow:hidden}
   <p id="final-balance" class="positive small" hidden>✓ Баланс сходится</p>
   <button id="take-rest" class="primary-action" hidden></button>
   <div id="payments"></div>
-  <button id="result-corrections" class="quiet" hidden>К игрокам и истории</button>
   <button id="fix-stack" class="primary-action" hidden>Исправить расчёт</button>
   <button id="finish-review" class="primary-action">Подтвердить расчёт</button>
+  <button id="reopen-result" class="quiet" hidden>Исправить расчёт</button>
   <div id="skip-stacks"><button id="quick-finish" class="quiet">Завершить без расчёта</button></div>
   <button class="quiet" id="resume">Вернуться к игре</button>
 </section>
@@ -598,7 +596,7 @@ html:has(.sheet[open]){overflow:hidden}
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><div class="section-head"><h2>Завершить игру?</h2><button id="finish-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.8.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.8.2</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -2609,7 +2607,7 @@ function renderResults(){
  const r=M.settlement(currentBase,ledger),finished=isFinished(r);
  $('results-title').textContent=finished?'Итоги игры':'Расчёт выплат';
  $('resume').hidden=finished;
- $('result-corrections').hidden=!finished;
+ $('reopen-result').hidden=!finished;
  $('final-balance').hidden=!finished;
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
  if(finished){
@@ -2889,7 +2887,7 @@ $('rebuy-ledger').addEventListener('click',e=>{
    }else return;
    saveLedger();
    if(playing){
-     if(view==='results'||view==='corrections'||ledger.endedAt){renderDistribution();showView(ledger.endedAt?'results':'roster')}
+     if(view==='results'||ledger.endedAt){renderDistribution();showView(ledger.endedAt?'results':'roster')}
      else redraw();
      $('history').open=true;
    }else redraw();
@@ -3039,8 +3037,7 @@ function showView(next,restore=false){
  if(!playing)return;
  closeBuy();$('game-info').open=false;
  const completed=isFinished();
- view=completed?(next==='corrections'?'corrections':'results'):(next==='corrections'?'roster':next);notify('');
- const corrections=view==='corrections';
+ view=completed?'results':(next==='corrections'?'roster':next);notify('');
  $('modes').hidden=completed||view==='results';
  document.body.classList.toggle('settlement-view',completed||view==='results');
  $('game').hidden=completed;
@@ -3052,9 +3049,7 @@ function showView(next,restore=false){
  $('game-stage').textContent=completed?'Игра завершена':reviewing?'Расчёт выплат':'Игра идёт';
 
  $('end').setAttribute('aria-controls','results');
- $('roster').hidden=view!=='roster'&&!corrections;$('results').hidden=view!=='results';
- $('roster').classList.toggle('corrections',corrections);$('end').hidden=corrections;$('back-results').hidden=!corrections;
- if(corrections)$('history').open=true;
+ $('roster').hidden=view!=='roster';$('results').hidden=view!=='results';
  deal.hidden=view!=='deal';$('counter').hidden=view!=='count';
  for(const button of $('modes').children)button.setAttribute('aria-pressed',String(button.dataset.view===view));
  renderRebuy();saveTab();
@@ -3097,8 +3092,32 @@ $('finish-review').onclick=()=>{
    ledger.endedAt=Date.now();writeGame();showView('results');
  });
 };
-$('result-corrections').onclick=()=>showView('corrections');
-$('back-results').onclick=()=>showView('results');
+// A manual finish can be reopened without changing any recorded operations.
+ // An automatic finish has only one remaining player, so revoking the last
+ // exit is required to return to the ordinary game. Never undo a payout
+ // without explicit confirmation that the paid money has been returned.
+$('reopen-result').onclick=()=>{
+ if(!playing||view!=='results'||!isFinished())return;
+ changeGame(()=>{
+   const r=M.settlement(currentBase,ledger);
+   if(!isFinished(r))return;
+   if(!r.completed){
+     delete ledger.endedAt;
+     writeGame();showView('results');
+     return;
+   }
+   const index=ledger.entries.findLastIndex(e=>e.kind==='exit');
+   if(index<0)return;
+   const entry=ledger.entries[index],person=r.people[entry.player-1];
+   const result=M.cancelOperation(currentBase,ledger,index,activeStock());
+   if(!result.ok){alert('Не удалось безопасно отменить последний выход. Текущий расчёт сохранён.');return}
+   const message='Игра завершилась автоматически. Чтобы исправить расчёт, нужно возобновить игру и отменить '+(entry.amount?'выход':'вылет')+' игрока '+person.displayName+'.'+
+     (entry.paid?' Сначала верни в банк уже выплаченные '+money(entry.amount)+'.':'')+
+     ' Продолжить?';
+   if(!confirm(message))return;
+   ledger=result.ledger;writeGame();renderDistribution();showView('roster');$('history').open=true;
+ });
+};
 $('quick-finish').onclick=()=>{
  if(!playing||view!=='results'||isFinished()||$('finish').open)return;
  const t=M.gameTotals(currentBase,ledgerEntries());
