@@ -298,11 +298,12 @@
     subsets.sort((a,b)=>b.length-a.length||a.reduce((s,v)=>s+v,0)-b.reduce((s,v)=>s+v,0));
     const finish=r=>({...r,nominal:nominalTotal(r.rows),omitted:d.filter(v=>!r.rows.some(row=>row.denom===v)),
       pyramid:r.rows.length>1?(r.strict===false?'relaxed':'strict'):'single'});
-    if(baseRows.length===d.length&&rowsValue(baseRows,rate)===amountCents&&
-       baseRows.every((r,i)=>r.denom===d[i]&&r.count>0&&r.count<=caps[r.denom]&&(!i||baseRows[i-1].count-r.count>=(allowEqual?0:1)))){
-      return finish({ok:true,rate,total:amountCents,chips:baseRows.reduce((s,r)=>s+r.count,0),
-        strict:baseRows.every((r,i)=>!i||baseRows[i-1].count>r.count),
-        rows:baseRows.map(({denom,count})=>({denom,count,unitCents:unitCents(denom,rate),subtotalCents:unitCents(denom,rate)*count}))});
+    const usedBase=baseRows.filter(r=>r.count>0);
+    if(baseRows.length===d.length&&baseRows.every((r,i)=>r.denom===d[i]&&r.count>=0)&&rowsValue(baseRows,rate)===amountCents&&
+       usedBase.every((r,i)=>r.count<=caps[r.denom]&&(!i||usedBase[i-1].count-r.count>=(allowEqual?0:1)))){
+      return finish({ok:true,rate,total:amountCents,chips:usedBase.reduce((s,r)=>s+r.count,0),
+        strict:usedBase.every((r,i)=>!i||usedBase[i-1].count>r.count),
+        rows:usedBase.map(({denom,count})=>({denom,count,unitCents:unitCents(denom,rate),subtotalCents:unitCents(denom,rate)*count}))});
     }
     // Include omitted denominations in the error against the scaled opening stack.
     const baseChips=baseRows.reduce((n,r)=>n+r.count,0);
@@ -534,11 +535,54 @@
     }
     return null;
   }
+  // Large denominations are available for the session, not mandatory in
+  // every starting stack. Compare progressively wider playable pyramids.
+  // Keep the fixed exchange rate and retain zero rows for later rebuys.
+  function openingScore(r,cents){
+    const rows=r.rows.filter(v=>v.count>0);
+    const largest=Math.max(...rows.map(v=>v.unitCents))/cents;
+    const largeShare=rows.reduce((sum,v)=>sum+(v.denom>=500?v.subtotalCents:0),0)/cents;
+    return stackScore({...r,rows})+Math.max(0,20-r.chips)*2+Math.max(0,largest-.25)*20+
+      15*largeShare+(rows.length===1?20:Math.max(0,3-rows.length)*4)+(r.pyramid==='exact'?8:0);
+  }
+  function preferredOpeningStack(denoms,cents,limits,fixed=null){
+    const d=[...new Set(denoms)].sort((a,b)=>a-b);
+    if(!d.some(v=>v>=500)||d.length<2||!d.every(v=>DENOMINATIONS.includes(v)))return {ok:false};
+    if(fixed!==null&&!validRate(d,fixed))return {ok:false};
+    const available=d.filter(v=>(limits[v]??Infinity)>0&&(fixed===null||unitCents(v,fixed)<=cents));
+    let best=null,loss=Infinity;
+    function consider(r){
+      if(!r.ok||!validRate(d,r.rate)||r.total!==cents)return;
+      const score=openingScore(r,cents);
+      if(score<loss){best=r;loss=score}
+    }
+    // A prefix can omit the expensive tail without excluding its chips
+    // from inventory, exchange or the in-game calculator.
+    for(let k=available.length;k>0;k--){
+      const subset=available.slice(0,k);
+      if(fixed===null){
+        consider(autoStack(subset,cents,limits,true));
+      }else{
+        consider(solve(subset,cents,fixed,{limits,strict:true}));
+        consider(solve(subset,cents,fixed,{limits,strict:false}));
+      }
+    }
+    // A scarce inventory can make a smooth pyramid impossible. Before
+    // accepting a tiny stack, compare exact change from smaller subsets.
+    if(fixed!==null&&(!best||loss>35)){
+      for(let k=available.length;k>0;k--)
+        consider(solveExactChange(available.slice(0,k),cents,fixed,limits));
+    }
+    if(!best)return {ok:false};
+    return {...best,omitted:d.filter(v=>!best.rows.some(r=>r.denom===v)),rows:d.map(denom=>
+      best.rows.find(r=>r.denom===denom)||{denom,count:0,unitCents:unitCents(denom,best.rate),subtotalCents:0})};
+  }
   function openingStack(denoms,cents,players,stock={},fixed=null){
     if(!Number.isInteger(players)||players<1||players>30||!Number.isSafeInteger(cents)||cents<1||cents>500000)return {ok:false};
     const limits=stockLimits(stock,players);
     if(!limits)return {ok:false};
-    let r=autoStack(denoms,cents,limits,true,fixed);
+    let r=preferredOpeningStack(denoms,cents,limits,fixed);
+    if(!r.ok)r=autoStack(denoms,cents,limits,true,fixed);
     if(!r.ok&&denoms.some(d=>limits[d]!=null))r=splitStack(denoms,cents,players,stock,fixed);
     if(!r.ok&&fixed!==null){
       const exact=solveExactChange(denoms,cents,fixed,limits);
@@ -584,7 +628,8 @@
           let score=0;
           for(const group of order){
             const {ids,cents}=group,n=ids.length,limits=stockLimits(left,n);
-            let r=solve(d,cents,rate,{limits,strict:true});
+            let r=preferredOpeningStack(d,cents,limits,rate);
+            if(!r.ok)r=solve(d,cents,rate,{limits,strict:true});
             if(!r.ok)r=solve(d,cents,rate,{limits,strict:false});
             if(!r.ok&&fallback){
               // Small buy-ins may need only a subset of the available denominations.
@@ -595,7 +640,8 @@
             const rows=d.map(denom=>r.rows.find(x=>x.denom===denom)||
               {denom,count:0,unitCents:unitCents(denom,rate),subtotalCents:0});
             for(const row of rows)if(left[row.denom]!=null)left[row.denom]-=n*row.count;
-            score+=n*(stackScore(r)+(r.strict===false?10:0)+(d.length-r.rows.length)*15+(r.pyramid==='exact'?80:0));
+            score+=n*(d.some(v=>v>=500)?openingScore(r,cents):
+              stackScore(r)+(r.strict===false?10:0)+(d.length-r.rows.length)*15+(r.pyramid==='exact'?80:0));
             deals.set(cents,{cents,ids,rows,chips:r.chips,nominal:nominalTotal(rows)});
           }
           if(deals.size!==groups.length||score>=loss)continue;

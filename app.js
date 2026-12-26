@@ -86,16 +86,13 @@ function renderStock(){
   syncStock();
 }
 function syncStock(){
-  let filled=0,total=0;
   for(const d of M.DENOMINATIONS){
     const box=$('inventory-fields').querySelector('[data-stock-field="'+d+'"]');
     if(!box)continue;
     box.classList.toggle('unselected',!config.denoms.includes(d));
     const qty=M.parseStock(config.stock[d]);
     box.classList.toggle('invalid',Number.isNaN(qty));
-    if(qty!==null&&!Number.isNaN(qty)){filled++;total+=qty}
   }
-  $('inventory-summary').textContent=filled?number(total)+' шт. указано':'запасы не заданы';
 }
 $('inventory-fields').addEventListener('input',e=>{
   const field=e.target.closest('[data-stock]');if(!field)return;

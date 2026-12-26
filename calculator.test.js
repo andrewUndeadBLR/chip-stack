@@ -567,3 +567,33 @@ test('three distinct equal stacks and split mixed bundles expose every seat',()=
  assert.ok(m.ok);assert.equal(m.bundles.find(g=>g.cents===70).variants.length,2);
  assert.deepEqual(m.bundles.flatMap(g=>g.variants.flatMap(v=>v.ids)).sort((a,b)=>a-b),[1,2,3,4]);
 });
+
+test('large selected chips are optional: four 1000 stacks use playable small denominations',()=>{
+ const d=[5,10,20,25,50,100,500,1000,5000,10000],stock={5:45,10:46,20:80,25:24,50:24,100:70,500:100,1000:1000,5000:1000,10000:1000};
+ const r=M.openingStack(d,2000,4,stock,2);
+ assert.ok(r.ok);assert.equal(r.rate,2);assert.equal(M.nominalTotal(r.rows),1000);
+ assert.ok(r.chips>=40&&r.chips<=50);assert.deepEqual(r.rows.map(x=>x.denom),d);
+ assert.ok(r.rows.filter(x=>x.denom>=500).every(x=>x.count===0));
+ assert.ok(r.rows.every((x,i)=>x.count*4<=stock[x.denom]&&(!i||x.count<=r.rows[i-1].count)));
+ assert.equal(M.remainingStock(stock,r.rows,4)[1000],1000);
+ const repeat=M.issue(r.rows,2000,2,Object.fromEntries(d.map(x=>[x,1000])));
+ assert.deepEqual(repeat.rows.map(x=>[x.denom,x.count]),r.rows.filter(x=>x.count).map(x=>[x.denom,x.count]));
+ const automatic=M.openingStack(d,2000,4,stock);
+ assert.ok(automatic.ok);assert.ok(automatic.chips>=35&&automatic.chips<=55);assert.equal(automatic.rows.reduce((n,x)=>n+x.subtotalCents,0),2000);
+});
+test('large chips remain usable when required and for later issues',()=>{
+ const d=[5,1000],stock={5:0,1000:4};
+ const r=M.openingStack(d,2000,4,stock,2);
+ assert.ok(r.ok);assert.equal(r.chips,1);assert.equal(r.rows[1].count,1);
+ assert.equal(M.openingStack(d,2000,5,stock,2).ok,false);
+ const later=M.issue([{denom:5,count:40},{denom:1000,count:0}],2000,2,{5:0,1000:1});
+ assert.ok(later.ok);assert.equal(later.rows[0].denom,1000);
+});
+test('mixed buy-ins with extra denominations honor a common rate and the shared inventory',()=>{
+ const d=[5,10,20,25,50,100,500,1000,5000,10000],stock={5:45,10:46,20:80,25:24,50:24,100:70,500:100,1000:1000,5000:1000,10000:1000};
+ const amounts=[2000,2000,2000,1000],r=M.mixedStacks(d,amounts,2000,stock,2);
+ assert.ok(r.ok);assert.equal(r.rate,2);
+ assert.ok(r.bundles.every(g=>g.rows.reduce((n,x)=>n+x.subtotalCents,0)===g.cents&&g.rows.filter(x=>x.denom>=500).every(x=>!x.count)));
+ assert.ok(r.rows.every(x=>x.issued<=stock[x.denom]));
+ assert.equal(r.rows.reduce((n,x)=>n+x.issued*x.unitCents,0),7000);
+});

@@ -88,9 +88,9 @@
     <button id="entry-clear" class="quiet" type="button" hidden>Вернуть всем стандартный взнос</button>
   </div>
   <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div></div>
-  <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери все номиналы, которые будут использоваться.</p><div id="denoms"><div id="main-denoms" class="chips"></div><details id="extra-denoms" class="extra-denoms"><summary><span>Дополнительные номиналы</span><span id="extra-summary" class="inventory-summary"></span></summary><div id="extra-chips" class="chips"></div></details></div></fieldset>
+  <fieldset class="denoms"><legend>Номиналы фишек</legend><p class="muted small">Выбери доступные номиналы фишек.</p><div id="denoms"><div id="main-denoms" class="chips"></div><details id="extra-denoms" class="extra-denoms"><summary><span>Дополнительные номиналы</span><span id="extra-summary" class="inventory-summary"></span></summary><div id="extra-chips" class="chips"></div></details></div></fieldset>
   <details class="inventory" open>
-    <summary><span>Мой набор фишек</span><span id="inventory-summary" class="inventory-summary"></span></summary>
+    <summary><span>Мой набор фишек</span></summary>
     <div class="kit-tools"><button class="scan-action" id="kits-open">Мои наборы</button>
     <button type="button" id="scan-open" class="scan-action"><span class="camera-icon" aria-hidden="true"></span>Посчитать по фото</button></div>
     <p class="muted small">Укажи общее количество фишек каждого выбранного номинала в наборе. Пустое поле означает, что запас неизвестен; 0 — фишек нет.</p>
@@ -137,7 +137,7 @@
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><div class="section-head"><h2>Завершить игру?</h2><button id="finish-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.8.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.8.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
