@@ -451,3 +451,38 @@ test('editable nominal conversion respects a fixed integer-tetri chip rate',()=>
  assert.equal(M.centsFromNominal(9999999999,2,5),null);
  assert.equal(M.centsFromNominal(null,2,5),null);
 });
+
+test('manual stack capacity explains live stock shortages without treating unknown counts as zero',()=>{
+ const d=[5,10,20,25],buyins=Array(5).fill(2000);
+ const stock=qty=>Object.fromEntries(d.map(v=>[v,qty]));
+ assert.deepEqual(M.manualStackStock(d,stock(60),buyins,2000,1000),
+   {required:5000n,available:3600n,maxNominal:720n,insufficient:true});
+ assert.deepEqual(M.manualStackStock(d,stock(80),buyins,2000,1000),
+   {required:5000n,available:4800n,maxNominal:960n,insufficient:true});
+ assert.deepEqual(M.manualStackStock(d,{...stock(80),5:''},buyins,2000,1000),
+   {required:5000n,available:null,maxNominal:null,insufficient:false});
+ assert.deepEqual(M.manualStackStock(d,{...stock(80),100:99999},[2000,2000,2000,2000,1000],2000,1000),
+   {required:4500n,available:4800n,maxNominal:1066n,insufficient:false});
+ assert.deepEqual(M.manualStackStock(d,stock(60),[2000,2000,1000,1000,1000],1000,500),
+   {required:3500n,available:3600n,maxNominal:514n,insufficient:false});
+ assert.equal(M.manualStackStock(d,stock(60),[100,101],100,5).required,null);
+ assert.equal(M.manualStackStock(d,stock(60),Array(30).fill(500000),1,9999999999).required,149999999985000000n);
+});
+test('increasing stock to fit a manual stack recovers even when the pyramid search misses it',()=>{
+ const d=[5,10,20,25],p=5,cents=2000,rate=2;
+ const stock=qty=>Object.fromEntries(d.map(v=>[v,qty]));
+ for(const qty of [60,80])assert.equal(M.openingStack(d,cents,p,stock(qty),rate).ok,false);
+ for(const qty of [84,85,86,87,88,89,90,100]){
+   const r=M.openingStack(d,cents,p,stock(qty),rate);
+   assert.ok(r.ok,'stock '+qty);
+   assert.equal(M.nominalTotal(r.rows),1000);
+   assert.ok(Object.values(M.remainingStock(stock(qty),r.rows,p)).every(v=>v>=0));
+   if(r.groups)assert.ok(r.groups.every(g=>M.nominalTotal(g.rows)===1000));
+   if(qty===85)assert.equal(r.pyramid,'exact');
+   if(qty===90)assert.ok(r.rows.every((row,i)=>!i||row.count<=r.rows[i-1].count));
+ }
+ const r=M.openingStack([5,10,20,25,100],2000,1,{},100);
+ assert.ok(r.ok);assert.equal(r.rows.length,5);
+ assert.equal(r.rows.find(x=>x.denom===100).count,0);
+ assert.equal(M.nominalTotal(r.rows),20);
+});

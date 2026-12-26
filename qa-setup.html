@@ -19,6 +19,23 @@ function exercise(){
    input('nominal-stack','1 000');check(!get('start').disabled,'Стек с пробелом');
    click('stack-auto');check(get('nominal-stack').value===recommended&&get('stack-auto').hidden,'Восстановление автоматики');
    check(get('blinds').textContent.includes('BB')&&!document.querySelector('.split'),'Блайнды');
+   const txt=()=>get('output').textContent.replace(/[  ]/g,' ');
+   const stack=()=>get('nominal-stack').value.replace(/[   ]/g,'');
+   const stock=qty=>{for(const d of [5,10,20,25])input('stock-'+d,qty)};
+   input('players',5);stock(60);input('nominal-stack','1000');
+   check(get('start').disabled&&txt().includes('Необходимо 5 000, доступно 3 600')&&txt().includes('720 без резерва'),'Недостаток общего номинала 60');
+   stock(80);check(get('start').disabled&&stack()==='1000'&&txt().includes('Необходимо 5 000, доступно 4 800')&&txt().includes('960 без резерва'),'Живой пересчёт запасов 80');
+   stock(85);check(!get('start').disabled&&stack()==='1000'&&txt().includes('Точная выдача без пирамиды'),'Точный стек при 85 без пирамиды');
+   stock(90);check(!get('start').disabled&&stack()==='1000'&&!txt().includes('Точная выдача без пирамиды'),'Пирамида при 90');
+   stock(80);check(get('start').disabled&&stack()==='1000'&&txt().includes('4 800'),'Уменьшение запаса снова показывает ошибку');
+   stock(60);input('entry-5','10');
+   check(get('start').disabled&&txt().includes('Необходимо 4 500, доступно 3 600')&&txt().includes('800 без резерва'),'Смешанные взносы и общий запас');
+   click('entry-clear');input('nominal-stack','999');check(get('start').disabled&&txt().includes('целым числом тетри')&&!txt().includes('Не хватает фишек'),'Отдельная причина для курса');
+   input('nominal-stack','1000');input('stock-5','');
+   check(!txt().includes('доступно 3 300')&&!txt().includes('Не хватает фишек'),'Неизвестный запас не равен нулю');
+   input('players',7);stock('');click('stack-auto');
+   check(!get('start').disabled&&get('nominal-stack').value===recommended,'Ручной пересчёт не меняет автоматический режим после сброса');
+
    for(const v of [20,25])document.querySelector('[data-denom="'+v+'"]').click();
    input('stock-5',10);input('stock-10',2);
    click('kits-open');input('kit-name','Дом');get('kit-save').requestSubmit();
@@ -37,7 +54,7 @@ function exercise(){
    document.querySelector('[data-ledger="cancel"]').click();
    check(left()==='2,0','Отмена');
    mode('deal');
-   parent.postMessage('OK — наборы, блайнды, две группы, остатки, докупка и отмена','*');
+   parent.postMessage('OK — запасы 60/80/85/90, пересчёт стека, причины ошибок, наборы, блайнды, две группы, докупка и отмена','*');
  }catch(e){parent.postMessage('Ошибка — '+e.message,'*')}
 }
 const frame=document.querySelector('iframe');

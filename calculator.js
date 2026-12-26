@@ -202,6 +202,23 @@
     }
     return limits;
   }
+  // The stock limit is an upper bound by total nominal value, before checking
+  // denomination proportions, exact change or a reserve. Unknown stock is not zero.
+  function manualStackStock(denoms,stock,buyins,anchor,target){
+    if(!denoms.length||denoms.some(d=>!DENOMINATIONS.includes(d))||
+       !buyins.length||buyins.some(c=>!Number.isSafeInteger(c)||c<=0)||
+       !Number.isSafeInteger(anchor)||anchor<=0||!Number.isSafeInteger(target)||target<=0)return null;
+    const total=buyins.reduce((n,c)=>n+BigInt(c),0n);
+    const divisor=BigInt(anchor),numerator=BigInt(target)*total;
+    const whole=buyins.every(c=>BigInt(c)*BigInt(target)%divisor===0n);
+    const limits=stockLimits(stock,1);
+    if(!limits)return null;
+    const d=[...new Set(denoms)];
+    const available=d.every(v=>limits[v]!=null)?d.reduce((n,v)=>n+BigInt(v)*BigInt(limits[v]),0n):null;
+    return {required:whole?numerator/divisor:null,available,
+      maxNominal:available===null?null:available*divisor/total,
+      insufficient:available!==null&&numerator>available*divisor};
+  }
   // Sum of printed denominations; this is NOT the number of physical chips.
   function nominalTotal(rows){
     return rows.reduce((sum,row)=>sum+row.denom*row.count,0);
@@ -419,6 +436,23 @@
     const total=rows.reduce((sum,r)=>sum+r.subtotalCents,0),chips=rows.reduce((sum,r)=>sum+r.count,0);
     if(left!==0||total!==amountCents||chips!==prev[target])throw new Error('Invalid exact change total');
     return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows),pyramid:'exact',omitted:d.filter(v=>!rows.some(r=>r.denom===v))};
+  }
+  function openingStack(denoms,cents,players,stock={},fixed=null){
+    const limits=stockLimits(stock,players);
+    if(!limits)return {ok:false};
+    let r=autoStack(denoms,cents,limits,true,fixed);
+    if(!r.ok&&denoms.some(d=>limits[d]!=null))r=splitStack(denoms,cents,players,stock,fixed);
+    if(!r.ok&&fixed!==null){
+      const exact=solveExactChange(denoms,cents,fixed,limits);
+      if(exact.ok){
+        // Keep every selected denomination available to the in-game counter
+        // and later rebuys, even if its initial count is zero.
+        const rows=[...new Set(denoms)].sort((a,b)=>a-b).map(d=>exact.rows.find(r=>r.denom===d)||
+          {denom:d,count:0,unitCents:unitCents(d,fixed),subtotalCents:0});
+        return {...exact,rows};
+      }
+    }
+    return r;
   }
   // All seats share a rate. Reserve actual chips after each group of equal entries.
   function mixedStacks(denoms,buyins,standard,stock={},fixed=null){
@@ -728,6 +762,6 @@
     }
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
-  const api={cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -571,7 +571,7 @@ html:has(.sheet[open]){overflow:hidden}
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><div class="section-head"><h2>Завершить игру?</h2><button id="finish-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.6.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.6.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -805,6 +805,23 @@ html:has(.sheet[open]){overflow:hidden}
     }
     return limits;
   }
+  // The stock limit is an upper bound by total nominal value, before checking
+  // denomination proportions, exact change or a reserve. Unknown stock is not zero.
+  function manualStackStock(denoms,stock,buyins,anchor,target){
+    if(!denoms.length||denoms.some(d=>!DENOMINATIONS.includes(d))||
+       !buyins.length||buyins.some(c=>!Number.isSafeInteger(c)||c<=0)||
+       !Number.isSafeInteger(anchor)||anchor<=0||!Number.isSafeInteger(target)||target<=0)return null;
+    const total=buyins.reduce((n,c)=>n+BigInt(c),0n);
+    const divisor=BigInt(anchor),numerator=BigInt(target)*total;
+    const whole=buyins.every(c=>BigInt(c)*BigInt(target)%divisor===0n);
+    const limits=stockLimits(stock,1);
+    if(!limits)return null;
+    const d=[...new Set(denoms)];
+    const available=d.every(v=>limits[v]!=null)?d.reduce((n,v)=>n+BigInt(v)*BigInt(limits[v]),0n):null;
+    return {required:whole?numerator/divisor:null,available,
+      maxNominal:available===null?null:available*divisor/total,
+      insufficient:available!==null&&numerator>available*divisor};
+  }
   // Sum of printed denominations; this is NOT the number of physical chips.
   function nominalTotal(rows){
     return rows.reduce((sum,row)=>sum+row.denom*row.count,0);
@@ -1022,6 +1039,23 @@ html:has(.sheet[open]){overflow:hidden}
     const total=rows.reduce((sum,r)=>sum+r.subtotalCents,0),chips=rows.reduce((sum,r)=>sum+r.count,0);
     if(left!==0||total!==amountCents||chips!==prev[target])throw new Error('Invalid exact change total');
     return {ok:true,rows,total,chips,rate,nominal:nominalTotal(rows),pyramid:'exact',omitted:d.filter(v=>!rows.some(r=>r.denom===v))};
+  }
+  function openingStack(denoms,cents,players,stock={},fixed=null){
+    const limits=stockLimits(stock,players);
+    if(!limits)return {ok:false};
+    let r=autoStack(denoms,cents,limits,true,fixed);
+    if(!r.ok&&denoms.some(d=>limits[d]!=null))r=splitStack(denoms,cents,players,stock,fixed);
+    if(!r.ok&&fixed!==null){
+      const exact=solveExactChange(denoms,cents,fixed,limits);
+      if(exact.ok){
+        // Keep every selected denomination available to the in-game counter
+        // and later rebuys, even if its initial count is zero.
+        const rows=[...new Set(denoms)].sort((a,b)=>a-b).map(d=>exact.rows.find(r=>r.denom===d)||
+          {denom:d,count:0,unitCents:unitCents(d,fixed),subtotalCents:0});
+        return {...exact,rows};
+      }
+    }
+    return r;
   }
   // All seats share a rate. Reserve actual chips after each group of equal entries.
   function mixedStacks(denoms,buyins,standard,stock={},fixed=null){
@@ -1331,7 +1365,7 @@ html:has(.sheet[open]){overflow:hidden}
     }
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
-  const api={cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -2068,8 +2102,21 @@ function calc(preserveStack=false){
   const fixed=config.target?anchor/target:null;
   if(config.target&&target===null)
     return error('Проверь стек','Введи целый номинал больше нуля или верни автоматический стек.');
-  const impossible=()=>error('Стек недоступен','Не хватает фишек или заданный стек несовместим со взносами и номиналами. Измени стек, набор или верни автоматический стек.');
-  if(fixed!==null&&config.denoms.some(d=>!Number.isInteger(anchor*d/target)))return impossible();
+  const capacity=fixed!==null?M.manualStackStock(config.denoms,activeStock(),amounts,anchor,target):null;
+  const stockDetail=capacity?.available!=null&&capacity.required!=null?
+    'Необходимо '+number(capacity.required)+', доступно '+number(capacity.available)+'. ':'';
+  const maxDetail=capacity?.maxNominal!=null?
+    'Максимальный номинал стека'+(amounts.some(x=>x!==anchor)?' при взносе '+money(anchor):'')+
+    ' — '+number(capacity.maxNominal)+' без резерва (по общему запасу). ':'';
+  const impossible=()=>error('Стек недоступен',stockDetail+
+    'Не удалось собрать точные стеки из выбранных номиналов и запасов.'+
+    (capacity?.available==null?' Указаны не все запасы.':'')+' Измени стек, набор или верни автоматический стек.');
+  if(fixed!==null){
+    const incompatible=config.denoms.find(d=>!Number.isInteger(anchor*d/target));
+    if(incompatible!==undefined)return error('Стек недоступен','При таком стеке стоимость фишки номиналом '+number(incompatible)+' не выражается целым числом тетри. Измени стек, номиналы или верни автоматический стек.');
+    if(capacity?.required===null)return error('Стек недоступен','При таком курсе не все взносы переводятся в целые номиналы стеков. Измени стек или индивидуальные взносы.');
+    if(capacity?.insufficient)return error('Не хватает фишек',stockDetail+maxDetail+'Увеличь запас фишек или уменьши стек.');
+  }
   const individual=amounts.some(x=>x!==cents);
   if(individual){
     const r=M.mixedStacks(config.denoms,amounts,cents,activeStock(),fixed);
@@ -2080,8 +2127,7 @@ function calc(preserveStack=false){
     currentBase={...r,p,cents,buyins:amounts,nominal:r.bundles[0].nominal,key:JSON.stringify([p,cents,r.rate,amounts,r.rows])};
     renderDistribution(preserveStack);renderRebuy();return;
   }
-  let r=M.autoStack(config.denoms,cents,limits,true,fixed);
-  if(!r.ok&&specified)r=M.splitStack(config.denoms,cents,p,activeStock(),fixed);
+  const r=M.openingStack(config.denoms,cents,p,activeStock(),fixed);
   if(!r.ok&&fixed!==null)return impossible();
   if(!r.ok){
     const suggestions=[];
@@ -2104,7 +2150,7 @@ function calc(preserveStack=false){
   status(true,'✓ Сумма точная');
   $('rate-help').textContent='1 единица = '+rateMoney(r.rate);
   const nominal=M.nominalTotal(r.rows);
-  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
+  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,pyramid:r.pyramid,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
   renderDistribution(preserveStack);
   renderRebuy();
 }
@@ -2150,6 +2196,7 @@ function renderDistribution(preserveStack=false){
       '<td>'+countHTML(displayRows[i],max,true)+'</td><td class="all-quantity"><strong class="quantity">'+number(row.issued??row.count*p)+'</strong></td>'+
       '<td class="stock-remaining'+(limits[row.denom]<0?' negative':'')+'">'+(limits[row.denom]==null?'—':number(limits[row.denom]))+'</td></tr>').join('')+
     '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(totalChips)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
+    (b.pyramid==='exact'?'<p class="result-note">Точная выдача без пирамиды: для заданного стека выбран доступный состав фишек.</p>':'')+
     (rows.length===1?'<p class="result-note">Используется один номинал.</p>':'')+
     (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
     (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'')+

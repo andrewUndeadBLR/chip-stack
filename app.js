@@ -237,8 +237,21 @@ function calc(preserveStack=false){
   const fixed=config.target?anchor/target:null;
   if(config.target&&target===null)
     return error('Проверь стек','Введи целый номинал больше нуля или верни автоматический стек.');
-  const impossible=()=>error('Стек недоступен','Не хватает фишек или заданный стек несовместим со взносами и номиналами. Измени стек, набор или верни автоматический стек.');
-  if(fixed!==null&&config.denoms.some(d=>!Number.isInteger(anchor*d/target)))return impossible();
+  const capacity=fixed!==null?M.manualStackStock(config.denoms,activeStock(),amounts,anchor,target):null;
+  const stockDetail=capacity?.available!=null&&capacity.required!=null?
+    'Необходимо '+number(capacity.required)+', доступно '+number(capacity.available)+'. ':'';
+  const maxDetail=capacity?.maxNominal!=null?
+    'Максимальный номинал стека'+(amounts.some(x=>x!==anchor)?' при взносе '+money(anchor):'')+
+    ' — '+number(capacity.maxNominal)+' без резерва (по общему запасу). ':'';
+  const impossible=()=>error('Стек недоступен',stockDetail+
+    'Не удалось собрать точные стеки из выбранных номиналов и запасов.'+
+    (capacity?.available==null?' Указаны не все запасы.':'')+' Измени стек, набор или верни автоматический стек.');
+  if(fixed!==null){
+    const incompatible=config.denoms.find(d=>!Number.isInteger(anchor*d/target));
+    if(incompatible!==undefined)return error('Стек недоступен','При таком стеке стоимость фишки номиналом '+number(incompatible)+' не выражается целым числом тетри. Измени стек, номиналы или верни автоматический стек.');
+    if(capacity?.required===null)return error('Стек недоступен','При таком курсе не все взносы переводятся в целые номиналы стеков. Измени стек или индивидуальные взносы.');
+    if(capacity?.insufficient)return error('Не хватает фишек',stockDetail+maxDetail+'Увеличь запас фишек или уменьши стек.');
+  }
   const individual=amounts.some(x=>x!==cents);
   if(individual){
     const r=M.mixedStacks(config.denoms,amounts,cents,activeStock(),fixed);
@@ -249,8 +262,7 @@ function calc(preserveStack=false){
     currentBase={...r,p,cents,buyins:amounts,nominal:r.bundles[0].nominal,key:JSON.stringify([p,cents,r.rate,amounts,r.rows])};
     renderDistribution(preserveStack);renderRebuy();return;
   }
-  let r=M.autoStack(config.denoms,cents,limits,true,fixed);
-  if(!r.ok&&specified)r=M.splitStack(config.denoms,cents,p,activeStock(),fixed);
+  const r=M.openingStack(config.denoms,cents,p,activeStock(),fixed);
   if(!r.ok&&fixed!==null)return impossible();
   if(!r.ok){
     const suggestions=[];
@@ -273,7 +285,7 @@ function calc(preserveStack=false){
   status(true,'✓ Сумма точная');
   $('rate-help').textContent='1 единица = '+rateMoney(r.rate);
   const nominal=M.nominalTotal(r.rows);
-  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
+  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,pyramid:r.pyramid,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
   renderDistribution(preserveStack);
   renderRebuy();
 }
@@ -319,6 +331,7 @@ function renderDistribution(preserveStack=false){
       '<td>'+countHTML(displayRows[i],max,true)+'</td><td class="all-quantity"><strong class="quantity">'+number(row.issued??row.count*p)+'</strong></td>'+
       '<td class="stock-remaining'+(limits[row.denom]<0?' negative':'')+'">'+(limits[row.denom]==null?'—':number(limits[row.denom]))+'</td></tr>').join('')+
     '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(totalChips)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
+    (b.pyramid==='exact'?'<p class="result-note">Точная выдача без пирамиды: для заданного стека выбран доступный состав фишек.</p>':'')+
     (rows.length===1?'<p class="result-note">Используется один номинал.</p>':'')+
     (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
     (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'')+
