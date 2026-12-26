@@ -97,7 +97,9 @@ function exercise(){
    click('end');check(!get('results').hidden&&value('end','Завершить игру'),'Итоги');
    check(!get('skip-stacks').hidden&&!get('quick-finish').disabled,'Завершение без стеков');
    click('quick-finish');check(get('finish').open,'Быстрое завершение');click('finish-close');check(!get('finish').open,'Крестик отменяет завершение');
-   click('quick-finish');check(get('finish').open&&value('final-bank','не завершён'),'Повторная кнопка');
+   click('quick-finish');check(get('finish').open&&value('finish-warning','не завершён')&&value('cancel-end','Отменить'),'Повторная кнопка');
+   check(get('finish-close').getBoundingClientRect().width===44&&get('finish-title').getBoundingClientRect().height<44,'Компактный заголовок и крестик');
+   check(value('finish','Имена игроков, начальные взносы и настройки набора фишек сохранятся для следующей игры.'),'Явный список сохраняемых данных');
    click('cancel-end');check(!get('finish').open&&!get('results').hidden,'Отмена без потери игры');
    click('resume');check(value('end','Завершить'),'Назад к игре');
    const buttons=Array.from(q('#people .seat-buttons').children);

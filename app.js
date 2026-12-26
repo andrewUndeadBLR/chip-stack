@@ -1061,8 +1061,7 @@ $('reopen-result').onclick=()=>{
 $('quick-finish').onclick=()=>{
  if(!playing||view!=='results'||isFinished()||$('finish').open)return;
  const t=M.gameTotals(currentBase,ledgerEntries());
- $('final-bank').textContent='Игроков '+seats().length+' · Всего внесено '+money(t.bank)+' · Расчёт не завершён.';
- $('confirm-end').textContent='Завершить без расчёта';
+ $('final-bank').textContent='Игроков '+seats().length+' · Всего внесено '+money(t.bank);
  $('finish').showModal();
 };
 $('cancel-end').onclick=$('finish-close').onclick=()=>$('finish').close();

@@ -85,3 +85,22 @@ test('history is a single instance in the players section',()=>{
  assert.match(template,/id="reopen-result"/);
  assert.match(source,/const parent=playing\?\$\('roster'\):\$\('legacy-history'\)/);
 });
+
+test('finish without calculation keeps a safe cancel action and clearly names preserved settings',()=>{
+ const dialog=template.match(/<dialog id="finish"[\s\S]*?<\/dialog>/)[0];
+ assert.match(dialog,/Имена игроков, начальные взносы и настройки набора фишек сохранятся для следующей игры\./);
+ assert.match(dialog,/<button id="cancel-end"[^>]*autofocus>Отменить<\/button>/);
+ assert.match(dialog,/id="confirm-end"[^>]*>Завершить без расчёта<\/button>/);
+ assert.doesNotMatch(dialog,/Вернуться к итогам/);
+ const ledger={entries:[],finals:{}};
+ const {context:c,$,newGames}=harness(ledger);
+ c.ledgerEntries=()=>ledger.entries;c.seats=()=>M.accounts(base,ledger).people;
+ $('finish').showModal=()=>{$('finish').open=true};
+ $('finish').close=()=>{$('finish').open=false};
+ vm.runInContext(segment("$('quick-finish').onclick=", 'function nextGame('),c);
+ c.showView('results');$('quick-finish').onclick();
+ assert.equal($('finish').open,true);assert.equal($('final-bank').textContent,'Игроков 4 · Всего внесено 80 ₾');
+ $('cancel-end').onclick();assert.equal($('finish').open,false);assert.equal(newGames(),0);
+ $('quick-finish').onclick();$('finish-close').onclick();assert.equal($('finish').open,false);assert.equal(newGames(),0);
+ $('quick-finish').onclick();$('confirm-end').onclick();assert.equal($('finish').open,false);assert.equal(newGames(),1);
+});

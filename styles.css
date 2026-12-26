@@ -126,7 +126,14 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .count-row output{text-align:right;font-size:14px;white-space:nowrap}
 .count-row input[aria-invalid=true]{border-color:var(--err)}
 #history .rebuy-ledger{margin:0;padding:0;border:0}
-#finish button{width:100%;min-height:44px}
+#finish{width:min(390px,calc(100vw - 36px))}
+#finish .section-head{flex-wrap:nowrap;margin-bottom:10px}
+#finish .section-head h2{flex:1;min-width:0}
+#finish #finish-close{width:44px;height:44px;flex:0 0 44px}
+#finish > button{width:100%;min-height:44px;border-radius:12px}
+#finish #cancel-end{margin-top:8px}
+#finish #cancel-end:focus-visible{outline-offset:-3px}
+@media(max-width:360px){#finish{padding:18px}}
 #counter .nominal-line strong{white-space:nowrap;font-size:clamp(17px,5vw,22px)}
 
 .extra-denoms{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}

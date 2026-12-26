@@ -140,7 +140,14 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .count-row output{text-align:right;font-size:14px;white-space:nowrap}
 .count-row input[aria-invalid=true]{border-color:var(--err)}
 #history .rebuy-ledger{margin:0;padding:0;border:0}
-#finish button{width:100%;min-height:44px}
+#finish{width:min(390px,calc(100vw - 36px))}
+#finish .section-head{flex-wrap:nowrap;margin-bottom:10px}
+#finish .section-head h2{flex:1;min-width:0}
+#finish #finish-close{width:44px;height:44px;flex:0 0 44px}
+#finish > button{width:100%;min-height:44px;border-radius:12px}
+#finish #cancel-end{margin-top:8px}
+#finish #cancel-end:focus-visible{outline-offset:-3px}
+@media(max-width:360px){#finish{padding:18px}}
 #counter .nominal-line strong{white-space:nowrap;font-size:clamp(17px,5vw,22px)}
 
 .extra-denoms{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
@@ -595,8 +602,15 @@ html:has(.sheet[open]){overflow:hidden}
   <p id="kit-note" role="status"></p>
   <div id="kit-list"></div>
 </dialog>
-<dialog id="finish"><div class="section-head"><h2>Завершить игру?</h2><button id="finish-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.8.2</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<dialog id="finish" aria-labelledby="finish-title" aria-describedby="finish-warning">
+  <div class="section-head"><h2 id="finish-title">Завершить игру?</h2><button id="finish-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p id="final-bank"></p>
+  <p id="finish-warning">Расчёт не завершён. Итоги и история этой партии не сохранятся.</p>
+  <p>Имена игроков, начальные взносы и настройки набора фишек сохранятся для следующей игры.</p>
+  <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
+  <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
+</dialog>
+<footer><span>Расчёт на устройстве · v10.8.3</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -3121,8 +3135,7 @@ $('reopen-result').onclick=()=>{
 $('quick-finish').onclick=()=>{
  if(!playing||view!=='results'||isFinished()||$('finish').open)return;
  const t=M.gameTotals(currentBase,ledgerEntries());
- $('final-bank').textContent='Игроков '+seats().length+' · Всего внесено '+money(t.bank)+' · Расчёт не завершён.';
- $('confirm-end').textContent='Завершить без расчёта';
+ $('final-bank').textContent='Игроков '+seats().length+' · Всего внесено '+money(t.bank);
  $('finish').showModal();
 };
 $('cancel-end').onclick=$('finish-close').onclick=()=>$('finish').close();
