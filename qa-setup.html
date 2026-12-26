@@ -47,7 +47,7 @@ function exercise(){
    input('kit-name','Клуб');get('kit-save').requestSubmit();
    check(get('kit-list').children.length===2,'Сохранение');
    click('kits-close');input('players',3);input('buyin','0,20');input('stock-10',0);
-   check(get('start').disabled,'Недоступный номинал');
+   check(!get('start').disabled&&get('output').textContent.includes('Точная выдача без пирамиды'),'Нулевой запас одного номинала не блокирует доступную раздачу');
    click('kits-open');document.querySelector('.kit-item button').click();
    check(get('stock-10').value==='2'&&get('players').value==='3'&&get('buyin').value==='0,20','Загрузка');
    check(document.querySelector('.split')&&get('blinds').textContent.includes('5 / 10'),'Две группы');
