@@ -618,6 +618,61 @@
     });
     return {people:labelSeats(people),unassigned};
   }
+  // Reverse exactly one recorded operation. Replay all surviving operations
+  // in chronological order: a valid final balance alone is not sufficient.
+  // Return a new ledger so a rejected correction never changes the saved game.
+  function cancelOperation(base,ledger,index,stock={}){
+    const entries=ledger.entries,removed=entries[index];
+    if(!Number.isInteger(index)||index<0||!removed)return {ok:false,reason:'missing'};
+    let joined=base.p,removedSeat=null;
+    for(let i=0;i<=index;i++)if(entries[i].kind==='join'){
+      joined++;
+      if(i===index)removedSeat=joined;
+    }
+    if(removedSeat!==null&&entries.slice(index+1).some(e=>e.kind!=='join'&&(e.player===removedSeat||!e.player)))
+      return {ok:false,reason:'dependent'};
+    const nextEntries=entries.filter((_,i)=>i!==index).map(e=>
+      removedSeat!==null&&e.player>removedSeat?{...e,player:e.player-1}:{...e});
+    const names={...ledger.names};
+    if(removedSeat!==null){
+      const people=accounts(base,ledger).people;
+      for(let id=removedSeat;id<=people.length;id++)delete names[id];
+      // Preserve even a generated name for other players when their seat IDs shift.
+      for(const p of people)if(p.id>removedSeat)names[p.id-1]=p.name;
+    }
+    const next={...ledger,entries:nextEntries,names};
+    delete next.finals;delete next.endedAt;
+    let seatCount=base.p,active=new Set(Array.from({length:base.p},(_,i)=>i+1));
+    let remaining=gameTotals(base,[]).bank;
+    const issued=gameTotals(base,[]).issued;
+    const limits=remainingStock(stock,base.rows,base.p,[]);
+    if(!limits)return {ok:false,reason:'stock'};
+    for(const e of nextEntries){
+      if(e.kind==='join'){
+        active.add(++seatCount);
+        if(active.size>30)return {ok:false,reason:'players'};
+      }else if(e.player&&!active.has(e.player))return {ok:false,reason:'dependent'};
+      else if(e.kind==='exit'){
+        if(!e.player)return {ok:false,reason:'dependent'};
+        active.delete(e.player);
+      }
+      // Old unassigned rebuys may still be assigned on the results screen.
+      const sign=e.kind==='exit'?-1:1;
+      remaining+=sign*e.amount;
+      if(remaining<0)return {ok:false,reason:'bank'};
+      for(const row of e.rows){
+        if(!Object.hasOwn(issued,row.denom))return {ok:false,reason:'stock'};
+        issued[row.denom]+=sign*row.count;
+        if(issued[row.denom]<0)return {ok:false,reason:'chips'};
+        if(Object.hasOwn(limits,row.denom)){
+          limits[row.denom]-=sign*row.count;
+          if(limits[row.denom]<0)return {ok:false,reason:'stock'};
+        }
+      }
+    }
+    if(!active.size&&remaining>0)return {ok:false,reason:'players'};
+    return {ok:true,ledger:next,removed};
+  }
   function settlement(base,ledger){
     const {people,unassigned}=accounts(base,ledger);
     const totals=gameTotals(base,ledger.entries);
@@ -673,6 +728,6 @@
     }
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
-  const api={labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

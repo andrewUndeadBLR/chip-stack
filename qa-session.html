@@ -5,6 +5,7 @@ function isolate(){
  const memory=new Map();
  Object.defineProperty(window,'localStorage',{value:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}});
  Object.defineProperty(navigator,'locks',{value:undefined});
+ window.confirm=()=>true;window.alert=message=>{window.lastAlert=message};
 }
 function exercise(){
  let steps=0;
@@ -20,7 +21,7 @@ function exercise(){
  const okWidth=()=>check(document.documentElement.scrollWidth<=innerWidth,'Ширина '+innerWidth);
  const value=(id,s)=>get(id).textContent.includes(s);
  const qty=(d,n)=>set(q('[data-return="'+d+'"]'),n);
- const undo=()=>q('[data-ledger="undo"]').click();
+ const undo=(index=null)=> (index===null?q('[data-ledger="cancel"]'):q('[data-ledger="cancel"][data-index="'+index+'"]')).click();
  const finish=()=>{click('finish-review');check(!get('finish').open&&!q('.setup').hidden&&!get('last-game'),'Новая игра без подтверждения')};
  try{
    check(get('entry-fields').offsetHeight>0,'Всегда видны взносы');
@@ -41,7 +42,7 @@ function exercise(){
    check(value('people','<b>Лёша</b>')&&value('people','Лёша')&&value('people','Игрок 2'),'Стартовые имена и стандартное имя');
    tap(7,'rebuy');check(value('rebuy-title','Лёша'),'Имя в докупке');check(value('rebuy-presets','10\u00a0₾')&&!value('rebuy-presets','20\u00a0₾'),'Персональная докупка');
    input('rebuy-amount','10');click('record-rebuy');check(value('live-bank','140\u00a0₾'),'Докупка к малому стеку');
-   click('undo-now');for(let i=1;i<=6;i++)tap(i,'bust');
+   undo();for(let i=1;i<=6;i++)tap(i,'bust');
    check(value('champion','Лёша'),'Имя победителя');
    check(value('champion','+120\u00a0₾'),'Победа с половинным взносом');
    check(get('game').hidden&&get('final-duration').textContent.includes(':'),'Итоги без панели игры');
@@ -59,8 +60,8 @@ function exercise(){
    click('end');check(value('balance','129,50')&&value('balance','0 из 7'),'Банк после выхода');click('resume');
    for(const id of [2,4,5,6,7,8])tap(id,'bust');
    check(!get('results').hidden&&get('modes').hidden&&value('winner-result','129,50')&&value('winner-result','+109,50'),'Автозавершение после выплаты');
-   check(!value('payments','Игрок 1')&&!get('net-2').closest('.seat-card').querySelector('.seat-details'),'Без двойной выплаты и дублей');
-   click('undo-finish');check(!get('roster').hidden&&!get('modes').hidden,'Продолжение после отмены');
+   check(!value('payments','Игрок 1')&&get('result-payout-2').textContent==='0 ₾','Без двойной выплаты и дублей');
+   undo();check(!get('roster').hidden&&!get('modes').hidden,'Продолжение после отмены');
    tap(8,'bust');finish();click('entry-clear');
    input('players',3);click('start');click('end');
    const amountFor=id=>q('[data-final="'+id+'"]');
@@ -110,17 +111,24 @@ function exercise(){
 
    const initialStack=+get('buy-stack').value.replace(/[^0-9]/g,'');
    check(initialStack>0&&get('buy-close').querySelector('svg')&&get('buy-close').getBoundingClientRect().width>=44,'Редактируемый стек и крестик');
-   input('buy-stack',String(initialStack/2));check(get('rebuy-amount').value==='10'&&get('record-rebuy')&&!get('rebuy-status').textContent,'Стек входа меняет взнос');
+   input('buy-stack',String(initialStack/2));check(get('rebuy-amount').value==='10'&&get('record-rebuy')&&!get('rebuy-status').textContent&&!get('buy-stack-auto').hidden,'Стек входа меняет взнос');
+   click('buy-stack-auto');check(get('rebuy-amount').value==='20'&&get('buy-stack-auto').hidden,'Возврат к автоматическому стеку входа');
    input('rebuy-amount','20');check(+get('buy-stack').value.replace(/[^0-9]/g,'')===initialStack,'Взнос входа меняет стек');
    for(const invalid of ['0','-1','1.2','9999999999']){input('buy-stack',invalid);check(!get('record-rebuy'),'Недоступный стек входа '+invalid)}
    input('buy-stack',String(initialStack/2));
    check(value('live-bank','40\u00a0₾')&&get('live-players').textContent==='2','Черновик не меняет банк');
    click('buy-close');check(!get('buy-sheet').open,'Отмена');
    tap(1,'rebuy');check(get('buy-sheet').open&&!get('recipient')&&value('rebuy-title','Саша')&&get('new-name-label').hidden,'Персональная докупка');
-   check(get('buy-sheet').scrollWidth<=get('buy-sheet').clientWidth,'Ширина докупки');input('buy-stack',String(initialStack/2));check(get('rebuy-amount').value==='10','Пересчёт докупки');click('record-rebuy');
+   check(get('buy-sheet').scrollWidth<=get('buy-sheet').clientWidth,'Ширина докупки');
+   input('buy-stack',String(initialStack/2));check(get('rebuy-amount').value==='10'&&!get('buy-stack-auto').hidden,'Пересчёт докупки');
+   click('buy-stack-auto');check(get('rebuy-amount').value==='20'&&get('buy-stack-auto').hidden,'Возврат к полному взносу');
+   input('rebuy-amount','15');input('buy-stack','0');click('buy-stack-auto');check(get('rebuy-amount').value==='15'&&get('record-rebuy'),'Возврат к последнему выбранному взносу после ошибки');
+   input('buy-stack',String(initialStack/2));check(!get('buy-stack-auto').hidden,'Повторное изменение');
+   okWidth();click('record-rebuy');
    check(value('live-bank','50\u00a0₾')&&value('people','30\u00a0₾'),'Докупка');
    check(!get('buy-sheet').open&&!get('roster').hidden,'Возврат к списку');
-   check(!get('undo-now').hidden&&q('.undo-history').hidden,'Только быстрая отмена');click('undo-now');
+   const sum=q('#people .seat-sum strong');sum.click();check(!get('person-dialog').open&&document.elementFromPoint(...center(sum))===sum,'Сумма не открывает карточку игрока');
+   check(!get('undo-now')&&!q('.undo-history')&&!get('notice').textContent&&q('.op-cancel'),'Только крестик в истории');undo();
    check(value('live-bank','40\u00a0₾'),'Сумма после отмены');
    tap(1,'rebuy');input('rebuy-amount','10');click('record-rebuy');okWidth();
    mode('roster');tap(1,'profile');check(value('person-log','10\u00a0₾'),'История');click('person-back');
@@ -129,12 +137,16 @@ function exercise(){
    tap(1,'bust');check(!get('cash').open&&value('history','-30\u00a0₾')&&value('live-players','1'),'Вылет с докупкой');
    check(value('live-bank','50\u00a0₾')&&remaining()===before&&value('history','Вылет'),'Вылет сохраняет банк и запасы');
    check(value('champion','Игрок 2')&&value('champion','+30\u00a0₾'),'Победа после вылета');
-   click('undo-finish');check(get('champion').hidden&&value('live-players','2')&&q('[data-op="bust"][data-seat="1"]'),'Отмена вылета');
+   undo();check(get('champion').hidden&&value('live-players','2')&&q('[data-op="bust"][data-seat="1"]'),'Отмена вылета');
    tap(1,'exit');click('by-chips');qty(5,101);check(get('cash-save').disabled,'Лишние');qty(5,-1);check(get('cash-save').disabled,'Отрицательные');
    qty(5,40);qty(10,20);click('cash-save');
    check(value('live-players','1')&&value('live-bank','30\u00a0₾')&&value('live-rate','50\u00a0₾')&&value('history','Выплачено'),'Выход');
    check(!get('results').hidden&&value('winner-result','Игрок 2')&&!q('[data-op="final"]'),'Автофиниш при выходе');
    check(!q('[data-op="rebuy"][data-seat="1"]'),'Игрок вышел');
+   check(get('history').parentElement.id==='result-history','История доступна в итогах');
+   const snapshotBeforeDecline=localStorage.getItem('chip-stack-game-v7');
+   window.confirm=()=>false;undo();window.confirm=()=>true;
+   check(snapshotBeforeDecline===localStorage.getItem('chip-stack-game-v7')&&!get('results').hidden,'Отказ отменять выплаченный выход не меняет игру');
    check(value('balance','Баланс сходится')&&!get('pay-mode')&&value('payments','30\u00a0₾')&&!value('payments','Саша'),'Выплата');
    okWidth();finish();
    check(get('name-1').value==='<b>Саша</b>','Имя изменено за столом');
@@ -155,20 +167,31 @@ function exercise(){
    check(value('payments','40\u00a0₾')&&value('winner-result','+20\u00a0₾'),'Выплата и чистая прибыль');
    finish();
 
+   click('start');tap(1,'rebuy');input('rebuy-amount','10');click('record-rebuy');
+   tap(1,'bust');
+   check(q('#winner-result .prize').textContent==='+30 ₾'&&get('result-payout-1').textContent==='0 ₾','Докупка видна в чистом результате');
+   undo(0);check(!get('results').hidden&&q('#winner-result .prize').textContent==='+20 ₾'&&value('history','Вылетел'),'Отмена старой докупки пересчитывает победителя без отмены вылета');
+   undo();check(!get('roster').hidden&&!get('modes').hidden&&value('live-bank','40'),'Отмена вылета из итогов возобновляет игру');click('end');click('quick-finish');click('confirm-end');
+
    click('start');click('end');click('quick-finish');click('confirm-end');check(!q('.setup').hidden&&!get('last-game'),'Закрытие без стеков не показывает прошлый результат');
    input('stock-5','');input('stock-10','');input('players',3);click('start');mode('join');input('new-name','Ира');click('record-rebuy');
    mode('join');input('new-name','Ира');input('buy-stack',get('buy-stack').value);click('record-rebuy');
    check(value('people','Ира · №4')&&value('people','Ира · №5'),'Тёзки');
    click('history-title');
    check(q('.op-row').textContent.includes('Ира · №5')&&q('.op-row:last-child').textContent.includes('Ира · №4'),'Порядок игроков при входе');
-   q('.op-row summary').click();check(q('.op-row details').open,'Состав фишек');okWidth();
+   q('.op-toggle').click();check(!q('.op-row .op-chips').hidden,'Состав фишек');okWidth();
    tap(4,'bust');check(q('.op-row').textContent.includes('Вылет')&&q('.op-row').textContent.includes('Ира · №4'),'Последнее событие сверху');
    check(!get('departed-filter')&&!get('all-ops')&&!get('departed')&&!get('rebuy-ledger').hidden&&q('.op-row.out').textContent.includes('-20'),'Единая история с результатом выбывшего');
-   check(q('.undo-history').hidden,'Нет дубликата отмены во время уведомления');mode('roster');
-   check(!q('.undo-history').hidden&&get('undo-now').hidden,'Отмена после ухода уведомления');
+   check(!q('.undo-history')&&!get('undo-now')&&!get('notice').textContent&&q('.op-cancel'),'Без уведомления и дублирования');mode('roster');
    tap(4,'profile');input('person-name','Оля');get('rename').requestSubmit();
    check(!value('history','№')&&value('history','Оля')&&!value('people','№'),'Переименование выбывшего');
+   undo(0);check(window.lastAlert?.includes('связанные')&&value('history','Оля')&&value('live-bank','100'),'Вход с зависимым вылетом не отменяется');
    undo();check(!q('.op-row.out')&&value('people','Оля')&&q('.op-row').textContent.includes('Ира'),'Отмена верхней записи');
+   tap(5,'rebuy');input('rebuy-amount','10');click('record-rebuy');
+   undo(0);check(!value('people','Оля')&&value('people','Ира')&&value('live-bank','90')&&q('.op-row').textContent.includes('Докупка'),'Отмена не последнего входа сохраняет чужую докупку');
+   check(JSON.parse(localStorage.getItem('chip-stack-game-v7')).ledger.entries[1].player===4,'Перенос номера при удалении независимого входа');
+   tap(1,'bust');undo(1);check(value('live-bank','80')&&q('.op-row').textContent.includes('Вылет'),'Отмена старой докупки не отменяет вылет');
+   check(q('.op-cancel').getBoundingClientRect().height>=44,'Размер крестика');okWidth();
    click('end');click('quick-finish');click('confirm-end');
    input('players',29);input('stock-5','');input('stock-10','');click('start');mode('join');click('record-rebuy');
    check(value('live-players','30')&&q('[data-view="join"]').disabled,'Лимит');
@@ -179,7 +202,7 @@ function exercise(){
    const key='chip-stack-game-v7',saved=JSON.parse(localStorage.getItem(key));
    delete saved.ledger.entries[0].player;saved.revision++;
    localStorage.setItem(key,JSON.stringify(saved));window.dispatchEvent(new StorageEvent('storage',{key}));
-   check(get('undo-now').hidden,'Защита отмены между вкладками');click('end');check(value('unassigned','Уточни'),'Старая игра');
+   check(!get('undo-now')&&value('notice','другой вкладке'),'Защита отмены между вкладками');click('end');check(value('unassigned','Уточни'),'Старая игра');
    q('#unassigned select').value='2';q('#unassigned button').click();
    check(!get('unassigned').textContent&&value('scores','30\u00a0₾'),'Привязка');
    click('resume');okWidth();

@@ -28,7 +28,7 @@
 <button data-view="join" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M19 7v7m-3.5-3.5h7"/></svg>Новый игрок</button>
 <button data-view="count"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2 M8 7h8M8 12h.1M12 12h.1M16 12h.1M8 17h.1M12 17h.1M16 17h.1"/></svg>Калькулятор</button>
 </nav>
-  <div id="feedback"><span id="notice" role="status"></span><button id="undo-now" hidden>Отменить</button></div>
+  <div id="feedback"><span id="notice" role="status"></span></div>
 </section>
 <section id="roster" class="panel" hidden>
   <h2>Игроки <span>Внесено</span></h2>
@@ -43,11 +43,11 @@
 <section id="results" class="panel" hidden>
   <div class="section-head"><h2>Итоги игры</h2><time id="final-duration" aria-label="Длительность игры" hidden></time></div>
   <div id="winner-result" class="champion" hidden></div>
-  <button class="quiet" id="undo-finish" hidden>Отменить последнее действие и продолжить</button>
   <div id="unassigned"></div>
   <details id="score-list" open><summary>Результаты всех игроков</summary><div id="scores"></div></details>
   <button id="take-rest" class="primary-action" hidden></button>
   <div id="payments"></div>
+  <div id="result-history"></div>
   <button id="fix-stack" class="primary-action" hidden>Исправить расчёт</button>
   <div id="skip-stacks"><button id="quick-finish" class="quiet">Завершить без расчёта</button></div>
   <button id="finish-review" class="primary-action">Новая игра</button>
@@ -112,7 +112,7 @@
   <label id="new-name-label" class="field-label">Имя нового игрока<input class="session-field" id="new-name" maxlength="30" placeholder="Необязательно"></label>
   <div class="rebuy-input"><label for="rebuy-amount">Сумма дополнительного взноса</label><div class="money-input"><input id="rebuy-amount" type="text" value="" placeholder="Например, 10,50" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
   <div class="rebuy-presets" id="rebuy-presets"></div>
-  <div  class="nominal-line editable-stack"><label id="buy-stack-label" for="buy-stack">Номинал стека</label><div class="stack-controls"><input id="buy-stack" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="—"><label class="stack-pencil" for="buy-stack" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></label></div></div>
+  <div  class="nominal-line editable-stack"><label id="buy-stack-label" for="buy-stack">Номинал стека</label><div class="stack-controls"><input id="buy-stack" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="—"><label class="stack-pencil" for="buy-stack" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></label><button id="buy-stack-auto" class="icon-button stack-reset" type="button" aria-label="Вернуть автоматический номинал" title="Вернуть автоматический номинал" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg></button></div></div>
   <div id="rebuy-output" aria-live="polite"></div>
 
 </section></dialog>
@@ -135,7 +135,7 @@
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><div class="section-head"><h2>Завершить игру?</h2><button id="finish-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.5.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.6.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

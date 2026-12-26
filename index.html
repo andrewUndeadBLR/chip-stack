@@ -272,14 +272,12 @@ html:has(.playing){scroll-padding:145px 0 100px}
 #modes svg,.pencil svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #feedback{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:0;right:0;margin:auto;width:min(94%,670px);padding:10px 14px;border-radius:15px;background:#e0f3e4;color:#102d26;box-shadow:0 6px 25px #0005;font-size:14px;overflow-wrap:anywhere;justify-content:space-between}
 #feedback:has(#notice:empty){display:none}
-#undo-now{background:none;border:none;text-decoration:underline;font-weight:700;min-height:44px}
 #roster-total{font-size:14px;font-weight:500;color:var(--muted);float:right;line-height:2}
 #people .seat-card{padding:15px 0}
 .seat-main{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;position:relative}
 .who{gap:0}
 .person-link,.pencil{border:none;background:none;padding:0;min-height:44px}
 .person-link{text-align:left;font-weight:700;font-size:18px;overflow-wrap:anywhere;min-width:0}
-.person-link:after{content:'';position:absolute;inset:0}
 .pencil{position:relative;display:grid;place-items:center;flex:none;width:44px;color:var(--accent)}
 .pencil svg{width:18px}
 .seat-sum{grid-column:2;grid-row:1/3;align-self:center;text-align:right;font-variant-numeric:tabular-nums}
@@ -330,7 +328,6 @@ html:has(.sheet[open]){overflow:hidden}
 
 #end{margin:0 0 0 auto;padding:0 14px}
 #exit-choice,#cash-money{margin:16px 0}
-#undo-finish{width:100%;min-height:44px}
 #results .champion{overflow-wrap:anywhere}
 #entry-fields input[data-name],#entry-fields input[data-name]::placeholder{color:var(--text,#f4f2e9);font-weight:600;opacity:1}
 #entry-fields .personal{color:var(--accent)}
@@ -384,22 +381,20 @@ html:has(.sheet[open]){overflow:hidden}
 #people .seat-sum{grid-row:1}
 #people .seat-buttons{margin-top:6px}
 #history{margin-top:12px}
-.op-row{border-bottom:1px solid var(--line);font-size:14px}
-.op-row summary{display:block;cursor:pointer;list-style:none}
-.op-row summary::-webkit-details-marker{display:none}
-.op-line{display:grid;grid-template-columns:minmax(0,1fr) auto 10px;gap:8px;min-height:58px;align-items:center;padding:7px 0}
+/* Individual operations: amounts are plain text and actions have separate hit targets. */
+.op-row{display:grid;grid-template-columns:minmax(0,1fr) auto 32px 44px;column-gap:4px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .op-title{display:flex;align-items:flex-start;flex-direction:column;min-width:0;gap:2px}
 .op-person{font-size:15px;line-height:1.3;font-weight:700;text-align:left;min-width:0;max-width:100%;color:var(--text);background:none;border:0;padding:4px 0;overflow-wrap:anywhere}
 .op-type{font-size:12px;color:var(--muted)}
-.op-note{font-size:12px;color:var(--muted)}
-.op-row .op-line .op-person:focus-visible{outline-offset:1px}
-.op-line strong,.op-row p{overflow-wrap:anywhere}
-.op-line b{text-align:right;white-space:nowrap}
+.op-amount{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.op-note,.op-chips{grid-column:1/-1;font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin:3px 0 5px}
 .op-row.in .op-type{color:var(--green)}
 .op-row.out .op-type{color:var(--err)}
-.op-row summary .op-line:after{content:"";width:6px;height:6px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(45deg)}
-.op-row details[open] .op-line:after{transform:rotate(225deg)}
-.op-row p{margin:0 0 12px}
+.op-toggle,.op-row .op-cancel{display:grid;place-items:center;min-height:44px;background:none;border:0;border-radius:8px;color:var(--accent);padding:0}
+.op-row .op-cancel{color:var(--muted)}
+.op-toggle svg,.op-row .op-cancel svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.op-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.op-toggle:active,.op-row .op-cancel:active{background:#ffffff12}
 #history .ledger-actions{margin:6px 0}
 #history .ledger-actions button{min-height:44px;font-size:14px}
 #person-title{overflow-wrap:anywhere}
@@ -427,6 +422,31 @@ html:has(.sheet[open]){overflow:hidden}
 .playing #summary>label,.playing #summary input{cursor:default}
 @media(max-width:360px){.editable-stack{padding-left:9px}.stack-controls{max-width:70%}.stack-pencil{width:24px}.stack-reset{width:44px}}
 
+
+/* Make actual profit the hero, while preserving the full contribution breakdown. */
+.champion .prize-label{display:block;color:var(--muted);font-size:13px;margin-top:13px}
+.champion .prize{font-size:clamp(30px,8vw,40px);margin:3px 0 14px}
+.champion .prize.positive{color:var(--green)}
+.champion .prize.negative{color:var(--err)}
+.champion .prize:not(.positive):not(.negative){color:var(--text)}
+.result-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:10px 0 12px}
+.result-breakdown>div{min-width:0;padding:9px 10px;background:var(--surface);border-radius:9px}
+.result-breakdown span,.score-net small{display:block;color:var(--muted);font-size:12px;font-weight:500;line-height:1.25}
+.result-breakdown strong,.champion .result-breakdown strong{display:block;margin:4px 0 0;font-size:16px;color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.winner-breakdown{border-top:1px solid #ffffff21;padding-top:12px;margin-bottom:0}
+.winner-breakdown>div{background:#102b244a}
+.score-net{flex:none;text-align:right}
+.score-net strong{display:block;font-size:19px;margin-top:2px;font-variant-numeric:tabular-nums}
+#scores .score-card{padding:14px 0}
+@media(max-width:360px){
+ .op-row{grid-template-columns:minmax(0,1fr) auto 28px 40px;gap:3px}
+ .op-row .op-cancel{width:40px}
+ .result-breakdown{gap:6px}
+ .result-breakdown>div{padding:8px}
+ .result-breakdown span,.score-net small{font-size:11px}
+ .score-net strong{font-size:17px}
+}
+
 </style>
 </head>
 <body>
@@ -444,7 +464,7 @@ html:has(.sheet[open]){overflow:hidden}
 <button data-view="join" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M19 7v7m-3.5-3.5h7"/></svg>Новый игрок</button>
 <button data-view="count"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2 M8 7h8M8 12h.1M12 12h.1M16 12h.1M8 17h.1M12 17h.1M16 17h.1"/></svg>Калькулятор</button>
 </nav>
-  <div id="feedback"><span id="notice" role="status"></span><button id="undo-now" hidden>Отменить</button></div>
+  <div id="feedback"><span id="notice" role="status"></span></div>
 </section>
 <section id="roster" class="panel" hidden>
   <h2>Игроки <span>Внесено</span></h2>
@@ -459,11 +479,11 @@ html:has(.sheet[open]){overflow:hidden}
 <section id="results" class="panel" hidden>
   <div class="section-head"><h2>Итоги игры</h2><time id="final-duration" aria-label="Длительность игры" hidden></time></div>
   <div id="winner-result" class="champion" hidden></div>
-  <button class="quiet" id="undo-finish" hidden>Отменить последнее действие и продолжить</button>
   <div id="unassigned"></div>
   <details id="score-list" open><summary>Результаты всех игроков</summary><div id="scores"></div></details>
   <button id="take-rest" class="primary-action" hidden></button>
   <div id="payments"></div>
+  <div id="result-history"></div>
   <button id="fix-stack" class="primary-action" hidden>Исправить расчёт</button>
   <div id="skip-stacks"><button id="quick-finish" class="quiet">Завершить без расчёта</button></div>
   <button id="finish-review" class="primary-action">Новая игра</button>
@@ -528,7 +548,7 @@ html:has(.sheet[open]){overflow:hidden}
   <label id="new-name-label" class="field-label">Имя нового игрока<input class="session-field" id="new-name" maxlength="30" placeholder="Необязательно"></label>
   <div class="rebuy-input"><label for="rebuy-amount">Сумма дополнительного взноса</label><div class="money-input"><input id="rebuy-amount" type="text" value="" placeholder="Например, 10,50" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
   <div class="rebuy-presets" id="rebuy-presets"></div>
-  <div  class="nominal-line editable-stack"><label id="buy-stack-label" for="buy-stack">Номинал стека</label><div class="stack-controls"><input id="buy-stack" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="—"><label class="stack-pencil" for="buy-stack" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></label></div></div>
+  <div  class="nominal-line editable-stack"><label id="buy-stack-label" for="buy-stack">Номинал стека</label><div class="stack-controls"><input id="buy-stack" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="—"><label class="stack-pencil" for="buy-stack" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></label><button id="buy-stack-auto" class="icon-button stack-reset" type="button" aria-label="Вернуть автоматический номинал" title="Вернуть автоматический номинал" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg></button></div></div>
   <div id="rebuy-output" aria-live="polite"></div>
 
 </section></dialog>
@@ -551,7 +571,7 @@ html:has(.sheet[open]){overflow:hidden}
   <div id="kit-list"></div>
 </dialog>
 <dialog id="finish"><div class="section-head"><h2>Завершить игру?</h2><button id="finish-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.5.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.6.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -1201,6 +1221,61 @@ html:has(.sheet[open]){overflow:hidden}
     });
     return {people:labelSeats(people),unassigned};
   }
+  // Reverse exactly one recorded operation. Replay all surviving operations
+  // in chronological order: a valid final balance alone is not sufficient.
+  // Return a new ledger so a rejected correction never changes the saved game.
+  function cancelOperation(base,ledger,index,stock={}){
+    const entries=ledger.entries,removed=entries[index];
+    if(!Number.isInteger(index)||index<0||!removed)return {ok:false,reason:'missing'};
+    let joined=base.p,removedSeat=null;
+    for(let i=0;i<=index;i++)if(entries[i].kind==='join'){
+      joined++;
+      if(i===index)removedSeat=joined;
+    }
+    if(removedSeat!==null&&entries.slice(index+1).some(e=>e.kind!=='join'&&(e.player===removedSeat||!e.player)))
+      return {ok:false,reason:'dependent'};
+    const nextEntries=entries.filter((_,i)=>i!==index).map(e=>
+      removedSeat!==null&&e.player>removedSeat?{...e,player:e.player-1}:{...e});
+    const names={...ledger.names};
+    if(removedSeat!==null){
+      const people=accounts(base,ledger).people;
+      for(let id=removedSeat;id<=people.length;id++)delete names[id];
+      // Preserve even a generated name for other players when their seat IDs shift.
+      for(const p of people)if(p.id>removedSeat)names[p.id-1]=p.name;
+    }
+    const next={...ledger,entries:nextEntries,names};
+    delete next.finals;delete next.endedAt;
+    let seatCount=base.p,active=new Set(Array.from({length:base.p},(_,i)=>i+1));
+    let remaining=gameTotals(base,[]).bank;
+    const issued=gameTotals(base,[]).issued;
+    const limits=remainingStock(stock,base.rows,base.p,[]);
+    if(!limits)return {ok:false,reason:'stock'};
+    for(const e of nextEntries){
+      if(e.kind==='join'){
+        active.add(++seatCount);
+        if(active.size>30)return {ok:false,reason:'players'};
+      }else if(e.player&&!active.has(e.player))return {ok:false,reason:'dependent'};
+      else if(e.kind==='exit'){
+        if(!e.player)return {ok:false,reason:'dependent'};
+        active.delete(e.player);
+      }
+      // Old unassigned rebuys may still be assigned on the results screen.
+      const sign=e.kind==='exit'?-1:1;
+      remaining+=sign*e.amount;
+      if(remaining<0)return {ok:false,reason:'bank'};
+      for(const row of e.rows){
+        if(!Object.hasOwn(issued,row.denom))return {ok:false,reason:'stock'};
+        issued[row.denom]+=sign*row.count;
+        if(issued[row.denom]<0)return {ok:false,reason:'chips'};
+        if(Object.hasOwn(limits,row.denom)){
+          limits[row.denom]-=sign*row.count;
+          if(limits[row.denom]<0)return {ok:false,reason:'stock'};
+        }
+      }
+    }
+    if(!active.size&&remaining>0)return {ok:false,reason:'players'};
+    return {ok:true,ledger:next,removed};
+  }
   function settlement(base,ledger){
     const {people,unassigned}=accounts(base,ledger);
     const totals=gameTotals(base,ledger.entries);
@@ -1256,7 +1331,7 @@ html:has(.sheet[open]){overflow:hidden}
     }
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
-  const api={labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -2097,14 +2172,29 @@ function resetFinals(){
  if(!confirm('Выдача или возврат фишек изменит баланс. Очистить введённые итоговые стеки?'))return false;
  delete ledger.finals;return true;
 }
+function resultBreakdown(p,winner=false){
+ const rebuys=p.history.filter(e=>e.kind!=='exit').length,extra=p.bought-p.initial;
+ const cell=(label,value,id='')=>'<div><span>'+label+'</span><strong'+(id?' id="'+id+'"':'')+'>'+value+'</strong></div>';
+ return '<div class="result-breakdown'+(winner?' winner-breakdown':'')+'">'+
+   cell('Начальный взнос',money(p.initial))+
+   cell('Докупки'+(rebuys?' · '+rebuys:''),money(extra))+
+   cell('Всего внесено',money(p.bought))+
+   cell('Выплата',p.value==null?'—':money(p.value),winner?'':'result-payout-'+p.id)+'</div>';
+}
 function winnerPanel(id,result){
  const panel=$(id),winner=result?.winner?result.people[result.winner-1]:null;
  panel.hidden=!winner;
- panel.innerHTML=winner?'<strong>🏆 Победитель · '+titleOf(winner)+'</strong><div class="prize">'+money(winner.value)+'</div><div>Результат '+signed(winner.net)+' · Внесено '+money(winner.bought)+'</div>':'';
+ panel.innerHTML=winner?'<strong>🏆 Победитель · '+titleOf(winner)+'</strong><span class="prize-label">'+(winner.net>0?'Чистый выигрыш':'Чистый результат')+'</span><div class="prize '+(winner.net<0?'negative':winner.net>0?'positive':'')+'">'+signed(winner.net)+'</div>'+resultBreakdown(winner,true):'';
+}
+function nextPlayerName(){
+ const people=seats(),existing=new Set(people.map(p=>p.name));
+ let id=people.length+1;
+ while(existing.has('Игрок '+id))id++;
+ return 'Игрок '+id;
 }
 function renderPeople(){
  const people=seats(),active=people.filter(p=>!p.exit);
- $('new-name').placeholder='Игрок '+(people.length+1);
+ $('new-name').placeholder=nextPlayerName();
  const outcome=active.length===1?M.settlement(currentBase,ledger):null;
  winnerPanel('champion',outcome);
 
@@ -2225,7 +2315,7 @@ function recordCash(zero,id=cashId,exit=early){
    }
    writeGame();if($('cash').open)$('cash').close();redraw();
    if(ledger.endedAt){showView('results');return}
-   notify(exit?p.displayName+(zero?' · Вылет':' вышел · '+money(data.amount)):'',exit);
+
  });
 }
 $('cash-save').onclick=()=>recordCash(false);
@@ -2252,7 +2342,6 @@ function renderResults(){
 
  $('score-list').open=!r.winner;
  $('score-list').querySelector('summary').hidden=!r.winner;
- $('undo-finish').hidden=!r.winner;
  $('resume').hidden=!!r.winner;
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
  const ranked=r.winner?[...r.people].sort((a,b)=>Number(b.id===r.winner)-Number(a.id===r.winner)):r.people;
@@ -2263,8 +2352,8 @@ function renderResults(){
      <label class="money-input"><input data-final="${p.id}" inputmode="decimal" autocomplete="off" aria-label="Итоговая сумма · ${titleOf(p)}" placeholder="Сумма" value="${amount}" aria-describedby="issue-${p.id}"><span>₾</span></label>
      <button type="button" data-op="final" data-seat="${p.id}" aria-label="Калькулятор · ${titleOf(p)}"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h.2M12 12h.2M16 12h.2M8 17h.2M12 17h.2M16 17h.2"/></svg></button>
    </div><div class="stack-issue" id="issue-${p.id}"></div>`:'';
-   return '<div class="seat-card"><div class="seat-row"><b>'+titleOf(p)+'</b><strong id="net-'+p.id+'"></strong></div>'+
-   (p.exit&&!p.exit.amount?'':'<div class="seat-details">Внесено '+money(p.bought)+(editable?'':' · Стек '+money(p.value))+'</div>')+
+   return '<div class="seat-card score-card"><div class="seat-row"><b>'+titleOf(p)+'</b><span class="score-net"><small>Чистый результат</small><strong id="net-'+p.id+'"></strong></span></div>'+
+   resultBreakdown(p)+
    (p.id===r.winner?'<span class="state">Победитель</span>':p.exit?'<div class="badges inactive"><span class="state">'+(p.exit.amount?'Вышел':'Вылетел')+'</span>'+(p.exit.paid?'<span class="state paid">Выплачено</span>':'')+'</div>':controls)+'</div>';
  }).join('');
  updateSummary(r);
@@ -2288,7 +2377,8 @@ function updateSummary(r,invalid=false,edited=0){
  const target=active.find(p=>p.id===edited&&p.value>0)?.id||active.find(p=>p.value>0)?.id;
  for(const p of r.people){
    const net=$('net-'+p.id);
-   net.className=p.net<0?'negative':'positive';
+   net.className=p.net==null||p.net===0?'':p.net<0?'negative':'positive';
+   $('result-payout-'+p.id).textContent=p.value==null?'—':money(p.value);
    net.textContent=p.net==null||r.unassigned.length?'—':signed(p.net);
  }
  const fields=$('scores').querySelectorAll('[data-final]');
@@ -2297,7 +2387,7 @@ function updateSummary(r,invalid=false,edited=0){
    const issue=field.dataset.invalid?'Укажи сумму с точностью до тетри.':excess&&id===target?'Превышение на '+money(-r.gap)+'. Доступно '+money(Math.max(0,(r.people[id-1].value||0)+r.gap)):'';
    field.setAttribute('aria-invalid',String(!!issue));
    $('issue-'+id).textContent=issue;
-   if(field.dataset.invalid)$('net-'+id).textContent='—';
+   if(field.dataset.invalid){$('net-'+id).textContent='—';$('result-payout-'+id).textContent='—'}
  }
  rest.hidden=rest.hidden||error;
  $('fix-stack').hidden=!error;
@@ -2364,13 +2454,12 @@ $('take-rest').onclick=()=>changeGame(()=>{
  ledger.finals[last.id]=r.moneyOnly?{money:r.gap}:r.diff;
  writeGame();redraw();
 });
-$('undo-finish').onclick=()=>$('undo-now').click();
 $('resume').onclick=()=>showView('roster');
 
 function renderLedger(){
   const el=$('rebuy-ledger');
-  const parent=playing?$('roster'):$('legacy-history');
-  if($('history').parentElement!==parent){parent.append($('history'));$('history').open=false}
+  const parent=playing?(view==='results'?$('result-history'):$('roster')):$('legacy-history');
+  if($('history').parentElement!==parent)parent.append($('history'));
   $('history').hidden=!playing&&!ledger.entries.length;
   $('history-title').textContent='История игры · '+ledger.entries.length;
   $('start').disabled=!currentBase||!!(ledger.entries.length&&ledger.key!==currentBase.key)||!!(currentBase&&Object.values(M.remainingStock(activeStock(),currentBase.rows,currentBase.p,ledgerEntries())||{}).some(n=>n<0));
@@ -2383,30 +2472,31 @@ function renderLedger(){
   const entries=ledgerEntries(),totals=M.gameTotals(currentBase,entries);
   const persons=seats();
   let seat=currentBase.p;
-  // Assign seats chronologically, then reverse only the rendered rows.
-  const operations=entries.map(e=>{
+  const operations=entries.map((e,index)=>{
     const who=e.kind==='join'?++seat:e.player;
     const person=persons[who-1];
     const name=person?titleOf(person):'Не указан';
     const type=e.kind==='exit'?(e.amount?'Вышел':'Вылетел'):e.kind==='join'?'Присоединился':'Докупка';
     const net=e.kind==='exit'&&person?e.amount-person.bought:null;
-    const amount=net!==null?signed(net):'+'+money(e.amount);
+    const amount=net!==null?signed(net):money(e.amount);
     const profile=person?'<button class="op-person" type="button" data-op="profile" data-seat="'+who+'" aria-label="История · '+name+'">'+name+'</button>':'<strong>'+name+'</strong>';
-    const line='<span class="op-line"><span class="op-title">'+profile+'<span class="op-type">'+type+'</span></span><b class="'+(net===null?'':net<0?'negative':'positive')+'">'+amount+'</b></span>';
     const note=e.kind==='exit'&&e.amount?'<p class="op-note">Стек '+money(e.amount)+(e.paid?' · Выплачено':'')+'</p>':'';
-    const chips=e.rows.length?'<p class="small muted">'+number(M.nominalTotal(e.rows))+' ном. · '+e.rows.map(r=>r.count+'×'+r.denom).join(', ')+'</p>':'';
-    const content=chips?'<details><summary>'+line+'</summary>'+chips+'</details>':line;
-    return '<div class="op-row '+(e.kind==='exit'?'out':'in')+'">'+content+note+'</div>';
+    const chips=e.rows.length?'<div id="op-chips-'+index+'" class="op-chips" hidden>'+number(M.nominalTotal(e.rows))+' ном. · '+e.rows.map(r=>r.count+'×'+r.denom).join(', ')+'</div>':'';
+    const toggle=chips?'<button class="op-toggle" type="button" aria-label="Состав фишек · '+name+'" aria-expanded="false" aria-controls="op-chips-'+index+'" data-chips="'+index+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>':'<span></span>';
+    return '<div class="op-row '+(e.kind==='exit'?'out':'in')+'" data-operation="'+index+'"><span class="op-title">'+profile+'<span class="op-type">'+type+'</span></span><b class="op-amount '+(net===null?'':net<0?'negative':net>0?'positive':'')+'">'+amount+'</b>'+toggle+
+      '<button class="icon-button op-cancel" type="button" data-ledger="cancel" data-index="'+index+'" aria-label="Отменить операцию · '+name+' · '+type+'" title="Отменить операцию"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'+note+chips+'</div>';
   }).reverse();
-  el.innerHTML='<div class="rebuy-ledger"><div class="ledger-actions undo-history"><button type="button" data-ledger="undo">Отменить последнюю</button></div>'+operations.join('')+
+  el.innerHTML='<div class="rebuy-ledger">'+operations.join('')+
     (playing?'':'<div class="game-bank"><div>Банк с докупками<br><span class="muted small">'+number(Object.entries(totals.issued).reduce((s,[d,n])=>s+d*n,0))+' суммарный номинал</span></div><strong>'+money(totals.bank)+'</strong></div>')+
     (playing?'':'<div class="ledger-actions"><button type="button" data-ledger="clear">Очистить учёт</button></div>')+'</div>';
-  syncUndoVisibility();
 }
+let buyAutoAmount=null,buyStackEdited=false;
+function buyInitialAmount(){return buyMode==='rebuy'&&recipientId?seats()[recipientId-1]?.initial??currentBase.cents:currentBase.cents}
 function renderRebuy(source="amount"){
   rebuyPreview=null;
   const input=$('rebuy-amount'),stack=$('buy-stack'),output=$('rebuy-output'),statusEl=$('rebuy-status'),presets=$('rebuy-presets');
   statusEl.textContent='';statusEl.classList.remove('bad');stack.setAttribute('aria-invalid','false');
+  $('buy-stack-auto').hidden=!buyStackEdited;
   if(buy.hidden)renderLedger();
   if(!playing||buy.hidden){presets.innerHTML=output.innerHTML="";return}
   if(!currentBase){
@@ -2425,7 +2515,7 @@ function renderRebuy(source="amount"){
   $('rebuy-context').textContent='Курс основной игры: 1 единица = '+rateMoney(b.rate)+'. Подбор пирамиды из оставшихся фишек.';
   const limits=M.remainingStock(activeStock(),b.rows,b.p,entries);
   if(!limits){presets.innerHTML='';output.innerHTML='<div class="error">Проверь запасы фишек.</div>';return}
-  const initial=buyMode==='rebuy'&&recipientId?seats()[recipientId-1]?.initial??b.cents:b.cents;
+  const initial=buyInitialAmount();
   const original=b.bundles?.find(g=>g.cents===initial)||b;
   const choices=M.rebuyPresets(b.rows,initial,b.rate,limits);
   presets.innerHTML=choices.map(c=>'<button type="button" data-rebuy-cents="'+c+'">'+money(c)+(c===initial?' · полный стек':'')+'</button>').join('');
@@ -2469,11 +2559,22 @@ function renderRebuy(source="amount"){
     '<button type="button" class="primary-action" id="record-rebuy"'+(mismatch||needPlayer?' disabled':'')+'>'+(buyMode==='join'?'Добавить игрока за '+money(r.total):needPlayer?'Сначала выбери игрока':'Выдать фишки за '+money(r.total))+'</button>';
 }
 
-$('rebuy-amount').addEventListener('input',()=>{renderRebuy()});
-$('buy-stack').addEventListener('input',()=>{renderRebuy('stack')});
+function selectBuyAmount(){
+ buyStackEdited=false;
+ buyAutoAmount=M.parseMoney($('rebuy-amount').value)||buyInitialAmount();
+ renderRebuy();
+}
+$('rebuy-amount').addEventListener('input',selectBuyAmount);
+$('buy-stack').addEventListener('input',()=>{
+ buyStackEdited=true;renderRebuy('stack');
+});
+$('buy-stack-auto').onclick=()=>{
+ $('rebuy-amount').value=String((buyAutoAmount??buyInitialAmount())/100).replace('.',',');
+ selectBuyAmount();
+};
 $('rebuy-presets').addEventListener('click',e=>{
  const button=e.target.closest('[data-rebuy-cents]');if(!button)return;
- $('rebuy-amount').value=(Number(button.dataset.rebuyCents)/100).toFixed(2).replace(/\.00$/,'').replace('.',',');renderRebuy();
+ $('rebuy-amount').value=(Number(button.dataset.rebuyCents)/100).toFixed(2).replace(/\.00$/,'').replace('.',',');selectBuyAmount();
 });
 $('rebuy-output').addEventListener('click',e=>{
  if(!playing||buy.hidden)return;
@@ -2486,10 +2587,9 @@ $('rebuy-output').addEventListener('click',e=>{
    if(mode==='rebuy'&&(!id||!seats()[id-1]||seats()[id-1].exit))return;
    if(!resetFinals())return;
    ledger.key=currentBase.key;
-   if(mode==='join'&&name){ledger.names??={};ledger.names[seats().length+1]=name}
+   if(mode==='join'){ledger.names??={};ledger.names[seats().length+1]=name||nextPlayerName()}
    ledger.entries.push({player:mode==='rebuy'?id:undefined,kind:buyMode==='join'?'join':'rebuy',amount:r.total,rows:r.rows.map(row=>({denom:row.denom,count:row.count}))});
    saveLedger();
-   const who=mode==='join'?seats().at(-1):seats()[id-1];
    const anchor=mode==='rebuy'&&view==='roster'?'[data-op="rebuy"][data-seat="'+id+'"]':null;
    const top=anchor&&document.querySelector(anchor)?.getBoundingClientRect().top;
    closeBuy();redraw();
@@ -2497,23 +2597,40 @@ $('rebuy-output').addEventListener('click',e=>{
      const button=document.querySelector(anchor);
      if(button)window.scrollBy(0,button.getBoundingClientRect().top-top);
    }
-   notify(who.displayName+' · '+(mode==='join'?'вход':'докупка')+' +'+money(r.total),true);
  });
 });
 $('rebuy-ledger').addEventListener('click',e=>{
+ const toggle=e.target.closest('[data-chips]');
+ if(toggle){
+   const details=$('op-chips-'+toggle.dataset.chips);
+   details.hidden=!details.hidden;toggle.setAttribute('aria-expanded',String(!details.hidden));return;
+ }
  const button=e.target.closest('[data-ledger]');if(!button)return;
+ const index=Number(button.dataset.index),entry=ledger.entries[index];
  changeGame(()=>{
-   if(button.dataset.ledger==='undo'&&currentBase&&ledger.key===currentBase.key){
-     if(ledger.entries.at(-1)?.paid&&!confirm('Выплата уже отмечена. Отмени выход только после возврата денег в банк. Продолжить?'))return;
-     if(!resetFinals())return;
-     if(ledger.entries.at(-1)?.kind==='join'&&ledger.names)delete ledger.names[seats().length];
-     ledger.entries.pop();delete ledger.endedAt;if(!ledger.entries.length&&!playing)ledger.key=null;
-   }
-   else if(button.dataset.ledger==='clear'){if(!window.confirm('Очистить учёт всех докупок? Начальная раскладка и запасы сохранятся.'))return;ledger={key:null,entries:[]}}
-   else return;
-   if(playing&&view==='results')showView('roster');
-   if(playing)notify('Последняя операция отменена.');
-   saveLedger();renderDistribution();renderRebuy();
+   if(button.dataset.ledger==='cancel'&&currentBase&&ledger.key===currentBase.key){
+     if(ledger.entries[index]!==entry)return;
+     const result=M.cancelOperation(currentBase,ledger,index,activeStock());
+     if(!result.ok){
+       const messages={dependent:'Сначала отмени связанные операции этого игрока.',bank:'После отмены не хватит денег для последующих выплат.',chips:'Для последующих выходов не хватит фишек в игре.',stock:'Последующие выдачи используют фишки этой операции. Сначала отмени связанные выдачи.',players:'После отмены число игроков или распределение банка станет недопустимым.',missing:'Операция больше не существует.'};
+       alert(messages[result.reason]||'Эту операцию нельзя отменить.');return;
+     }
+     if(entry.paid&&!confirm('Выплата уже отмечена. Отмени выход только после возврата денег в банк. Продолжить?'))return;
+     if(Object.keys(ledger.finals||{}).length&&!confirm('Отмена изменит баланс. Очистить введённые итоговые стеки?'))return;
+     const endedAt=ledger.endedAt;
+     ledger=result.ledger;
+     if(M.settlement(currentBase,ledger).winner)ledger.endedAt=endedAt||Date.now();
+     if(!ledger.entries.length&&!playing)ledger.key=null;
+   }else if(button.dataset.ledger==='clear'){
+     if(!window.confirm('Очистить учёт всех докупок? Начальная раскладка и запасы сохранятся.'))return;
+     ledger={key:null,entries:[]};
+   }else return;
+   saveLedger();
+   if(playing){
+     if(view==='results'||ledger.endedAt){renderDistribution();showView(ledger.endedAt?'results':'roster')}
+     else redraw();
+     $('history').open=true;
+   }else redraw();
  });
 });
 $('output').addEventListener('click',e=>{
@@ -2632,20 +2749,15 @@ function tick(){
  const t=Math.max(0,Math.floor(((ledger.endedAt||Date.now())-start)/1000));
  $('elapsed').textContent=[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
-function syncUndoVisibility(){
- const action=$('rebuy-ledger').querySelector('.undo-history');
- if(action)action.hidden=!$('undo-now').hidden;
-}
-function notify(message,undo=false){
+function notify(message){
  clearTimeout(toast);
- $('notice').textContent=message;$('undo-now').hidden=!undo;syncUndoVisibility();
- if(message)toast=setTimeout(()=>notify(''),undo?8000:5500);
+ $('notice').textContent=message;
+ if(message)toast=setTimeout(()=>notify(''),5500);
 }
-$('undo-now').onclick=()=>$('rebuy-ledger').querySelector('[data-ledger="undo"]')?.click();
 function closeBuy(){
  if($('buy-sheet').open)$('buy-sheet').close();
  buy.hidden=true;buyMode='';rebuyPreview=null;
- recipientId=null;$('new-name').value='';$('rebuy-amount').value='';$('buy-stack').value='';
+ recipientId=null;buyAutoAmount=null;buyStackEdited=false;$('buy-stack-auto').hidden=true;$('new-name').value='';$('rebuy-amount').value='';$('buy-stack').value='';
 }
 function openBuy(mode,p){
  if(mode==='rebuy'&&!p)return;
@@ -2656,6 +2768,7 @@ function openBuy(mode,p){
  $('rebuy-title').textContent=joining?'Новый игрок':'Докупка'+(p?' · '+p.displayName:'');
  $('buy-stack-label').textContent=joining?'Номинал стека':'Номинал докупки';
  document.querySelector('[for="rebuy-amount"]').textContent=joining?'Взнос нового игрока':'Сумма дополнительного взноса';
+ buyAutoAmount=buyInitialAmount();buyStackEdited=false;
  $('rebuy-amount').value=joining?String(currentBase.cents/100).replace('.',','):'';
  renderRebuy();$('buy-sheet').showModal();$('buy-sheet').scrollTop=0;
 }
@@ -2684,7 +2797,7 @@ function showView(next,restore=false){
 }
 function openGame(mode){
  document.body.classList.add("playing");tick();clock=setInterval(tick,1000);
- playing=true;ledger.key=currentBase.key;
+ playing=true;ledger.key=currentBase.key;$('history').open=false;
  $('rate-help').textContent='';
  setup.hidden=true;setup.inert=true;$('game').hidden=false;$('reset').hidden=true;$('start').hidden=true;
  $('result-title').textContent='Стартовая раздача';

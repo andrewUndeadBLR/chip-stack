@@ -213,3 +213,45 @@ test('seat labels distinguish namesakes including departed players without chang
  assert.deepEqual(labels(),['Оля','Игрок 2','кирилл']);
  assert.equal(M.accounts(base,ledger).people[0].exit.amount,0);
 });
+
+test('cancel non-last rebuy and keep later exit, contributions and stock exact',()=>{
+ const entries=[event('rebuy',1,2),event('rebuy',2,1),event('exit',1,0)];
+ const ledger={entries,names:{1:'Ира'},endedAt:123,finals:{2:{money:55}}};
+ const saved=JSON.stringify(ledger);
+ const r=M.cancelOperation(base,ledger,0,{5:9,10:2});
+ assert.ok(r.ok);
+ assert.equal(JSON.stringify(ledger),saved);
+ assert.deepEqual(r.ledger.entries,entries.slice(1));
+ assert.equal(r.ledger.finals,undefined);assert.equal(r.ledger.endedAt,undefined);
+ const result=M.settlement(base,r.ledger);
+ assert.equal(result.winner,2);assert.equal(result.people[0].net,-20);assert.equal(result.people[1].net,20);
+ assert.deepEqual(M.remainingStock({5:9,10:2},base.rows,2,r.ledger.entries),{5:4,10:0});
+});
+test('cancel joined seat only if independent, preserving later names and references',()=>{
+ const entries=[event('join',null,1),event('join',null,2),event('rebuy',4,1),event('exit',1,0)];
+ const ledger={entries,names:{3:'Уходит',4:'Остаётся'}};
+ const r=M.cancelOperation(base,ledger,0);
+ assert.ok(r.ok);assert.deepEqual(r.ledger.names,{3:'Остаётся'});
+ assert.deepEqual(M.accounts(base,r.ledger).people.map(p=>[p.name,p.bought]),[['Игрок 1',20],['Игрок 2',20],['Остаётся',15]]);
+ assert.equal(r.ledger.entries[1].player,3);
+ const defaults=M.cancelOperation(base,{entries},0);
+ assert.equal(M.accounts(base,defaults.ledger).people[2].name,'Игрок 4');
+ assert.equal(M.cancelOperation(base,ledger,1).reason,'dependent');
+ assert.equal(M.cancelOperation(base,{entries:[entries[0],event('exit',3,0)]},0).reason,'dependent');
+ assert.equal(M.cancelOperation(base,{entries:[entries[0],event('rebuy',null,1)]},0).reason,'dependent');
+});
+test('cancel cannot invalidate intervening payouts or re-use returned chips',()=>{
+ const payout={kind:'exit',player:1,amount:45,rows:[],paid:true,moneyOnly:true};
+ const a={entries:[event('rebuy',2,2),payout,event('rebuy',2,4)]};
+ assert.equal(M.cancelOperation(base,a,0).reason,'bank');
+ const b={entries:[event('exit',1,2),event('join',null,2)]};
+ assert.equal(M.cancelOperation(base,b,0,{5:4,10:2}).reason,'stock');
+ const c={entries:[event('rebuy',2,2),event('exit',1,5),event('rebuy',2,4)]};
+ assert.equal(M.cancelOperation(base,c,0).reason,'chips');
+ assert.equal(M.cancelOperation(base,{entries:[event('exit',1,0)]},0).ok,true);
+});
+test('cancel intermediate exit cannot exceed 30 active players',()=>{
+ const b={...base,p:30};
+ const ledger={entries:[event('exit',1,0),event('join',null,1)]};
+ assert.equal(M.cancelOperation(b,ledger,0).reason,'players');
+});
