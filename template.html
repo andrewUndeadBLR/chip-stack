@@ -37,12 +37,7 @@
   <button id="end" type="button" class="quiet">Завершить игру</button>
   <details id="history">
     <summary id="history-title">История игры</summary>
-    <div id="history-switch" class="bundle-picks">
-      <button type="button" id="all-ops" aria-controls="rebuy-ledger" aria-pressed="true">Все операции</button>
-      <button type="button" id="departed-filter" aria-controls="departed" aria-pressed="false">Выбывшие</button>
-    </div>
     <div id="rebuy-ledger"></div>
-    <div id="departed" hidden></div>
   </details>
 </section>
 <section id="results" class="panel" hidden>
@@ -59,7 +54,7 @@
   <button class="quiet" id="resume">Вернуться к игре</button>
 </section>
 <dialog id="person-dialog" class="seat-dialog">
-  <div class="section-head"><h2 id="person-title">Игрок</h2><button class="quiet" id="person-back">Закрыть</button></div>
+  <div class="section-head"><h2 id="person-title">Игрок</h2><button class="icon-button close-icon" id="person-back" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <form id="rename"><label for="person-name">Имя игрока</label>
     <input class="session-field" id="person-name" maxlength="30" autocomplete="off">
     <button class="scan-action">Сохранить имя</button>
@@ -67,7 +62,7 @@
   <div id="person-log"></div>
 </dialog>
 <dialog id="cash" class="seat-dialog" aria-labelledby="cash-title">
-  <div class="section-head"><h2 id="cash-title"></h2><button class="quiet" id="cash-back">Закрыть</button></div>
+  <div class="section-head"><h2 id="cash-title"></h2><button class="icon-button close-icon" id="cash-back" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="exit-choice" class="bundle-picks"><button id="by-money" type="button">Суммой</button><button id="by-chips" type="button">Фишками</button></div>
   <div id="cash-money"><label for="exit-amount">Сумма при выходе</label><div class="money-input"><input id="exit-amount" inputmode="decimal" placeholder="0,00" autocomplete="off"><span>₾</span></div></div>
   <p id="cash-note"></p>
@@ -102,25 +97,22 @@
 </section>
 <section class="panel result" aria-labelledby="result-title" aria-live="polite">
   <div class="section-head"><h2 id="result-title">Распределение</h2><span id="status" class="status"></span></div>
-  <div class="stack-setting">
-    <label for="stack-target">Стек на <span id="stack-base">основной взнос</span></label>
-    <input id="stack-target" inputmode="numeric" autocomplete="off" placeholder="Авто" maxlength="10">
-    <button type="button" id="stack-auto" disabled>Авто</button>
-  </div>
   <p id="rate-help" class="rate-note"></p>
   <div id="bundle-list" hidden></div>
-  <div id="summary" class="nominal-line"><span>Номинал стека игрока</span><strong id="nominal-stack">—</strong></div>
+  <div id="summary" class="nominal-line editable-stack"><label for="nominal-stack">Номинал стека игрока</label><div class="stack-controls"><input id="nominal-stack" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="—"><label class="stack-pencil" for="nominal-stack" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></label><button id="stack-auto" class="icon-button stack-reset" type="button" aria-label="Вернуть автоматический стек" title="Вернуть автоматический стек" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg></button></div></div>
   <p id="blinds"></p>
   <div id="output"></div>
   <button class="primary-action" id="start" disabled>Начать игру</button>
 </section>
-<dialog id="buy-sheet" class="sheet" aria-labelledby="rebuy-title"><button class="quiet" id="buy-close">Закрыть</button>
+<dialog id="buy-sheet" class="sheet" aria-labelledby="rebuy-title">
 <section class="panel rebuy" hidden aria-labelledby="rebuy-title">
-  <div class="section-head"><h2 id="rebuy-title">Докупка</h2><span class="status" id="rebuy-status"></span></div>
+  <div class="section-head"><h2 id="rebuy-title">Докупка</h2><button id="buy-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <span class="status bad" id="rebuy-status" role="status"></span>
   <p id="rebuy-context" class="muted small">Сначала рассчитай основную раздачу.</p>
   <label id="new-name-label" class="field-label">Имя нового игрока<input class="session-field" id="new-name" maxlength="30" placeholder="Необязательно"></label>
   <div class="rebuy-input"><label for="rebuy-amount">Сумма дополнительного взноса</label><div class="money-input"><input id="rebuy-amount" type="text" value="" placeholder="Например, 10,50" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
   <div class="rebuy-presets" id="rebuy-presets"></div>
+  <div  class="nominal-line editable-stack"><label id="buy-stack-label" for="buy-stack">Номинал стека</label><div class="stack-controls"><input id="buy-stack" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="—"><label class="stack-pencil" for="buy-stack" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></label></div></div>
   <div id="rebuy-output" aria-live="polite"></div>
 
 </section></dialog>
@@ -133,7 +125,7 @@
 </section>
 <div id="legacy-history"></div>
 <dialog id="kits" aria-labelledby="kits-title">
-  <div class="section-head"><h2 id="kits-title">Мои наборы</h2><button class="quiet" id="kits-close">Закрыть</button></div>
+  <div class="section-head"><h2 id="kits-title">Мои наборы</h2><button class="icon-button close-icon" id="kits-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <p>Сохраняются выбранные номиналы и их запасы в этом браузере. Загрузка заменит текущий набор. Взнос и число игроков сохранятся.</p>
   <form id="kit-save">
     <label for="kit-name">Название текущего набора</label>
@@ -142,11 +134,11 @@
   <p id="kit-note" role="status"></p>
   <div id="kit-list"></div>
 </dialog>
-<dialog id="finish"><h2>Завершить игру?</h2><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
-<footer><span>Расчёт на устройстве · v10.4.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<dialog id="finish"><div class="section-head"><h2>Завершить игру?</h2><button id="finish-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p id="final-bank"></p><p>Итоги и история этой партии не сохранятся. Имена, взносы и набор фишек останутся.</p><button id="confirm-end" class="primary-action">Завершить и очистить</button><button id="cancel-end" class="quiet" autofocus>Вернуться к итогам</button></dialog>
+<footer><span>Расчёт на устройстве · v10.5.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
- <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="quiet" type="button" id="scan-close">Отмена</button></div>
+ <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
  <p class="small muted" id="scan-tip">Нейросеть проверяет фишки на устройстве. Фото остаётся у тебя. Сними ряды в кейсе сверху или стопки сбоку. Держи телефон ровно, чтобы были видны границы фишек.</p>
  <div class="scan-actions">
   <button type="button" class="scan-action" id="scan-camera">Снять фото</button>

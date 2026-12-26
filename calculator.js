@@ -20,6 +20,24 @@
     const cents=Number(whole)*100+Number(frac.padEnd(2,'0'));
     return Number.isSafeInteger(cents)&&cents>0&&cents<=max ? cents : null;
   }
+  function parseNominal(s){
+    const raw=String(s).trim();
+    if(!/^\d+$|^\d{1,3}(?:[ \u00a0\u202f]\d{3})+$/.test(raw))return null;
+    const n=Number(raw.replace(/[ \u00a0\u202f]/g,''));
+    return Number.isSafeInteger(n)&&n>0&&n<=9999999999?n:null;
+  }
+  // Use the integer tetri value of a real chip, avoiding rounding the game rate.
+  function nominalFromCents(cents,rate,denom){
+    if(!Number.isSafeInteger(cents)||cents<1||cents>500000||!validRate([denom],rate))return null;
+    const n=cents*denom/unitCents(denom,rate);
+    return Number.isSafeInteger(n)&&n>0?n:null;
+  }
+  function centsFromNominal(n,rate,denom){
+    if(!Number.isSafeInteger(n)||n<1||!validRate([denom],rate))return null;
+    const product=n*unitCents(denom,rate);
+    const cents=product/denom;
+    return Number.isSafeInteger(product)&&Number.isSafeInteger(cents)&&cents>0&&cents<=500000?cents:null;
+  }
   // Each chosen denomination must appear. Strictly decreasing chip counts.
   // counts[i] = (n-i) + sum(q[j], j>=i), where every q[j] is a nonnegative integer.
   // The exact residual value is a sum of prefix denominations. Reachability DP
@@ -655,6 +673,6 @@
     }
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,winner:ok&&survivor?survivor.id:null};
   }
-  const api={labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

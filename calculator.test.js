@@ -437,3 +437,17 @@ test('fixed stack keeps the same rate for all entries and never silently reprice
  assert.equal(M.autoStack(d,2000,{5:1,10:1,20:1,25:1},true,2).ok,false);
  assert.equal(M.autoStack(d,2000,{},true,2000/999).ok,false);
 });
+
+test('editable nominal conversion respects a fixed integer-tetri chip rate',()=>{
+ assert.equal(M.parseNominal('1\u202f000'),1000);
+ assert.equal(M.parseNominal('1 000'),1000);
+ for(const invalid of ['','0','-1','1 00','5.2','10000000000'])assert.equal(M.parseNominal(invalid),null);
+ for(const [cents,rate,denom,nominal] of [[2000,2,5,1000],[1500,1,5,1500],[125,0.25,20,500],[100,1/3,15,300],[500000,0.0001,10000,5000000000]]){
+   assert.equal(M.nominalFromCents(cents,rate,denom),nominal);
+   assert.equal(M.centsFromNominal(nominal,rate,denom),cents);
+ }
+ assert.equal(M.centsFromNominal(501,.25,20),null);
+ assert.equal(M.nominalFromCents(500,3,5),null);
+ assert.equal(M.centsFromNominal(9999999999,2,5),null);
+ assert.equal(M.centsFromNominal(null,2,5),null);
+});
