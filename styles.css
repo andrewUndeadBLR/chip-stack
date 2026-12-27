@@ -465,5 +465,3 @@ html:has(.sheet[open]){overflow:hidden}
 @media(max-width:390px){.final-table th,.final-table td{font-size:12px;padding-inline:2px}.final-table thead th{font-size:11px}.final-table th:first-child{width:31%}}
 
 .final-table small.payout-paid{color:var(--green)}
-
-.blind-line{display:flex;align-items:center;justify-content:center;gap:2px;margin:10px 0 16px}.blind-line #blinds{margin:0;min-width:0}.blind-line #blinds-edit{flex-shrink:0;width:44px;height:44px;color:var(--accent)}.blind-line:has(#blinds:empty):has(#blinds-edit[hidden]){display:none}#blind-dialog .quiet{width:100%;margin-top:8px}#blind-error:empty{display:none}

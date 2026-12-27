@@ -28,10 +28,6 @@ try{
     config={target:typeof saved.target==="string"?saved.target:"",targetCents:Number.isSafeInteger(saved.targetCents)&&saved.targetCents>0&&saved.targetCents<=500000?saved.targetCents:null,names:Object.fromEntries(Object.entries(saved.names||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==='string'&&v.length<=30)),players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
   }
 }catch{}
-try{
- const saved=JSON.parse(localStorage.getItem(storeKey));
- if(Number.isSafeInteger(saved?.blinds?.small)&&Number.isSafeInteger(saved?.blinds?.big)&&saved.blinds.small>0&&saved.blinds.big>saved.blinds.small)config.blinds=saved.blinds;
-}catch{}
 const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2}).format(c/100)+'\u00a0₾';
 const rateMoney=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:6}).format(c/100)+'\u00a0₾';
 const activeStock=()=>Object.fromEntries(config.denoms.map(d=>[d,config.stock[d]]));
@@ -160,7 +156,7 @@ $('denoms').addEventListener('click',e=>{
 })();
 function status(ok,msg){$('status').textContent=ok?'':msg;$('status').classList.toggle('bad',!ok)}
 function error(title,message,options=[]){
-  $('blinds').textContent='';$('blinds-edit').hidden=!config.blinds;$('blinds-note').hidden=true;status(false,'Нужна корректировка');
+  $('blinds').textContent='';status(false,'Нужна корректировка');
   renderStackValue(null,document.activeElement===$('nominal-stack'));currentBase=null;renderRebuy();
   actions=options;
   $('output').innerHTML='<div class="error"><strong>'+title+'</strong><p>'+message+'</p></div>'+
@@ -260,7 +256,7 @@ function calc(preserveStack=false){
   }
   const individual=amounts.some(x=>x!==cents);
   if(individual){
-    const r=M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed,config.blinds||null);
+    const r=M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed);
     if(!r.ok&&fixed!==null)return impossible(r);
     if(!r.ok)return error('Нет общей раскладки','Не удалось подобрать единый курс и точные стеки. Проверь взносы, номиналы и запас фишек.');
     status(true,'✓ Суммы точные');
@@ -268,7 +264,7 @@ function calc(preserveStack=false){
     currentBase={...r,p,cents,buyins:amounts,nominal:r.bundles[0].nominal,key:JSON.stringify([p,cents,r.rate,amounts,r.rows])};
     renderDistribution(preserveStack);renderRebuy();return;
   }
-  const r=M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed,config.blinds||null);
+  const r=M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed);
   if(!r.ok&&fixed!==null)return impossible(r);
   if(!r.ok){
     const suggestions=[];
@@ -291,27 +287,10 @@ function calc(preserveStack=false){
   status(true,'✓ Сумма точная');
   $('rate-help').textContent='1 единица = '+rateMoney(r.rate);
   const nominal=M.nominalTotal(r.rows);
-  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,pyramid:r.pyramid,blindPlan:r.blindPlan,blindUnavailable:r.blindUnavailable,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
+  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,pyramid:r.pyramid,blindPlan:r.blindPlan,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
   renderDistribution(preserveStack);
   renderRebuy();
 }
-$('blinds-edit').onclick=()=>{
- if(playing)return;
- const hint=config.blinds||currentBase?.blindPlan||(currentBase?M.blinds(currentBase):null);
- $('blind-small').value=hint?.small??'';
- $('blind-big').value=hint?.big??'';
- $('blind-error').textContent='';
- $('blind-auto').hidden=!config.blinds;
- $('blind-dialog').showModal();
-};
-$('blind-close').onclick=()=>$('blind-dialog').close();
-$('blind-auto').onclick=()=>{if(playing)return;delete config.blinds;$('blind-dialog').close();calc()};
-$('blind-form').onsubmit=e=>{
- e.preventDefault();if(playing)return;
- const small=M.parseNominal($('blind-small').value),big=M.parseNominal($('blind-big').value);
- if(small===null||big===null||big<=small){$('blind-error').textContent='Введи целые номиналы: большой блайнд должен быть больше малого.';return}
- config.blinds={small,big};$('blind-dialog').close();calc();
-};
 function countHTML(row,max,amount){
   return '<strong class="quantity">'+number(row.count)+'</strong><div class="bar" aria-hidden="true"><div class="bar-fill" style="width:'+row.count/max*100+'%;--chip-color:'+colors[row.denom]+'"></div></div>'+(amount?'<span class="cell-money">'+money(row.subtotalCents)+'</span>':'');
 }
@@ -331,13 +310,9 @@ function renderDistribution(preserveStack=false){
   const allKnown=rows.every(row=>limits[row.denom]!=null);
   const remainingTotal=allKnown?number(rows.reduce((sum,row)=>sum+limits[row.denom],0)):"—";
   const negative=rows.some(row=>limits[row.denom]<0);
-  const hint=b.blindUnavailable?null:(b.blindPlan??M.blinds(b));
-  $('blinds-edit').hidden=playing;
-  $('blinds-note').hidden=!b.blindUnavailable;
-  $('blinds').textContent=hint?'Блайнды '+number(hint.small)+' / '+number(hint.big)+' · '+money(Math.round(hint.small*b.rate))+' / '+money(Math.round(hint.big*b.rate))+' · '+Number(hint.depth.toFixed(1)).toLocaleString('ru-RU')+' BB':'';
+  const hint=b.blindPlan??M.blinds(b);
+  $('blinds').textContent=hint?(playing?'Стартовые блайнды ':'Рекомендуемые блайнды ')+number(hint.small)+' / '+number(hint.big)+' · '+money(Math.round(hint.small*b.rate))+' / '+money(Math.round(hint.big*b.rate))+' · '+Number(hint.depth.toFixed(1)).toLocaleString('ru-RU')+' BB':'';
   if(group&&hint)$('blinds').textContent+=' · по меньшему стеку';
-  if(b.blindUnavailable)$('blinds').textContent='Блайнды '+number(config.blinds.small)+' / '+number(config.blinds.big);
-  else if(hint&&!playing)$('blinds').textContent+=config.blinds?' · вручную':' · авто';
   const variants=group?.variants?.length>1?group.variants:b.groups?.length>2?b.groups:null;
   if(variants){
     const labels=playing?seats():M.labelSeats(Array.from({length:p},(_,i)=>({id:i+1,name:config.names?.[i+1]?.trim()||'Игрок '+(i+1)})));
@@ -691,7 +666,7 @@ function renderLedger(){
   $('history').hidden=!playing&&!ledger.entries.length;
   $('history-title').textContent='История игры · '+ledger.entries.length;
   $('start').textContent=currentBase?.p===1?'Для игры нужны минимум 2 игрока':'Начать игру';
-  $('start').disabled=!currentBase||currentBase.p<2||!!currentBase.blindUnavailable||!!(ledger.entries.length&&ledger.key!==currentBase.key)||!!(currentBase&&Object.values(M.remainingStock(activeStock(),currentBase.rows,currentBase.p,ledgerEntries())||{}).some(n=>n<0));
+  $('start').disabled=!currentBase||currentBase.p<2||!!(ledger.entries.length&&ledger.key!==currentBase.key)||!!(currentBase&&Object.values(M.remainingStock(activeStock(),currentBase.rows,currentBase.p,ledgerEntries())||{}).some(n=>n<0));
   updateGame();
   if(!ledger.entries.length){el.innerHTML='<p class="muted">Здесь появятся докупки, входы и выходы игроков.</p>';return}
   if(!currentBase||ledger.key!==currentBase.key){
@@ -1125,7 +1100,7 @@ function nextGame(discard){
 let saved=null;
 try{snapshot=localStorage.getItem(sessionKey);saved=JSON.parse(snapshot)}catch{}
 if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)){
- config=saved.config;delete config.reserve;delete config.rate;delete config.allowEqual;
+ config=saved.config;delete config.reserve;delete config.rate;delete config.allowEqual;delete config.blinds;
  currentBase=saved.base;ledger=saved.ledger;
  gameId=saved.gameId||'legacy';revision=saved.revision||0;
  try{

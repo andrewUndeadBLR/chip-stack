@@ -54,3 +54,20 @@ test('standalone calculator has no global reset button or handler',()=>{
  assert.doesNotMatch(app,/\$\('clear-count'\)/);
  assert.match(template,/id="count-fields"/);
 });
+
+test('starting blinds are read-only recommendations, and saved manual settings are ignored',()=>{
+ assert.match(template,/<p id="blinds"><\/p>/);
+ assert.doesNotMatch(template,/id="(?:blinds-edit|blind-dialog|blind-form|blind-small|blind-big|blind-auto|blinds-note)"/);
+ assert.doesNotMatch(app,/\$\('(?:blinds-edit|blind-dialog|blind-form|blind-small|blind-big|blind-auto|blinds-note)'\)/);
+ const saved={players:'5',buyin:'20',denoms:[5,10,20,25],stock:{5:'80'},target:'1000',blinds:{small:7,big:10}};
+ const context={window:{PokerMath:M},localStorage:{getItem:k=>k==='chip-stack-settings-v1'?JSON.stringify(saved):null}};
+ vm.createContext(context);
+ const init=app.slice(0,app.indexOf('const money='));
+ vm.runInContext(init,context);
+ const config=vm.runInContext('config',context);
+ assert.equal(config.blinds,undefined);
+ assert.equal(config.players,'5');assert.equal(config.target,'1000');assert.equal(config.stock[5],'80');
+ assert.match(app,/M\.adaptiveOpening\(config\.denoms,amounts,cents,activeStock\(\),fixed\)/);
+ assert.doesNotMatch(app,/currentBase\.blindUnavailable/);
+ assert.match(app,/config=saved\.config;[^\n]*delete config\.blinds/);
+});
