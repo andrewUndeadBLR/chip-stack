@@ -685,3 +685,52 @@ test('mixed opening preserves exact amounts when a very small buy-in cannot shar
  assert.ok(r.rows.every(x=>x.issued<=stock[x.denom]));
  assert.equal(r.rows.reduce((s,x)=>s+x.issued*x.unitCents,0),4100);
 });
+
+test('adaptive opening keeps the 5/10 baseline and prioritizes chips that pay changed blinds',()=>{
+ const d=[5,10,20,25,50,100],stock={5:80,10:80,20:80,25:80,50:80,100:70};
+ const amounts=[2000,2000,2000,2000,2000,1000];
+ const auto=M.adaptiveOpening(d,amounts,2000,stock,2);
+ assert.deepEqual(auto.blindPlan,{small:5,big:10,depth:50});
+ assert.deepEqual(auto.bundles.map(g=>g.rows.map(r=>r.count)),[[12,11,9,8,5,2],[12,11,9,4,1,0]]);
+ const manual=M.adaptiveOpening(d,amounts,2000,stock,2,{small:20,big:40});
+ assert.deepEqual(manual.blindPlan,{small:20,big:40,depth:12.5});
+ assert.equal(manual.blindUnavailable,false);
+ assert.ok(manual.bundles.every(g=>g.rows.find(r=>r.denom===20).count===13));
+ assert.ok(manual.bundles.every(g=>g.rows.find(r=>r.denom===5).count===1));
+ assert.ok(manual.bundles.every(g=>M.blindPayment(g.rows,40).pieces===2));
+ assert.ok(manual.bundles.every(g=>g.rows.reduce((s,r)=>s+r.subtotalCents,0)===g.cents));
+ assert.ok(manual.rows.every(r=>r.issued<=stock[r.denom]));
+ assert.equal(manual.rows.reduce((s,r)=>s+r.unitCents*r.issued,0),11000);
+});
+test('adaptive opening supports non-2x blinds and rejects impossible manual blinds without silently changing them',()=>{
+ const d=[5,10,20,25,50,100],stock={5:80,10:80,20:80,25:80,50:80,100:70},amounts=Array(5).fill(2000);
+ const r=M.adaptiveOpening(d,amounts,2000,stock,2,{small:10,big:25});
+ assert.deepEqual(r.blindPlan,{small:10,big:25,depth:40});
+ assert.ok(M.blindPayment(r.rows,10)&&M.blindPayment(r.rows,25));
+ const invalid=M.adaptiveOpening(d,amounts,2000,stock,2,{small:7,big:14});
+ assert.equal(invalid.ok,true);assert.equal(invalid.blindUnavailable,true);assert.equal(invalid.blindPlan,null);
+ assert.equal(M.nominalTotal(invalid.rows),1000);
+ assert.ok(invalid.rows.every(r=>r.count*amounts.length<=stock[r.denom]));
+});
+test('blind payments can combine denominations and respect physical stock',()=>{
+ assert.deepEqual(M.blindPayment([{denom:5,count:12},{denom:10,count:1}],20),{pieces:3,copies:1,rows:[{denom:5,count:2},{denom:10,count:1}]});
+ assert.equal(M.blindPayment([{denom:5,count:3}],20),null);
+ assert.equal(M.blindPayment([{denom:20,count:8}],40).copies,4);
+});
+test('adaptive opening conserves exact banks and inventories across varied mixed and equal deals',()=>{
+ let seed=35221;const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)};
+ const d=[5,10,20,25,50,100];
+ for(let k=0;k<60;k++){
+   const p=2+rand(7),stock=Object.fromEntries(d.map(v=>[v,10+rand(100)]));
+   const amounts=Array.from({length:p},()=>k%2?1000+rand(3)*500:2000);
+   const manual=k%3?{small:5*(1+rand(4)),big:0}:null;if(manual)manual.big=manual.small*2;
+   const r=M.adaptiveOpening(d,amounts,amounts[0],stock,2,manual);
+   if(!r.ok)continue;
+   const groups=r.bundles?.flatMap(g=>g.variants||[g])||r.groups||[{rows:r.rows,cents:amounts[0]}];
+   for(const g of groups){
+     if(r.blindPlan)assert.ok(M.blindPayment(g.rows,r.blindPlan.small)&&M.blindPayment(g.rows,r.blindPlan.big));
+   }
+   assert.ok(r.rows.every(x=>(x.issued??x.count*p)<=stock[x.denom]));
+   assert.equal(r.rows.reduce((s,x)=>s+x.unitCents*(x.issued??x.count*p),0),amounts.reduce((s,x)=>s+x,0));
+ }
+});

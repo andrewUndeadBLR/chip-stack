@@ -1009,6 +1009,143 @@
     }
     return best;
   }
+  // Exact small payments using up to four physical chips. Prefer fewer
+  // chips and then repeatability, not merely the printed denomination.
+  function blindPayment(rows,amount){
+    if(!Number.isSafeInteger(amount)||amount<1)return null;
+    const usable=rows.filter(r=>r.count>0&&r.denom<=amount),counts=Array(usable.length).fill(0);
+    let best=null;
+    function visit(i,left,pieces,copies){
+      if(!left){
+        if(!best||pieces<best.pieces||(pieces===best.pieces&&copies>best.copies))
+          best={pieces,copies,rows:usable.flatMap((r,j)=>counts[j]?[{denom:r.denom,count:counts[j]}]:[])};
+        return;
+      }
+      if(i===usable.length||pieces>=4||pieces>=(best?.pieces??5))return;
+      const r=usable[i],max=Math.min(r.count,4-pieces,Math.floor(left/r.denom));
+      for(let n=max;n>=0;n--){
+        counts[i]=n;visit(i+1,left-n*r.denom,pieces+n,n?Math.min(copies,Math.floor(r.count/n)):copies);
+      }
+      counts[i]=0;
+    }
+    visit(0,amount,0,Infinity);return best;
+  }
+  function blindPlanFor(base,pair){
+    if(!pair||base.p<2||!Number.isSafeInteger(pair.small)||!Number.isSafeInteger(pair.big)||pair.small<1||pair.big<=pair.small)return null;
+    const stacks=base.bundles?.flatMap(b=>b.variants||[b])||base.groups||[base];
+    const nominal=Math.min(...stacks.map(g=>g.nominal??nominalTotal(g.rows)));
+    if(pair.big>=nominal||!stacks.every(g=>blindPayment(g.rows,pair.small)&&blindPayment(g.rows,pair.big)))return null;
+    return {small:pair.small,big:pair.big,depth:nominal/pair.big};
+  }
+  // Keep the original exact allocator as a guaranteed fallback. Refit
+  // around the actual blind payment combinations rather than enforcing
+  // decreasing counts independently of the stakes.
+  function adaptiveOpening(denoms,buyins,standard,stock={},fixed=null,manual=null){
+    const mixed=buyins.some(c=>c!==standard),p=buyins.length,d=[...new Set(denoms)].sort((a,b)=>a-b);
+    const allocate=rate=>mixed?mixedStacks(d,buyins,standard,stock,rate):openingStack(d,standard,p,stock,rate);
+    const original=allocate(fixed);
+    if(!original.ok||p<2)return original;
+    const supplies=stockLimits(stock,1);
+    function apply(result,pair){
+      const base={...result,p,nominal:nominalTotal(result.rows)};
+      if(!pair)return {...result,blindPlan:null};
+      const valid=blindPlanFor(base,pair);
+      if(result.groups||result.bundles?.some(g=>g.variants))return {...result,blindPlan:valid};
+      const groups=result.bundles||[{cents:standard,ids:buyins.map((_,i)=>i+1),rows:result.rows,chips:result.chips,nominal:base.nominal}];
+      const rate=result.rate,values=d.map(v=>unitCents(v,rate)),smallest=Math.min(...groups.map(g=>g.nominal));
+      if(pair.big>=smallest)return {...result,blindPlan:null};
+      const nominalRows=d.map(denom=>({denom,count:Math.floor((supplies[denom]??Infinity)/p)}));
+      // Infinite unknown stock must not constrain payments.
+      for(const r of nominalRows)if(!Number.isFinite(r.count))r.count=4*Math.max(8,p);
+      const a=blindPayment(nominalRows,pair.small),b=blindPayment(nominalRows,pair.big);
+      if(!a||!b)return {...result,blindPlan:valid};
+      const wanted=new Map();
+      for(const pay of [a,b])for(const r of pay.rows)wanted.set(r.denom,Math.min(Math.floor((supplies[r.denom]??Infinity)/p),Math.floor(smallest/r.denom),Math.max(wanted.get(r.denom)||0,r.count*8)));
+      function quality(g){
+        const rows=g.rows,sp=blindPayment(rows,pair.small),bp=blindPayment(rows,pair.big);
+        if(!sp||!bp)return Infinity;
+        const shortage= Math.max(0,8-sp.copies)+Math.max(0,8-bp.copies);
+        const tiny=rows.reduce((s,r)=>s+(r.denom<pair.small&&!wanted.has(r.denom)?r.count:0),0);
+        const rise=rows.filter(r=>r.count&&!wanted.has(r.denom)&&r.denom>=pair.small);
+        const taper=rise.reduce((s,r,i)=>s+(i?Math.max(0,r.count-rise[i-1].count):0),0);
+        return shortage*18+(sp.pieces+bp.pieces)*2+tiny*2+taper*2+countDistance(g.chips)*1.2+Math.abs(g.chips-45)*.2;
+      }
+      // If all groups already have a comfortable blind supply, avoid
+      // needlessly changing established layouts (particularly 5/10).
+      if(valid&&groups.every(g=>quality(g)<=10))return {...result,blindPlan:valid};
+      let budget=24000;
+      function fit(g,limits){
+        const old=d.map(v=>g.rows.find(r=>r.denom===v)?.count??0),caps=d.map((v,i)=>Math.min(limits[v]??Infinity,Math.floor(g.cents/values[i]),v>=500&&!result.rows.find(r=>r.denom===v&&(r.issued??r.count)>0)?0:Infinity));
+        const ideal=d.map((v,i)=>Math.min(caps[i],wanted.has(v)?(groups.length>1?wanted.get(v):Math.max(wanted.get(v),old[i])):v<pair.small?Math.min(2,old[i]):old[i]));
+        const counts=Array(d.length).fill(0),div=Array(d.length+1).fill(0);
+        for(let i=d.length-1;i>=0;i--)div[i]=gcd(div[i+1],caps[i]?values[i]:0);
+        let best=null,loss=Infinity;
+        function visit(i,left,cost){
+          if(--budget<0||cost>=loss)return;
+          if(i===d.length){
+            if(left)return;
+            const rows=d.map((denom,j)=>({denom,count:counts[j],unitCents:values[j],subtotalCents:counts[j]*values[j]}));
+            const candidate={...g,rows,chips:counts.reduce((s,x)=>s+x,0),nominal:nominalTotal(rows)};
+            const score=cost+quality(candidate);
+            if(score<loss){best=candidate;loss=score}
+            return;
+          }
+          if(left&&(!div[i]||left%div[i]))return;
+          const hi=Math.min(caps[i],Math.floor(left/values[i]));
+          const tail=values.slice(i+1).reduce((s,v,j)=>s+v*caps[i+j+1],0);
+          const fixedCount=groups.length>1?wanted.get(d[i]):undefined;
+          const lo=Math.max(fixedCount??0,Math.ceil((left-tail)/values[i]));
+          const top=Math.min(hi,fixedCount??hi);
+          if(lo>top)return;
+          const center=Math.max(lo,Math.min(top,ideal[i]));
+          for(let z=0;z<=2*Math.max(center-lo,top-center)&&budget>0;z++){
+            const x=center+(z%2?-(z+1)/2:z/2);
+            if(z/2>Math.sqrt(loss-cost)+Math.abs(center-ideal[i])+1)break;
+            if(x<lo||x>top)continue;
+            counts[i]=x;visit(i+1,left-x*values[i],cost+(x-ideal[i])**2);
+          }
+        }
+        visit(0,g.cents,0);
+        return best;
+      }
+      const ordered=[...groups].sort((a,b)=>a.cents-b.cents);
+      const left={...supplies},fitted=new Map();
+      for(const g of ordered){
+        // Keep the other groups' existing allocation available while refitting.
+        const reserved=Object.fromEntries(d.map((v,i)=>[v,ordered.filter(o=>o!==g&&!fitted.has(o.cents)).reduce((s,o)=>s+o.ids.length*(wanted.get(v)??o.rows.find(r=>r.denom===v)?.count??0),0)]));
+        const limits=Object.fromEntries(d.filter(v=>left[v]!=null).map(v=>[v,Math.floor((left[v]-reserved[v])/g.ids.length)]));
+        if(Object.values(limits).some(v=>v<0))return {...result,blindPlan:valid};
+        const next=fit(g,limits);
+        if(!next)return {...result,blindPlan:valid};
+        const chosen=groups.length>1||quality(next)<quality(g)?next:g;
+        for(const r of chosen.rows)if(left[r.denom]!=null)left[r.denom]-=g.ids.length*r.count;
+        fitted.set(g.cents,chosen);
+      }
+      const bundles=groups.map(g=>fitted.get(g.cents));
+      // Preserve balanced betting colours in mixed games, unless a manual
+      // selection could not be paid by the original stacks.
+      const gap=gs=>[...wanted.keys()].reduce((sum,v)=>sum+Math.max(...gs.map(g=>g.rows.find(r=>r.denom===v)?.count??0))-Math.min(...gs.map(g=>g.rows.find(r=>r.denom===v)?.count??0)),0);
+      if(valid&&(gap(bundles)>gap(groups)+2||bundles.reduce((sum,g)=>sum+g.ids.length*quality(g),0)>=groups.reduce((sum,g)=>sum+g.ids.length*quality(g),0)))return {...result,blindPlan:valid};
+      const rows=result.bundles?bundles[0].rows.map((r,i)=>({...r,issued:bundles.reduce((s,g)=>s+g.ids.length*g.rows[i].count,0)})):bundles[0].rows;
+      if(rows.some(r=>(r.issued??r.count*p)>(supplies[r.denom]??Infinity)))return {...result,blindPlan:valid};
+      const used=rows.filter(r=>r.count>0);
+      const adapted={...result,rows,chips:bundles[0].chips,strict:used.every((r,i)=>!i||used[i-1].count>r.count),pyramid:used.every((r,i)=>!i||used[i-1].count>=r.count)?'relaxed':'exact',...(result.bundles?{bundles}:{})};
+      const plan=blindPlanFor({...adapted,p,nominal:nominalTotal(rows)},pair);
+      return plan?{...adapted,blindPlan:plan}:{...result,blindPlan:valid};
+    }
+    const automatic=blinds({...original,p,nominal:nominalTotal(original.rows)});
+    let result=apply(original,manual||automatic);
+    if(manual&&!result.blindPlan&&fixed===null){
+      for(const rate of (d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES)){
+        if(rate===original.rate)continue;
+        const candidate=allocate(rate);
+        if(!candidate.ok)continue;
+        const adapted=apply(candidate,manual);
+        if(adapted.blindPlan){result=adapted;break}
+      }
+    }
+    return {...result,blindUnavailable:!!manual&&!result.blindPlan};
+  }
   // Replay entries in order. Seat numbers are never recycled while a game is open.
   function labelSeats(people){
     const keys=people.map(p=>p.name.trim().normalize().toLocaleLowerCase('ru'));
@@ -1150,6 +1287,6 @@
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,
       completed,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
   }
-  const api={nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={adaptiveOpening,blindPayment,nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

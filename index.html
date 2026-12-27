@@ -480,6 +480,8 @@ html:has(.sheet[open]){overflow:hidden}
 
 .final-table small.payout-paid{color:var(--green)}
 
+.blind-line{display:flex;align-items:center;justify-content:center;gap:2px;margin:10px 0 16px}.blind-line #blinds{margin:0;min-width:0}.blind-line #blinds-edit{flex-shrink:0;width:44px;height:44px;color:var(--accent)}.blind-line:has(#blinds:empty):has(#blinds-edit[hidden]){display:none}#blind-dialog .quiet{width:100%;margin-top:8px}#blind-error:empty{display:none}
+
 </style>
 </head>
 <body>
@@ -572,10 +574,20 @@ html:has(.sheet[open]){overflow:hidden}
   <p id="rate-help" class="rate-note"></p>
   <div id="bundle-list" hidden></div>
   <div id="summary" class="nominal-line editable-stack"><label for="nominal-stack">Номинал стека игрока</label><div class="stack-controls"><input id="nominal-stack" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="—"><label class="stack-pencil" for="nominal-stack" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></label><button id="stack-auto" class="icon-button stack-reset" type="button" aria-label="Вернуть автоматический стек" title="Вернуть автоматический стек" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V5m0 7h7"/></svg></button></div></div>
-  <p id="blinds"></p>
+  <div class="blind-line"><p id="blinds"></p><button id="blinds-edit" type="button" class="icon-button" aria-label="Изменить стартовые блайнды" title="Изменить блайнды"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></button></div>
+  <p id="blinds-note" class="inventory-alert" role="status" hidden>Не удалось подобрать стек, из которого каждый игрок сможет внести заданные блайнды без размена. Измени блайнды или верни автоматический подбор.</p>
   <div id="output"></div>
   <button class="primary-action" id="start" disabled>Начать игру</button>
 </section>
+<dialog id="blind-dialog" aria-labelledby="blind-title">
+  <div class="section-head"><h2 id="blind-title">Стартовые блайнды</h2><button id="blind-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <form id="blind-form">
+    <div class="fields"><div class="field"><label for="blind-small">Малый</label><input id="blind-small" inputmode="numeric" autocomplete="off" maxlength="13"></div><div class="field"><label for="blind-big">Большой</label><input id="blind-big" inputmode="numeric" autocomplete="off" maxlength="13"></div></div>
+    <p id="blind-error" class="inventory-alert" role="status"></p>
+    <button class="primary-action" type="submit">Применить</button>
+    <button id="blind-auto" type="button" class="quiet">Автоматический подбор</button>
+  </form>
+</dialog>
 <dialog id="buy-sheet" class="sheet" aria-labelledby="rebuy-title">
 <section class="panel rebuy" hidden aria-labelledby="rebuy-title">
   <div class="section-head"><h2 id="rebuy-title">Докупка</h2><button id="buy-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -613,7 +625,7 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.8.9</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.9.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -1654,6 +1666,143 @@ html:has(.sheet[open]){overflow:hidden}
     }
     return best;
   }
+  // Exact small payments using up to four physical chips. Prefer fewer
+  // chips and then repeatability, not merely the printed denomination.
+  function blindPayment(rows,amount){
+    if(!Number.isSafeInteger(amount)||amount<1)return null;
+    const usable=rows.filter(r=>r.count>0&&r.denom<=amount),counts=Array(usable.length).fill(0);
+    let best=null;
+    function visit(i,left,pieces,copies){
+      if(!left){
+        if(!best||pieces<best.pieces||(pieces===best.pieces&&copies>best.copies))
+          best={pieces,copies,rows:usable.flatMap((r,j)=>counts[j]?[{denom:r.denom,count:counts[j]}]:[])};
+        return;
+      }
+      if(i===usable.length||pieces>=4||pieces>=(best?.pieces??5))return;
+      const r=usable[i],max=Math.min(r.count,4-pieces,Math.floor(left/r.denom));
+      for(let n=max;n>=0;n--){
+        counts[i]=n;visit(i+1,left-n*r.denom,pieces+n,n?Math.min(copies,Math.floor(r.count/n)):copies);
+      }
+      counts[i]=0;
+    }
+    visit(0,amount,0,Infinity);return best;
+  }
+  function blindPlanFor(base,pair){
+    if(!pair||base.p<2||!Number.isSafeInteger(pair.small)||!Number.isSafeInteger(pair.big)||pair.small<1||pair.big<=pair.small)return null;
+    const stacks=base.bundles?.flatMap(b=>b.variants||[b])||base.groups||[base];
+    const nominal=Math.min(...stacks.map(g=>g.nominal??nominalTotal(g.rows)));
+    if(pair.big>=nominal||!stacks.every(g=>blindPayment(g.rows,pair.small)&&blindPayment(g.rows,pair.big)))return null;
+    return {small:pair.small,big:pair.big,depth:nominal/pair.big};
+  }
+  // Keep the original exact allocator as a guaranteed fallback. Refit
+  // around the actual blind payment combinations rather than enforcing
+  // decreasing counts independently of the stakes.
+  function adaptiveOpening(denoms,buyins,standard,stock={},fixed=null,manual=null){
+    const mixed=buyins.some(c=>c!==standard),p=buyins.length,d=[...new Set(denoms)].sort((a,b)=>a-b);
+    const allocate=rate=>mixed?mixedStacks(d,buyins,standard,stock,rate):openingStack(d,standard,p,stock,rate);
+    const original=allocate(fixed);
+    if(!original.ok||p<2)return original;
+    const supplies=stockLimits(stock,1);
+    function apply(result,pair){
+      const base={...result,p,nominal:nominalTotal(result.rows)};
+      if(!pair)return {...result,blindPlan:null};
+      const valid=blindPlanFor(base,pair);
+      if(result.groups||result.bundles?.some(g=>g.variants))return {...result,blindPlan:valid};
+      const groups=result.bundles||[{cents:standard,ids:buyins.map((_,i)=>i+1),rows:result.rows,chips:result.chips,nominal:base.nominal}];
+      const rate=result.rate,values=d.map(v=>unitCents(v,rate)),smallest=Math.min(...groups.map(g=>g.nominal));
+      if(pair.big>=smallest)return {...result,blindPlan:null};
+      const nominalRows=d.map(denom=>({denom,count:Math.floor((supplies[denom]??Infinity)/p)}));
+      // Infinite unknown stock must not constrain payments.
+      for(const r of nominalRows)if(!Number.isFinite(r.count))r.count=4*Math.max(8,p);
+      const a=blindPayment(nominalRows,pair.small),b=blindPayment(nominalRows,pair.big);
+      if(!a||!b)return {...result,blindPlan:valid};
+      const wanted=new Map();
+      for(const pay of [a,b])for(const r of pay.rows)wanted.set(r.denom,Math.min(Math.floor((supplies[r.denom]??Infinity)/p),Math.floor(smallest/r.denom),Math.max(wanted.get(r.denom)||0,r.count*8)));
+      function quality(g){
+        const rows=g.rows,sp=blindPayment(rows,pair.small),bp=blindPayment(rows,pair.big);
+        if(!sp||!bp)return Infinity;
+        const shortage= Math.max(0,8-sp.copies)+Math.max(0,8-bp.copies);
+        const tiny=rows.reduce((s,r)=>s+(r.denom<pair.small&&!wanted.has(r.denom)?r.count:0),0);
+        const rise=rows.filter(r=>r.count&&!wanted.has(r.denom)&&r.denom>=pair.small);
+        const taper=rise.reduce((s,r,i)=>s+(i?Math.max(0,r.count-rise[i-1].count):0),0);
+        return shortage*18+(sp.pieces+bp.pieces)*2+tiny*2+taper*2+countDistance(g.chips)*1.2+Math.abs(g.chips-45)*.2;
+      }
+      // If all groups already have a comfortable blind supply, avoid
+      // needlessly changing established layouts (particularly 5/10).
+      if(valid&&groups.every(g=>quality(g)<=10))return {...result,blindPlan:valid};
+      let budget=24000;
+      function fit(g,limits){
+        const old=d.map(v=>g.rows.find(r=>r.denom===v)?.count??0),caps=d.map((v,i)=>Math.min(limits[v]??Infinity,Math.floor(g.cents/values[i]),v>=500&&!result.rows.find(r=>r.denom===v&&(r.issued??r.count)>0)?0:Infinity));
+        const ideal=d.map((v,i)=>Math.min(caps[i],wanted.has(v)?(groups.length>1?wanted.get(v):Math.max(wanted.get(v),old[i])):v<pair.small?Math.min(2,old[i]):old[i]));
+        const counts=Array(d.length).fill(0),div=Array(d.length+1).fill(0);
+        for(let i=d.length-1;i>=0;i--)div[i]=gcd(div[i+1],caps[i]?values[i]:0);
+        let best=null,loss=Infinity;
+        function visit(i,left,cost){
+          if(--budget<0||cost>=loss)return;
+          if(i===d.length){
+            if(left)return;
+            const rows=d.map((denom,j)=>({denom,count:counts[j],unitCents:values[j],subtotalCents:counts[j]*values[j]}));
+            const candidate={...g,rows,chips:counts.reduce((s,x)=>s+x,0),nominal:nominalTotal(rows)};
+            const score=cost+quality(candidate);
+            if(score<loss){best=candidate;loss=score}
+            return;
+          }
+          if(left&&(!div[i]||left%div[i]))return;
+          const hi=Math.min(caps[i],Math.floor(left/values[i]));
+          const tail=values.slice(i+1).reduce((s,v,j)=>s+v*caps[i+j+1],0);
+          const fixedCount=groups.length>1?wanted.get(d[i]):undefined;
+          const lo=Math.max(fixedCount??0,Math.ceil((left-tail)/values[i]));
+          const top=Math.min(hi,fixedCount??hi);
+          if(lo>top)return;
+          const center=Math.max(lo,Math.min(top,ideal[i]));
+          for(let z=0;z<=2*Math.max(center-lo,top-center)&&budget>0;z++){
+            const x=center+(z%2?-(z+1)/2:z/2);
+            if(z/2>Math.sqrt(loss-cost)+Math.abs(center-ideal[i])+1)break;
+            if(x<lo||x>top)continue;
+            counts[i]=x;visit(i+1,left-x*values[i],cost+(x-ideal[i])**2);
+          }
+        }
+        visit(0,g.cents,0);
+        return best;
+      }
+      const ordered=[...groups].sort((a,b)=>a.cents-b.cents);
+      const left={...supplies},fitted=new Map();
+      for(const g of ordered){
+        // Keep the other groups' existing allocation available while refitting.
+        const reserved=Object.fromEntries(d.map((v,i)=>[v,ordered.filter(o=>o!==g&&!fitted.has(o.cents)).reduce((s,o)=>s+o.ids.length*(wanted.get(v)??o.rows.find(r=>r.denom===v)?.count??0),0)]));
+        const limits=Object.fromEntries(d.filter(v=>left[v]!=null).map(v=>[v,Math.floor((left[v]-reserved[v])/g.ids.length)]));
+        if(Object.values(limits).some(v=>v<0))return {...result,blindPlan:valid};
+        const next=fit(g,limits);
+        if(!next)return {...result,blindPlan:valid};
+        const chosen=groups.length>1||quality(next)<quality(g)?next:g;
+        for(const r of chosen.rows)if(left[r.denom]!=null)left[r.denom]-=g.ids.length*r.count;
+        fitted.set(g.cents,chosen);
+      }
+      const bundles=groups.map(g=>fitted.get(g.cents));
+      // Preserve balanced betting colours in mixed games, unless a manual
+      // selection could not be paid by the original stacks.
+      const gap=gs=>[...wanted.keys()].reduce((sum,v)=>sum+Math.max(...gs.map(g=>g.rows.find(r=>r.denom===v)?.count??0))-Math.min(...gs.map(g=>g.rows.find(r=>r.denom===v)?.count??0)),0);
+      if(valid&&(gap(bundles)>gap(groups)+2||bundles.reduce((sum,g)=>sum+g.ids.length*quality(g),0)>=groups.reduce((sum,g)=>sum+g.ids.length*quality(g),0)))return {...result,blindPlan:valid};
+      const rows=result.bundles?bundles[0].rows.map((r,i)=>({...r,issued:bundles.reduce((s,g)=>s+g.ids.length*g.rows[i].count,0)})):bundles[0].rows;
+      if(rows.some(r=>(r.issued??r.count*p)>(supplies[r.denom]??Infinity)))return {...result,blindPlan:valid};
+      const used=rows.filter(r=>r.count>0);
+      const adapted={...result,rows,chips:bundles[0].chips,strict:used.every((r,i)=>!i||used[i-1].count>r.count),pyramid:used.every((r,i)=>!i||used[i-1].count>=r.count)?'relaxed':'exact',...(result.bundles?{bundles}:{})};
+      const plan=blindPlanFor({...adapted,p,nominal:nominalTotal(rows)},pair);
+      return plan?{...adapted,blindPlan:plan}:{...result,blindPlan:valid};
+    }
+    const automatic=blinds({...original,p,nominal:nominalTotal(original.rows)});
+    let result=apply(original,manual||automatic);
+    if(manual&&!result.blindPlan&&fixed===null){
+      for(const rate of (d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES)){
+        if(rate===original.rate)continue;
+        const candidate=allocate(rate);
+        if(!candidate.ok)continue;
+        const adapted=apply(candidate,manual);
+        if(adapted.blindPlan){result=adapted;break}
+      }
+    }
+    return {...result,blindUnavailable:!!manual&&!result.blindPlan};
+  }
   // Replay entries in order. Seat numbers are never recycled while a game is open.
   function labelSeats(people){
     const keys=people.map(p=>p.name.trim().normalize().toLocaleLowerCase('ru'));
@@ -1795,7 +1944,7 @@ html:has(.sheet[open]){overflow:hidden}
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,
       completed,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
   }
-  const api={nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={adaptiveOpening,blindPayment,nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -2323,6 +2472,10 @@ try{
     config={target:typeof saved.target==="string"?saved.target:"",targetCents:Number.isSafeInteger(saved.targetCents)&&saved.targetCents>0&&saved.targetCents<=500000?saved.targetCents:null,names:Object.fromEntries(Object.entries(saved.names||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==='string'&&v.length<=30)),players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
   }
 }catch{}
+try{
+ const saved=JSON.parse(localStorage.getItem(storeKey));
+ if(Number.isSafeInteger(saved?.blinds?.small)&&Number.isSafeInteger(saved?.blinds?.big)&&saved.blinds.small>0&&saved.blinds.big>saved.blinds.small)config.blinds=saved.blinds;
+}catch{}
 const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2}).format(c/100)+'\u00a0₾';
 const rateMoney=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:6}).format(c/100)+'\u00a0₾';
 const activeStock=()=>Object.fromEntries(config.denoms.map(d=>[d,config.stock[d]]));
@@ -2451,7 +2604,7 @@ $('denoms').addEventListener('click',e=>{
 })();
 function status(ok,msg){$('status').textContent=ok?'':msg;$('status').classList.toggle('bad',!ok)}
 function error(title,message,options=[]){
-  $('blinds').textContent='';status(false,'Нужна корректировка');
+  $('blinds').textContent='';$('blinds-edit').hidden=!config.blinds;$('blinds-note').hidden=true;status(false,'Нужна корректировка');
   renderStackValue(null,document.activeElement===$('nominal-stack'));currentBase=null;renderRebuy();
   actions=options;
   $('output').innerHTML='<div class="error"><strong>'+title+'</strong><p>'+message+'</p></div>'+
@@ -2551,7 +2704,7 @@ function calc(preserveStack=false){
   }
   const individual=amounts.some(x=>x!==cents);
   if(individual){
-    const r=M.mixedStacks(config.denoms,amounts,cents,activeStock(),fixed);
+    const r=M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed,config.blinds||null);
     if(!r.ok&&fixed!==null)return impossible(r);
     if(!r.ok)return error('Нет общей раскладки','Не удалось подобрать единый курс и точные стеки. Проверь взносы, номиналы и запас фишек.');
     status(true,'✓ Суммы точные');
@@ -2559,7 +2712,7 @@ function calc(preserveStack=false){
     currentBase={...r,p,cents,buyins:amounts,nominal:r.bundles[0].nominal,key:JSON.stringify([p,cents,r.rate,amounts,r.rows])};
     renderDistribution(preserveStack);renderRebuy();return;
   }
-  const r=M.openingStack(config.denoms,cents,p,activeStock(),fixed);
+  const r=M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed,config.blinds||null);
   if(!r.ok&&fixed!==null)return impossible(r);
   if(!r.ok){
     const suggestions=[];
@@ -2582,10 +2735,27 @@ function calc(preserveStack=false){
   status(true,'✓ Сумма точная');
   $('rate-help').textContent='1 единица = '+rateMoney(r.rate);
   const nominal=M.nominalTotal(r.rows);
-  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,pyramid:r.pyramid,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
+  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,pyramid:r.pyramid,blindPlan:r.blindPlan,blindUnavailable:r.blindUnavailable,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
   renderDistribution(preserveStack);
   renderRebuy();
 }
+$('blinds-edit').onclick=()=>{
+ if(playing)return;
+ const hint=config.blinds||currentBase?.blindPlan||(currentBase?M.blinds(currentBase):null);
+ $('blind-small').value=hint?.small??'';
+ $('blind-big').value=hint?.big??'';
+ $('blind-error').textContent='';
+ $('blind-auto').hidden=!config.blinds;
+ $('blind-dialog').showModal();
+};
+$('blind-close').onclick=()=>$('blind-dialog').close();
+$('blind-auto').onclick=()=>{if(playing)return;delete config.blinds;$('blind-dialog').close();calc()};
+$('blind-form').onsubmit=e=>{
+ e.preventDefault();if(playing)return;
+ const small=M.parseNominal($('blind-small').value),big=M.parseNominal($('blind-big').value);
+ if(small===null||big===null||big<=small){$('blind-error').textContent='Введи целые номиналы: большой блайнд должен быть больше малого.';return}
+ config.blinds={small,big};$('blind-dialog').close();calc();
+};
 function countHTML(row,max,amount){
   return '<strong class="quantity">'+number(row.count)+'</strong><div class="bar" aria-hidden="true"><div class="bar-fill" style="width:'+row.count/max*100+'%;--chip-color:'+colors[row.denom]+'"></div></div>'+(amount?'<span class="cell-money">'+money(row.subtotalCents)+'</span>':'');
 }
@@ -2605,9 +2775,13 @@ function renderDistribution(preserveStack=false){
   const allKnown=rows.every(row=>limits[row.denom]!=null);
   const remainingTotal=allKnown?number(rows.reduce((sum,row)=>sum+limits[row.denom],0)):"—";
   const negative=rows.some(row=>limits[row.denom]<0);
-  const hint=M.blinds(b);
+  const hint=b.blindUnavailable?null:(b.blindPlan??M.blinds(b));
+  $('blinds-edit').hidden=playing;
+  $('blinds-note').hidden=!b.blindUnavailable;
   $('blinds').textContent=hint?'Блайнды '+number(hint.small)+' / '+number(hint.big)+' · '+money(Math.round(hint.small*b.rate))+' / '+money(Math.round(hint.big*b.rate))+' · '+Number(hint.depth.toFixed(1)).toLocaleString('ru-RU')+' BB':'';
   if(group&&hint)$('blinds').textContent+=' · по меньшему стеку';
+  if(b.blindUnavailable)$('blinds').textContent='Блайнды '+number(config.blinds.small)+' / '+number(config.blinds.big);
+  else if(hint&&!playing)$('blinds').textContent+=config.blinds?' · вручную':' · авто';
   const variants=group?.variants?.length>1?group.variants:b.groups?.length>2?b.groups:null;
   if(variants){
     const labels=playing?seats():M.labelSeats(Array.from({length:p},(_,i)=>({id:i+1,name:config.names?.[i+1]?.trim()||'Игрок '+(i+1)})));
@@ -2961,7 +3135,7 @@ function renderLedger(){
   $('history').hidden=!playing&&!ledger.entries.length;
   $('history-title').textContent='История игры · '+ledger.entries.length;
   $('start').textContent=currentBase?.p===1?'Для игры нужны минимум 2 игрока':'Начать игру';
-  $('start').disabled=!currentBase||currentBase.p<2||!!(ledger.entries.length&&ledger.key!==currentBase.key)||!!(currentBase&&Object.values(M.remainingStock(activeStock(),currentBase.rows,currentBase.p,ledgerEntries())||{}).some(n=>n<0));
+  $('start').disabled=!currentBase||currentBase.p<2||!!currentBase.blindUnavailable||!!(ledger.entries.length&&ledger.key!==currentBase.key)||!!(currentBase&&Object.values(M.remainingStock(activeStock(),currentBase.rows,currentBase.p,ledgerEntries())||{}).some(n=>n<0));
   updateGame();
   if(!ledger.entries.length){el.innerHTML='<p class="muted">Здесь появятся докупки, входы и выходы игроков.</p>';return}
   if(!currentBase||ledger.key!==currentBase.key){

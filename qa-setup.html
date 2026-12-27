@@ -26,6 +26,10 @@ function exercise(){
    input('nominal-stack','1 000');check(!get('start').disabled,'Стек с пробелом');
    click('stack-auto');check(get('nominal-stack').value===recommended&&get('stack-auto').hidden,'Восстановление автоматики');
    check(get('blinds').textContent.includes('BB')&&!document.querySelector('.split'),'Блайнды');
+   click('blinds-edit');check(get('blind-dialog').open,'Редактирование блайндов');
+   input('blind-small','7');input('blind-big','14');get('blind-form').requestSubmit();
+   check(get('start').disabled&&!get('blinds-note').hidden,'Недоступные блайнды не заменяются автоматически');
+   click('blinds-edit');click('blind-auto');check(!get('start').disabled&&get('blinds-note').hidden,'Возврат автоматических блайндов');
    const txt=()=>get('output').textContent.replace(/[  ]/g,' ');
    const stack=()=>get('nominal-stack').value.replace(/[   ]/g,'');
    const stock=qty=>{for(const d of [5,10,20,25])input('stock-'+d,qty)};
