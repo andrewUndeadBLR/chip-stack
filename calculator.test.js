@@ -494,7 +494,7 @@ test('increasing stock to fit a manual stack recovers even when the pyramid sear
    assert.ok(Object.values(M.remainingStock(stock(qty),r.rows,p)).every(v=>v>=0));
    if(r.groups)assert.ok(r.groups.every(g=>M.nominalTotal(g.rows)===1000));
    if(qty===85)assert.equal(r.pyramid,'exact');
-   if(qty===90)assert.ok(r.rows.every((row,i)=>!i||row.count<=r.rows[i-1].count));
+   if(qty===90){assert.equal(r.groups,undefined);assert.equal(r.chips,56)}
  }
  const r=M.openingStack([5,10,20,25,100],2000,1,{},100);
  assert.ok(r.ok);assert.equal(r.rows.length,5);
@@ -552,6 +552,7 @@ test('3,600 independently enumerated small inventories agree with joint exact al
    const p=2+rand(4),s=d.map(()=>rand(8)),stock=Object.fromEntries(d.map((v,i)=>[v,s[i]])),t=5*(1+rand(15)),ts=Array.from({length:p},()=>mixed?5*(1+rand(15)):t);
    const expected=can(d,s,ts),r=mixed?M.mixedStacks(d,ts,ts[0],stock,1):M.openingStack(d,t,p,stock,1);
    assert.equal(r.ok,expected,JSON.stringify({d,stock,ts}));
+   if(!mixed&&can(d,s.map(q=>Math.floor(q/p)),[t]))assert.equal(r.groups,undefined,JSON.stringify({d,stock,ts}));
    if(!r.ok)continue;
    const groups=r.bundles?.flatMap(g=>(g.variants||[g]).map(v=>({n:v.ids.length,t:g.cents,rows:v.rows})))??r.groups?.map(g=>({n:g.players,t,rows:g.rows}))??[{n:p,t,rows:r.rows}];
    assert.equal(groups.reduce((n,g)=>n+g.n,0),p);
@@ -596,4 +597,49 @@ test('mixed buy-ins with extra denominations honor a common rate and the shared 
  assert.ok(r.bundles.every(g=>g.rows.reduce((n,x)=>n+x.subtotalCents,0)===g.cents&&g.rows.filter(x=>x.denom>=500).every(x=>!x.count)));
  assert.ok(r.rows.every(x=>x.issued<=stock[x.denom]));
  assert.equal(r.rows.reduce((n,x)=>n+x.issued*x.unitCents,0),7000);
+});
+
+test('2500 screenshot: equal comfortable stacks before split, with reserve and repeatable rebuy',()=>{
+ const d=[5,10,20,25,50,100],stock={5:45,10:46,20:80,25:24,50:24,100:70},p=3;
+ const r=M.openingStack(d,2000,p,stock,.8);
+ assert.ok(r.ok);assert.equal(r.groups,undefined);assert.equal(r.rate,.8);
+ assert.equal(M.nominalTotal(r.rows),2500);assert.equal(r.total,2000);
+ assert.ok(r.chips>=40&&r.chips<=50);
+ assert.ok(r.rows.every(x=>x.count*p<=stock[x.denom]));
+ const left=M.remainingStock(stock,r.rows,p);
+ assert.ok(Object.values(left).reduce((s,x)=>s+x,0)>=139);
+ assert.ok(left[100]>=10);
+ assert.ok(M.blinds({...r,p,nominal:2500}));
+ const repeat=M.issue(r.rows,2000,.8,Object.fromEntries(d.map(v=>[v,100])));
+ assert.deepEqual(repeat.rows.map(x=>[x.denom,x.count]),r.rows.filter(x=>x.count).map(x=>[x.denom,x.count]));
+});
+test('opening solver finds the 40–50 band whenever a bounded equal composition exists within it',()=>{
+ let seed=54321;const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)};
+ for(let k=0;k<150;k++){
+   const d=[5,10,20,25,50,100].filter(()=>rand(3)!==0);
+   if(d.length<2){k--;continue}
+   const p=2+rand(6),caps=d.map(()=>rand(26)),stock=Object.fromEntries(d.map((v,i)=>[v,caps[i]*p+rand(p)]));
+   const t=d.reduce((s,v,i)=>s+v*rand(caps[i]+1),0);
+   if(!t){k--;continue}
+   // Independent brute-force oracle, with no shape or count restrictions except the band.
+   function can(i,amount,count){
+     if(count>50||amount<0)return false;
+     if(i===d.length-1){const c=amount/d[i];return Number.isInteger(c)&&c>=0&&c<=caps[i]&&c+count>=40&&c+count<=50}
+     for(let c=0;c<=Math.min(caps[i],Math.floor(amount/d[i]),50-count);c++)if(can(i+1,amount-c*d[i],count+c))return true;
+     return false;
+   }
+   const band=can(0,t,0),r=M.openingStack(d,t,p,stock,1);
+   assert.ok(r.ok);assert.equal(r.groups,undefined);
+   assert.equal(M.nominalTotal(r.rows),t);assert.ok(r.rows.every(x=>x.count*p<=stock[x.denom]));
+   if(band)assert.ok(r.chips>=40&&r.chips<=50,JSON.stringify({d,stock,t,r}));
+ }
+});
+test('automatic mode tries exact equal stacks at all supported rates before using groups',()=>{
+ const d=[5,10,20,25],stock={5:10,10:3,20:24,25:12},p=4,cents=2000;
+ const caps=M.stockLimits(stock,p);
+ const feasible=M.RATES.some(rate=>M.solveExactChange(d,cents,rate,caps).ok);
+ assert.ok(feasible);
+ const r=M.openingStack(d,cents,p,stock);
+ assert.ok(r.ok);assert.equal(r.groups,undefined);assert.equal(r.total,cents);
+ assert.ok(r.rows.every(x=>x.count*p<=stock[x.denom]));
 });

@@ -610,7 +610,7 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.8.3</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.8.4</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -1033,6 +1033,14 @@ html:has(.sheet[open]){overflow:hidden}
   }
   function issue(rows,cents,rate,limits){
     const d=rows.map(x=>x.denom);
+    // Match the opening composition for a full rebuy when stock permits,
+    // including a deliberately non-pyramidal starting deal.
+    if(Number.isSafeInteger(cents)&&cents>0&&cents<=500000&&validRate(d,rate)&&rowsValue(rows,rate)===cents&&
+       rows.every(r=>Number.isSafeInteger(r.count)&&r.count>=0&&r.count<=(limits[r.denom]??Infinity))){
+      const exact=rows.filter(r=>r.count>0).map(({denom,count})=>({denom,count,unitCents:unitCents(denom,rate),subtotalCents:count*unitCents(denom,rate)}));
+      return {ok:true,rows:exact,total:cents,rate,chips:exact.reduce((s,r)=>s+r.count,0),nominal:nominalTotal(exact),
+        pyramid:exact.every((r,i)=>!i||r.count<=exact[i-1].count)?'relaxed':'exact'};
+    }
     const r=solveRebuy(d,cents,rate,limits,true,rows);
     if(r.ok||r.reason!=='pyramid')return r;
     const exact=solveExactChange(d,cents,rate,limits);
@@ -1219,23 +1227,128 @@ html:has(.sheet[open]){overflow:hidden}
     return {...best,omitted:d.filter(v=>!best.rows.some(r=>r.denom===v)),rows:d.map(denom=>
       best.rows.find(r=>r.denom===denom)||{denom,count:0,unitCents:unitCents(denom,best.rate),subtotalCents:0})};
   }
+  const countDistance=n=>Math.max(40-n,0,n-50);
+  // Prefer playable stacks in the target band; reserve low denominations,
+  // avoid oversized chips when possible, and treat shape as a soft preference.
+  function dealQuality(r,limits){
+    const used=r.rows.filter(v=>v.count>0),nominal=nominalTotal(used);
+    const hint=blinds({p:2,nominal,rows:used});
+    const stockPressure=used.reduce((sum,x)=>sum+(Number.isFinite(limits[x.denom])?
+      Math.max(0,x.count/Math.max(1,limits[x.denom])-.65)*20:0),0);
+    const bigShare=used.reduce((s,x)=>s+(x.denom>=500?x.subtotalCents:0),0)/r.total;
+    const concentration=Math.max(...used.map(x=>x.count/r.chips));
+    return countDistance(r.chips)*1000+(!hint?100:0)+
+      Math.abs(r.chips-45)*.5+Math.max(0,4-used.length)*7+Math.max(0,concentration-.4)*50+
+      (hint?Math.abs(Math.log(hint.depth/100))*3:0)+stockPressure+bigShare*12+
+      (r.pyramid==='exact'?2:0);
+  }
+  // Exact bounded subset-sum with chip-count bitsets. Bit c at amount a
+  // means a can be made with c chips. Binary chunks enforce each stock cap.
+  // Two 32-bit words encode counts 0..50; retain denomination boundaries
+  // to reconstruct a balanced composition without an exponential search.
+  // This search proves reachability for every count in the desired band.
+  function comfortableStack(denoms,cents,rate,limits,minimum){
+    if(!minimum.ok||minimum.chips>50)return minimum;
+    const d=[...new Set(denoms)].sort((a,b)=>b-a);
+    const raw=d.map(v=>unitCents(v,rate)),g=raw.reduce(gcd),target=cents/g;
+    const units=raw.map(v=>v/g),caps=d.map((v,i)=>Math.min(50,Math.floor(target/units[i]),limits[v]??Infinity));
+    let prevLo=new Uint32Array(target+1),prevHi=new Uint32Array(target+1),max=0;
+    prevLo[0]=1;
+    const states=[[prevLo,prevHi]];
+    for(let i=0;i<d.length;i++){
+      const lo=prevLo.slice(),hi=prevHi.slice(),u=units[i];
+      for(let left=caps[i],chunk=1;left>0;chunk*=2){
+        const k=Math.min(chunk,left),v=k*u;left-=k;
+        const upper=Math.min(target,max+v);
+        for(let a=upper;a>=v;a--){
+          const l=lo[a-v],h=hi[a-v];
+          if(l||h){
+            lo[a]|=l<<k;
+            hi[a]|=((h<<k)|(l>>>(32-k)))&0x7ffff;
+          }
+        }
+        max=upper;
+      }
+      states.push([lo,hi]);prevLo=lo;prevHi=hi;
+    }
+    function has(i,amount,count){
+      return count>=0&&count<=50&&amount>=0&&amount<=target&&
+        !!(states[i][count<32?0:1][amount]&(1<<(count%32)));
+    }
+    let best=null,score=Infinity;
+    const possible=Array.from({length:50},(_,i)=>i+1).filter(c=>has(d.length,target,c));
+    const inBand=possible.filter(c=>c>=40);
+    const choices=inBand.length?inBand:[possible.at(-1)];
+    for(const count of choices)for(const bias of [1,1.6,2.3]){
+      if(count==null)continue;
+      let left=target,n=count;
+      const rows=[];
+      // Recover low denominations first, choosing useful small quantities
+      // while retaining stock and guaranteeing exact completion.
+      for(let i=d.length-1;i>=0;i--){
+        const cap=Math.min(caps[i],n,Math.floor(left/units[i]));
+        const known=limits[d[i]];
+        const ideal=Math.min(n/(i+1)*bias,Number.isFinite(known)?Math.max(1,known*.65):Infinity);
+        let take=-1,loss=Infinity;
+        for(let k=0;k<=cap;k++){
+          if(!has(i,left-k*units[i],n-k))continue;
+          const cost=Math.abs(k-ideal)+(k===0&&cap>0?5:0);
+          if(cost<loss){take=k;loss=cost}
+        }
+        if(take<0)throw new Error('Invalid comfortable stack reconstruction');
+        rows.push({denom:d[i],count:take,unitCents:raw[i],subtotalCents:take*raw[i]});
+        left-=take*units[i];n-=take;
+      }
+      if(left||n)throw new Error('Invalid comfortable stack total');
+      const used=rows.filter(r=>r.count>0);
+      const r={ok:true,rows,total:cents,chips:count,rate,
+        pyramid:used.every((r,i)=>!i||r.count<=used[i-1].count)?'relaxed':'exact'};
+      const loss=dealQuality(r,limits);
+      if(loss<score){best=r;score=loss}
+    }
+    return best||minimum;
+  }
+  function sameStack(denoms,cents,limits,fixed=null){
+    const d=[...new Set(denoms)].sort((a,b)=>a-b);
+    if(!d.length||!d.every(v=>DENOMINATIONS.includes(v)))return {ok:false};
+    let preferred=preferredOpeningStack(d,cents,limits,fixed);
+    if(!preferred.ok)preferred=autoStack(d,cents,limits,true,fixed);
+    // A comfortable existing pyramid is already a good solution.
+    if(preferred.ok&&!countDistance(preferred.chips)&&blinds({p:2,nominal:nominalTotal(preferred.rows),rows:preferred.rows}))return preferred;
+    let best=preferred.ok?preferred:null,score=best?dealQuality(best,limits):Infinity;
+    const rates=fixed!==null?[fixed]:d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES;
+    for(const rate of rates){
+      // Unrestricted bounded exact change is a complete feasibility check.
+      // A failed pyramid must never be mistaken for impossible equal stacks.
+      const minimum=solveExactChange(d,cents,rate,limits);
+      if(!minimum.ok)continue;
+      const r=comfortableStack(d,cents,rate,limits,minimum);
+      const loss=dealQuality(r,limits);
+      if(loss<score){best=r;score=loss}
+      // Try keeping roughly 20% of each known denomination in the bank.
+      // It is a preference, never an additional feasibility constraint.
+      if(!countDistance(r.chips)&&r.rows.some(x=>Number.isFinite(limits[x.denom])&&x.count>limits[x.denom]*.8)){
+        const reserve=Object.fromEntries(d.filter(v=>Number.isFinite(limits[v])).map(v=>[v,Math.floor(limits[v]*.8)]));
+        const compact=solveExactChange(d,cents,rate,reserve);
+        if(compact.ok&&compact.chips<=50){
+          const candidate=comfortableStack(d,cents,rate,reserve,compact);
+          const reserveLoss=dealQuality(candidate,limits);
+          if(reserveLoss<score){best=candidate;score=reserveLoss}
+        }
+      }
+    }
+    if(!best)return {ok:false};
+    return {...best,rows:d.map(denom=>best.rows.find(r=>r.denom===denom)||
+      {denom,count:0,unitCents:unitCents(denom,best.rate),subtotalCents:0})};
+  }
   function openingStack(denoms,cents,players,stock={},fixed=null){
     if(!Number.isInteger(players)||players<1||players>30||!Number.isSafeInteger(cents)||cents<1||cents>500000)return {ok:false};
     const limits=stockLimits(stock,players);
     if(!limits)return {ok:false};
-    let r=preferredOpeningStack(denoms,cents,limits,fixed);
-    if(!r.ok)r=autoStack(denoms,cents,limits,true,fixed);
+    // Prove that no identical exact composition exists at any supported
+    // rate before even attempting an unequal deal.
+    let r=sameStack(denoms,cents,limits,fixed);
     if(!r.ok&&denoms.some(d=>limits[d]!=null))r=splitStack(denoms,cents,players,stock,fixed);
-    if(!r.ok&&fixed!==null){
-      const exact=solveExactChange(denoms,cents,fixed,limits);
-      if(exact.ok){
-        // Keep every selected denomination available to the in-game counter
-        // and later rebuys, even if its initial count is zero.
-        const rows=[...new Set(denoms)].sort((a,b)=>a-b).map(d=>exact.rows.find(r=>r.denom===d)||
-          {denom:d,count:0,unitCents:unitCents(d,fixed),subtotalCents:0});
-        return {...exact,rows};
-      }
-    }
     if(!r.ok&&denoms.some(d=>limits[d]!=null)){
       let limited=false;
       for(const rate of fixed!==null?[fixed]:denoms.some(d=>d>=500)?[...EXTRA_RATES,...RATES]:RATES){
@@ -1273,11 +1386,7 @@ html:has(.sheet[open]){overflow:hidden}
             let r=preferredOpeningStack(d,cents,limits,rate);
             if(!r.ok)r=solve(d,cents,rate,{limits,strict:true});
             if(!r.ok)r=solve(d,cents,rate,{limits,strict:false});
-            if(!r.ok&&fallback){
-              // Small buy-ins may need only a subset of the available denominations.
-              for(let k=d.length-1;k>0&&!r.ok;k--)r=solve(d.slice(0,k),cents,rate,{limits,strict:false});
-              if(!r.ok)r=solveExactChange(d,cents,rate,limits);
-            }
+            if(fallback&&!r.ok)r=sameStack(d,cents,limits,rate);
             if(!r.ok||r.total!==cents)break;
             const rows=d.map(denom=>r.rows.find(x=>x.denom===denom)||
               {denom,count:0,unitCents:unitCents(denom,rate),subtotalCents:0});
@@ -2354,7 +2463,7 @@ function calc(preserveStack=false){
         if(candidate.ok)suggestions.push({denoms:usable,label:'Использовать доступные номиналы: '+usable.join(', ')+' · '+candidate.chips+' фишек на игрока'});
       }
     }
-    const detail=specified?'Не удалось подобрать раздачу на точную сумму из имеющихся запасов. Проверь запасы или измени набор номиналов.':'Для этой суммы не нашлось подходящей пирамиды. Измени набор номиналов или взнос.';
+    const detail=specified?'Не удалось подобрать раздачу на точную сумму из имеющихся запасов. Проверь запасы или измени набор номиналов.':'Для этой суммы не нашлось точного распределения. Измени набор номиналов или взнос.';
     return error('Нет точного распределения',detail,suggestions);
   }
   status(true,'✓ Сумма точная');
@@ -2417,7 +2526,6 @@ function renderDistribution(preserveStack=false){
       '<td>'+countHTML(displayRows[i],max,true)+'</td><td class="all-quantity"><strong class="quantity">'+number(row.issued??row.count*p)+'</strong></td>'+
       '<td class="stock-remaining'+(limits[row.denom]<0?' negative':'')+'">'+(limits[row.denom]==null?'—':number(limits[row.denom]))+'</td></tr>').join('')+
     '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(totalChips)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
-    (b.pyramid==='exact'?'<p class="result-note">Точная выдача без пирамиды: для заданного стека выбран доступный состав фишек.</p>':'')+
     (rows.length===1?'<p class="result-note">Используется один номинал.</p>':'')+
     (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
     (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'')+

@@ -280,7 +280,7 @@ function calc(preserveStack=false){
         if(candidate.ok)suggestions.push({denoms:usable,label:'Использовать доступные номиналы: '+usable.join(', ')+' · '+candidate.chips+' фишек на игрока'});
       }
     }
-    const detail=specified?'Не удалось подобрать раздачу на точную сумму из имеющихся запасов. Проверь запасы или измени набор номиналов.':'Для этой суммы не нашлось подходящей пирамиды. Измени набор номиналов или взнос.';
+    const detail=specified?'Не удалось подобрать раздачу на точную сумму из имеющихся запасов. Проверь запасы или измени набор номиналов.':'Для этой суммы не нашлось точного распределения. Измени набор номиналов или взнос.';
     return error('Нет точного распределения',detail,suggestions);
   }
   status(true,'✓ Сумма точная');
@@ -343,7 +343,6 @@ function renderDistribution(preserveStack=false){
       '<td>'+countHTML(displayRows[i],max,true)+'</td><td class="all-quantity"><strong class="quantity">'+number(row.issued??row.count*p)+'</strong></td>'+
       '<td class="stock-remaining'+(limits[row.denom]<0?' negative':'')+'">'+(limits[row.denom]==null?'—':number(limits[row.denom]))+'</td></tr>').join('')+
     '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(totalChips)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
-    (b.pyramid==='exact'?'<p class="result-note">Точная выдача без пирамиды: для заданного стека выбран доступный состав фишек.</p>':'')+
     (rows.length===1?'<p class="result-note">Используется один номинал.</p>':'')+
     (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
     (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'')+
