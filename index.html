@@ -610,7 +610,7 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.8.4</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.8.5</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -735,7 +735,7 @@ html:has(.sheet[open]){overflow:hidden}
     if(!result.ok||result.rows.length<2)return result;
     // Scale a linear pyramid to the buy-in, then fit whole chips to it.
     const target=result.rows.map(({denom},i)=>({denom,count:result.rows.length-i}));
-    return fitStack(result,target,options.limits??{},result.strict!==false);
+    return fitStack(result,target,options.limits??{},options.strict!==false&&result.strict!==false);
   }
   // Exact bounded pyramid. Process denominations largest to smallest.
   // For each subtotal keep the minimum count of the last denomination:
@@ -1185,73 +1185,80 @@ html:has(.sheet[open]){overflow:hidden}
     }
     return null;
   }
-  // Large denominations are available for the session, not mandatory in
-  // every starting stack. Compare progressively wider playable pyramids.
-  // Keep the fixed exchange rate and retain zero rows for later rebuys.
-  function openingScore(r,cents){
-    const rows=r.rows.filter(v=>v.count>0);
-    const largest=Math.max(...rows.map(v=>v.unitCents))/cents;
-    const largeShare=rows.reduce((sum,v)=>sum+(v.denom>=500?v.subtotalCents:0),0)/cents;
-    return stackScore({...r,rows})+Math.max(0,20-r.chips)*2+Math.max(0,largest-.25)*20+
-      15*largeShare+(rows.length===1?20:Math.max(0,3-rows.length)*4)+(r.pyramid==='exact'?8:0);
+  const countDistance=n=>Math.max(40-n,0,n-50);
+  // Evaluate the actual composition, not the label produced by a solver.
+  // Adequate small chips and a decreasing shape matter more than a target
+  // physical count. Equal adjacent counts are perfectly acceptable.
+  function dealQuality(r,limits,denoms=r.rows.map(x=>x.denom)){
+    const used=r.rows.filter(v=>v.count>0),nominal=nominalTotal(used);
+    const hint=blinds({p:2,nominal,rows:used});
+    const counts=new Map(used.map(v=>[v.denom,v.count]));
+    const available=[...new Set(denoms)].sort((a,b)=>a-b).filter(v=>(limits[v]??Infinity)>0&&unitCents(v,r.rate)<=r.total);
+    const low=available.filter(v=>v<=available[0]*5).slice(0,2);
+    const smallShortage=low.reduce((sum,v,i)=>{
+      const desired=Math.min(8,limits[v]??Infinity,Math.floor(r.total/(4*unitCents(v,r.rate))));
+      return sum+Math.max(0,desired-(counts.get(v)??0));
+    },0);
+    const exhaustedSmall=low.filter(v=>Number.isFinite(limits[v])&&(counts.get(v)??0)===limits[v]&&limits[v]>=4).length;
+    const rise=used.reduce((s,v,i)=>s+(i?Math.max(0,v.count-used[i-1].count):0),0);
+    const taper=used.length>1?stackScore({...r,rows:used})-Math.abs(r.chips-45):0;
+    const stockPressure=used.reduce((sum,x)=>sum+(Number.isFinite(limits[x.denom])?
+      Math.max(0,x.count/Math.max(1,limits[x.denom])-.65)*28:0),0);
+    const bigShare=used.reduce((sum,x)=>sum+(x.denom>=500?x.subtotalCents:0),0)/r.total;
+    const concentration=Math.max(...used.map(x=>x.count/r.chips));
+    return (!hint?100:0)+smallShortage*18+exhaustedSmall*8+(rise?35+rise*4:0)+taper*.35+
+      countDistance(r.chips)*1.2+Math.abs(r.chips-45)*.2+Math.max(0,25-r.chips)*3+
+      Math.max(0,3-used.length)*8+Math.max(0,concentration-.5)*25+
+      (hint?Math.abs(Math.log(hint.depth/100))*3+Math.max(0,Math.log(50/hint.depth))*15:0)+stockPressure+bigShare*15;
   }
   function preferredOpeningStack(denoms,cents,limits,fixed=null){
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
-    if(!d.some(v=>v>=500)||d.length<2||!d.every(v=>DENOMINATIONS.includes(v)))return {ok:false};
-    if(fixed!==null&&!validRate(d,fixed))return {ok:false};
-    const available=d.filter(v=>(limits[v]??Infinity)>0&&(fixed===null||unitCents(v,fixed)<=cents));
+    if(!d.length||!d.every(v=>DENOMINATIONS.includes(v)))return {ok:false};
+    const rates=(fixed!==null?[fixed]:d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES).filter(rate=>validRate(d,rate));
     let best=null,loss=Infinity;
     function consider(r){
       if(!r.ok||!validRate(d,r.rate)||r.total!==cents)return;
-      const score=openingScore(r,cents);
+      const score=dealQuality(r,limits,d);
       if(score<loss){best=r;loss=score}
     }
-    // A prefix can omit the expensive tail without excluding its chips
-    // from inventory, exchange or the in-game calculator.
-    for(let k=available.length;k>0;k--){
-      const subset=available.slice(0,k);
-      if(fixed===null){
-        consider(autoStack(subset,cents,limits,true));
-      }else{
-        consider(solve(subset,cents,fixed,{limits,strict:true}));
-        consider(solve(subset,cents,fixed,{limits,strict:false}));
+    // Try all usable prefixes, not only those with extra-large chips.
+    // The unused tail remains available in the bank for future color-ups.
+    for(const rate of rates){
+      const available=d.filter(v=>(limits[v]??Infinity)>0&&unitCents(v,rate)<=cents);
+      for(let k=available.length;k>0;k--){
+        const subset=available.slice(0,k);
+        if(subset.reduce((s,v)=>s+unitCents(v,rate),0)>cents)continue;
+        for(const strict of [true,false]){
+          const r=solve(subset,cents,rate,{limits,strict});
+          consider(r);
+          // A second taper keeps the two betting colours plentiful, then
+          // reduces counts in pairs. Equal quantities are allowed.
+          if(!strict&&r.ok&&subset.length>=3&&r.chips<=80){
+            const profile=subset.map((denom,i)=>({denom,count:i<2?8:i===subset.length-1?1:Math.max(1,Math.round(8*.5**Math.floor(i/2)))}));
+            consider(fitStack(r,profile,limits,false));
+          }
+          // Try a reserve-friendly alternative without making reserve mandatory.
+          if(r.ok&&r.rows.some(x=>Number.isFinite(limits[x.denom])&&x.count>limits[x.denom]*.8)){
+            const reserve=Object.fromEntries(subset.filter(v=>Number.isFinite(limits[v])).map(v=>[v,Math.floor(limits[v]*.8)]));
+            consider(solve(subset,cents,rate,{limits:reserve,strict}));
+          }
+        }
       }
-    }
-    // A scarce inventory can make a smooth pyramid impossible. Before
-    // accepting a tiny stack, compare exact change from smaller subsets.
-    if(fixed!==null&&(!best||loss>35)){
-      for(let k=available.length;k>0;k--)
-        consider(solveExactChange(available.slice(0,k),cents,fixed,limits));
     }
     if(!best)return {ok:false};
     return {...best,omitted:d.filter(v=>!best.rows.some(r=>r.denom===v)),rows:d.map(denom=>
       best.rows.find(r=>r.denom===denom)||{denom,count:0,unitCents:unitCents(denom,best.rate),subtotalCents:0})};
   }
-  const countDistance=n=>Math.max(40-n,0,n-50);
-  // Prefer playable stacks in the target band; reserve low denominations,
-  // avoid oversized chips when possible, and treat shape as a soft preference.
-  function dealQuality(r,limits){
-    const used=r.rows.filter(v=>v.count>0),nominal=nominalTotal(used);
-    const hint=blinds({p:2,nominal,rows:used});
-    const stockPressure=used.reduce((sum,x)=>sum+(Number.isFinite(limits[x.denom])?
-      Math.max(0,x.count/Math.max(1,limits[x.denom])-.65)*20:0),0);
-    const bigShare=used.reduce((s,x)=>s+(x.denom>=500?x.subtotalCents:0),0)/r.total;
-    const concentration=Math.max(...used.map(x=>x.count/r.chips));
-    return countDistance(r.chips)*1000+(!hint?100:0)+
-      Math.abs(r.chips-45)*.5+Math.max(0,4-used.length)*7+Math.max(0,concentration-.4)*50+
-      (hint?Math.abs(Math.log(hint.depth/100))*3:0)+stockPressure+bigShare*12+
-      (r.pyramid==='exact'?2:0);
-  }
   // Exact bounded subset-sum with chip-count bitsets. Bit c at amount a
   // means a can be made with c chips. Binary chunks enforce each stock cap.
-  // Two 32-bit words encode counts 0..50; retain denomination boundaries
+  // Two 32-bit words encode counts 0..60; retain denomination boundaries
   // to reconstruct a balanced composition without an exponential search.
-  // This search proves reachability for every count in the desired band.
+  // Extending above 50 allows a better shape and reserve when necessary.
   function comfortableStack(denoms,cents,rate,limits,minimum){
-    if(!minimum.ok||minimum.chips>50)return minimum;
+    if(!minimum.ok||minimum.chips>60)return minimum;
     const d=[...new Set(denoms)].sort((a,b)=>b-a);
     const raw=d.map(v=>unitCents(v,rate)),g=raw.reduce(gcd),target=cents/g;
-    const units=raw.map(v=>v/g),caps=d.map((v,i)=>Math.min(50,Math.floor(target/units[i]),limits[v]??Infinity));
+    const units=raw.map(v=>v/g),caps=d.map((v,i)=>Math.min(60,Math.floor(target/units[i]),limits[v]??Infinity));
     let prevLo=new Uint32Array(target+1),prevHi=new Uint32Array(target+1),max=0;
     prevLo[0]=1;
     const states=[[prevLo,prevHi]];
@@ -1264,7 +1271,7 @@ html:has(.sheet[open]){overflow:hidden}
           const l=lo[a-v],h=hi[a-v];
           if(l||h){
             lo[a]|=l<<k;
-            hi[a]|=((h<<k)|(l>>>(32-k)))&0x7ffff;
+            hi[a]|=((h<<k)|(l>>>(32-k)))&0x1fffffff;
           }
         }
         max=upper;
@@ -1272,14 +1279,13 @@ html:has(.sheet[open]){overflow:hidden}
       states.push([lo,hi]);prevLo=lo;prevHi=hi;
     }
     function has(i,amount,count){
-      return count>=0&&count<=50&&amount>=0&&amount<=target&&
+      return count>=0&&count<=60&&amount>=0&&amount<=target&&
         !!(states[i][count<32?0:1][amount]&(1<<(count%32)));
     }
     let best=null,score=Infinity;
-    const possible=Array.from({length:50},(_,i)=>i+1).filter(c=>has(d.length,target,c));
-    const inBand=possible.filter(c=>c>=40);
-    const choices=inBand.length?inBand:[possible.at(-1)];
-    for(const count of choices)for(const bias of [1,1.6,2.3]){
+    const possible=Array.from({length:60},(_,i)=>i+1).filter(c=>has(d.length,target,c));
+    // Below-band compositions may be much more playable and pyramid-like.
+    for(const count of possible)for(const bias of [1,1.6,2.3]){
       if(count==null)continue;
       let left=target,n=count;
       const rows=[];
@@ -1303,7 +1309,7 @@ html:has(.sheet[open]){overflow:hidden}
       const used=rows.filter(r=>r.count>0);
       const r={ok:true,rows,total:cents,chips:count,rate,
         pyramid:used.every((r,i)=>!i||r.count<=used[i-1].count)?'relaxed':'exact'};
-      const loss=dealQuality(r,limits);
+      const loss=dealQuality(r,limits,denoms);
       if(loss<score){best=r;score=loss}
     }
     return best||minimum;
@@ -1311,28 +1317,24 @@ html:has(.sheet[open]){overflow:hidden}
   function sameStack(denoms,cents,limits,fixed=null){
     const d=[...new Set(denoms)].sort((a,b)=>a-b);
     if(!d.length||!d.every(v=>DENOMINATIONS.includes(v)))return {ok:false};
-    let preferred=preferredOpeningStack(d,cents,limits,fixed);
-    if(!preferred.ok)preferred=autoStack(d,cents,limits,true,fixed);
-    // A comfortable existing pyramid is already a good solution.
-    if(preferred.ok&&!countDistance(preferred.chips)&&blinds({p:2,nominal:nominalTotal(preferred.rows),rows:preferred.rows}))return preferred;
-    let best=preferred.ok?preferred:null,score=best?dealQuality(best,limits):Infinity;
+    const preferred=preferredOpeningStack(d,cents,limits,fixed);
+    let best=preferred.ok?preferred:null,score=best?dealQuality(best,limits,d):Infinity;
+    // A practical pyramid is preferred, even with fewer than 40 chips.
+    // If it is poor (e.g. just one colour), compare unrestricted exact solutions.
+    if(best&&score<34)return best;
     const rates=fixed!==null?[fixed]:d.some(v=>v>=500)?[...EXTRA_RATES,...RATES]:RATES;
     for(const rate of rates){
-      // Unrestricted bounded exact change is a complete feasibility check.
-      // A failed pyramid must never be mistaken for impossible equal stacks.
       const minimum=solveExactChange(d,cents,rate,limits);
       if(!minimum.ok)continue;
       const r=comfortableStack(d,cents,rate,limits,minimum);
-      const loss=dealQuality(r,limits);
+      const loss=dealQuality(r,limits,d);
       if(loss<score){best=r;score=loss}
-      // Try keeping roughly 20% of each known denomination in the bank.
-      // It is a preference, never an additional feasibility constraint.
-      if(!countDistance(r.chips)&&r.rows.some(x=>Number.isFinite(limits[x.denom])&&x.count>limits[x.denom]*.8)){
+      if(r.chips<=60&&r.rows.some(x=>Number.isFinite(limits[x.denom])&&x.count>limits[x.denom]*.8)){
         const reserve=Object.fromEntries(d.filter(v=>Number.isFinite(limits[v])).map(v=>[v,Math.floor(limits[v]*.8)]));
         const compact=solveExactChange(d,cents,rate,reserve);
-        if(compact.ok&&compact.chips<=50){
+        if(compact.ok&&compact.chips<=60){
           const candidate=comfortableStack(d,cents,rate,reserve,compact);
-          const reserveLoss=dealQuality(candidate,limits);
+          const reserveLoss=dealQuality(candidate,limits,d);
           if(reserveLoss<score){best=candidate;score=reserveLoss}
         }
       }
@@ -1391,8 +1393,7 @@ html:has(.sheet[open]){overflow:hidden}
             const rows=d.map(denom=>r.rows.find(x=>x.denom===denom)||
               {denom,count:0,unitCents:unitCents(denom,rate),subtotalCents:0});
             for(const row of rows)if(left[row.denom]!=null)left[row.denom]-=n*row.count;
-            score+=n*(d.some(v=>v>=500)?openingScore(r,cents):
-              stackScore(r)+(r.strict===false?10:0)+(d.length-r.rows.length)*15+(r.pyramid==='exact'?80:0));
+            score+=n*dealQuality(r,limits,d);
             deals.set(cents,{cents,ids,rows,chips:r.chips,nominal:nominalTotal(rows)});
           }
           if(deals.size!==groups.length||score>=loss)continue;

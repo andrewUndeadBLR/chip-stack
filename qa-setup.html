@@ -29,7 +29,7 @@ function exercise(){
    document.querySelector('[data-action]').click();check(stack()==='625'&&!get('start').disabled,'Применение ближайшего стека');
    input('nominal-stack','1000');
    stock(85);check(!get('start').disabled&&stack()==='1000'&&!document.querySelector('.split'),'Точный одинаковый стек при 85');
-   stock(90);check(!get('start').disabled&&stack()==='1000'&&!document.querySelector('.split')&&txt().includes('56'),'Компактный одинаковый стек при 90');
+   stock(90);check(!get('start').disabled&&stack()==='1000'&&!document.querySelector('.split')&&txt().includes('68'),'Одинаковый стек с пирамидой при 90');
    stock(80);check(get('start').disabled&&stack()==='1000'&&txt().includes('4 800'),'Уменьшение запаса снова показывает ошибку');
    stock(60);input('entry-5','10');
    check(get('start').disabled&&txt().includes('Необходимо 4 500, доступно 3 600')&&txt().includes('800 без резерва'),'Смешанные взносы и общий запас');
@@ -80,8 +80,12 @@ function exercise(){
    input('nominal-stack','2500');
    check(!get('start').disabled&&!document.querySelector('.split')&&stack()==='2500','Одинаковые стеки 2500 на троих');
    const chips=Number(document.querySelector('.distribution-table tfoot .quantity').textContent);
-   check(chips>=40&&chips<=50&&get('blinds').textContent.includes('BB'),'Удобный состав и блайнды');
-   check(Number(document.querySelector('.distribution-table tfoot .stock-remaining').textContent)>=139,'Резерв для размена');
+   check(chips>=40&&chips<=60&&get('blinds').textContent.includes('BB'),'Удобный состав и блайнды');
+   check(Number(document.querySelector('.distribution-table tfoot .stock-remaining').textContent) >=109,'Резерв для размена');
+   input('players',5);input('nominal-stack','500');
+   check(!get('start').disabled&&!document.querySelector('.split')&&stack()==='500','Одинаковые стеки 500 на пятерых');
+   check(Array.from(document.querySelectorAll('.distribution-table tbody td:nth-child(2) .quantity'),n=>Number(n.textContent)).join(',')==='8,8,4,4,2,1','Гибкая пирамида');
+   check(get('blinds').textContent.includes('5 / 10'),'Малые блайнды');
    parent.postMessage('OK — запасы 60/80/85/90, ближайший стек, один игрок, совместная раздача, три группы, смешанные взносы, наборы, докупка и отмена','*');
  }catch(e){parent.postMessage('Ошибка — '+e.message,'*')}
 }
