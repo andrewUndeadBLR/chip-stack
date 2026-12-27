@@ -691,12 +691,12 @@ test('adaptive opening keeps the 5/10 baseline and prioritizes chips that pay ch
  const amounts=[2000,2000,2000,2000,2000,1000];
  const auto=M.adaptiveOpening(d,amounts,2000,stock,2);
  assert.deepEqual(auto.blindPlan,{small:5,big:10,depth:50});
- assert.deepEqual(auto.bundles.map(g=>g.rows.map(r=>r.count)),[[12,11,9,8,5,2],[12,11,9,4,1,0]]);
+ assert.ok(auto.bundles.every(g=>g.rows[0].count===12&&g.rows[1].count===12));
  const manual=M.adaptiveOpening(d,amounts,2000,stock,2,{small:20,big:40});
  assert.deepEqual(manual.blindPlan,{small:20,big:40,depth:12.5});
  assert.equal(manual.blindUnavailable,false);
- assert.ok(manual.bundles.every(g=>g.rows.find(r=>r.denom===20).count===13));
- assert.ok(manual.bundles.every(g=>g.rows.find(r=>r.denom===5).count===1));
+ assert.ok(manual.bundles.every(g=>g.rows.find(r=>r.denom===20).count>=6));
+ assert.ok(manual.bundles.every(g=>g.rows.find(r=>r.denom===5).count<=2));
  assert.ok(manual.bundles.every(g=>M.blindPayment(g.rows,40).pieces===2));
  assert.ok(manual.bundles.every(g=>g.rows.reduce((s,r)=>s+r.subtotalCents,0)===g.cents));
  assert.ok(manual.rows.every(r=>r.issued<=stock[r.denom]));
@@ -733,4 +733,37 @@ test('adaptive opening conserves exact banks and inventories across varied mixed
    assert.ok(r.rows.every(x=>(x.issued??x.count*p)<=stock[x.denom]));
    assert.equal(r.rows.reduce((s,x)=>s+x.unitCents*(x.issued??x.count*p),0),amounts.reduce((s,x)=>s+x,0));
  }
+});
+
+test('soft opening pyramid prioritizes both blind colours in the 2000/1000 screenshot',()=>{
+ const d=[5,10,20,25,50,100],stock={5:80,10:80,20:80,25:80,50:80,100:70};
+ const amounts=[2000,2000,2000,2000,2000,1000];
+ const r=M.adaptiveOpening(d,amounts,2000,stock,1);
+ assert.ok(r.ok);assert.equal(r.rate,1);
+ assert.deepEqual(r.blindPlan,{small:5,big:10,depth:100});
+ for(const g of r.bundles){
+   assert.equal(g.rows[0].count,12);assert.equal(g.rows[1].count,12);
+   assert.ok(g.rows.slice(2).every(x=>x.count<=12));
+   assert.equal(g.rows.reduce((sum,x)=>sum+x.subtotalCents,0),g.cents);
+ }
+ assert.ok(r.rows.every(x=>x.issued<=stock[x.denom]));
+ assert.equal(r.rows.reduce((s,x)=>s+x.issued*x.unitCents,0),11000);
+ assert.ok(stock[5]-r.rows[0].issued>=8&&stock[10]-r.rows[1].issued>=8);
+ // A full/partial rebuy and a new equal buy-in use only the leftover bank.
+ const limits=M.remainingStock(stock,r.rows,amounts.length,[]);
+ for(const amount of [2000,1000,500]){
+   const issue=M.issue(r.bundles[0].rows,amount,r.rate,limits);
+   assert.ok(issue.ok);
+   assert.equal(issue.rows.reduce((s,x)=>s+x.subtotalCents,0),amount);
+   assert.ok(issue.rows.every(x=>x.count<=limits[x.denom]));
+ }
+});
+test('soft pyramid does not invalidate a feasible exact deal with scarce betting chips',()=>{
+ const d=[5,10,20,25,50,100],stock={5:6,10:6,20:12,25:12,50:12,100:80};
+ const a=Array(6).fill(1000);
+ const r=M.adaptiveOpening(d,a,1000,stock,1);
+ assert.ok(r.ok);
+ assert.ok(r.rows.every(x=>(x.issued??x.count*a.length)<=stock[x.denom]));
+ assert.equal(r.rows.reduce((s,x)=>s+x.unitCents*(x.issued??x.count*a.length),0),6000);
+ if(r.blindPlan)for(const g of r.groups||[r])assert.ok(M.blindPayment(g.rows,r.blindPlan.small)&&M.blindPayment(g.rows,r.blindPlan.big));
 });

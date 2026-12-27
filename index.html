@@ -613,7 +613,7 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.9.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.9.2</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -1704,22 +1704,36 @@ html:has(.sheet[open]){overflow:hidden}
       for(const r of nominalRows)if(!Number.isFinite(r.count))r.count=4*Math.max(8,p);
       const a=blindPayment(nominalRows,pair.small),b=blindPayment(nominalRows,pair.big);
       if(!a||!b)return {...result,blindPlan:valid};
-      const wanted=new Map();
-      for(const pay of [a,b])for(const r of pay.rows)wanted.set(r.denom,Math.min(Math.floor((supplies[r.denom]??Infinity)/p),Math.floor(smallest/r.denom),Math.max(wanted.get(r.denom)||0,r.count*8)));
+      const wanted=new Map(), repetitions=12;
+      for(const pay of [a,b])for(const r of pay.rows){
+        const supply=supplies[r.denom]??Infinity;
+        // Leave roughly 10% of known working colours in the bank, but
+        // never sacrifice the ability to post a blind just to keep reserve.
+        const available=Math.floor(supply/p);
+        const reserve=Math.floor(supply*.9/p);
+        const desired=Math.min(available,Math.max(r.count,reserve),Math.max(r.count,Math.floor(smallest/(4*r.denom))),r.count*repetitions);
+        wanted.set(r.denom,Math.max(wanted.get(r.denom)||0,desired));
+      }
       function quality(g){
         const rows=g.rows,sp=blindPayment(rows,pair.small),bp=blindPayment(rows,pair.big);
         if(!sp||!bp)return Infinity;
-        const shortage= Math.max(0,8-sp.copies)+Math.max(0,8-bp.copies);
+        const shortage=[...wanted].reduce((sum,[v,n])=>sum+Math.max(0,n-(rows.find(r=>r.denom===v)?.count??0)),0);
+        const working=rows.filter(r=>wanted.has(r.denom));
+        const floor=Math.min(...working.map(r=>r.count));
+        const workingMax=Math.max(...wanted.keys());
+        // Larger denominations may exceed the working colours if needed,
+        // but prefer a gentler taper rather than an inverted opening stack.
+        const inversion=rows.reduce((sum,r)=>sum+(r.denom>workingMax?Math.max(0,r.count-floor):0),0);
         const tiny=rows.reduce((s,r)=>s+(r.denom<pair.small&&!wanted.has(r.denom)?r.count:0),0);
         const rise=rows.filter(r=>r.count&&!wanted.has(r.denom)&&r.denom>=pair.small);
         const taper=rise.reduce((s,r,i)=>s+(i?Math.max(0,r.count-rise[i-1].count):0),0);
-        return shortage*18+(sp.pieces+bp.pieces)*2+tiny*2+taper*2+countDistance(g.chips)*1.2+Math.abs(g.chips-45)*.2;
+        return shortage*18+inversion*8+(sp.pieces+bp.pieces)*2+tiny*2+taper*2+countDistance(g.chips)*1.2+Math.abs(g.chips-45)*.2;
       }
-      // If all groups already have a comfortable blind supply, avoid
-      // needlessly changing established layouts (particularly 5/10).
+      // Preserve established layouts that already meet the working-colour
+      // target and have a balanced shape.
       if(valid&&groups.every(g=>quality(g)<=10))return {...result,blindPlan:valid};
       let budget=24000;
-      function fit(g,limits){
+      function fit(g,limits,lock=true){
         const old=d.map(v=>g.rows.find(r=>r.denom===v)?.count??0),caps=d.map((v,i)=>Math.min(limits[v]??Infinity,Math.floor(g.cents/values[i]),v>=500&&!result.rows.find(r=>r.denom===v&&(r.issued??r.count)>0)?0:Infinity));
         const ideal=d.map((v,i)=>Math.min(caps[i],wanted.has(v)?(groups.length>1?wanted.get(v):Math.max(wanted.get(v),old[i])):v<pair.small?Math.min(2,old[i]):old[i]));
         const counts=Array(d.length).fill(0),div=Array(d.length+1).fill(0);
@@ -1738,7 +1752,7 @@ html:has(.sheet[open]){overflow:hidden}
           if(left&&(!div[i]||left%div[i]))return;
           const hi=Math.min(caps[i],Math.floor(left/values[i]));
           const tail=values.slice(i+1).reduce((s,v,j)=>s+v*caps[i+j+1],0);
-          const fixedCount=groups.length>1?wanted.get(d[i]):undefined;
+          const fixedCount=lock&&groups.length>1?wanted.get(d[i]):undefined;
           const lo=Math.max(fixedCount??0,Math.ceil((left-tail)/values[i]));
           const top=Math.min(hi,fixedCount??hi);
           if(lo>top)return;
@@ -1760,7 +1774,7 @@ html:has(.sheet[open]){overflow:hidden}
         const reserved=Object.fromEntries(d.map((v,i)=>[v,ordered.filter(o=>o!==g&&!fitted.has(o.cents)).reduce((s,o)=>s+o.ids.length*(wanted.get(v)??o.rows.find(r=>r.denom===v)?.count??0),0)]));
         const limits=Object.fromEntries(d.filter(v=>left[v]!=null).map(v=>[v,Math.floor((left[v]-reserved[v])/g.ids.length)]));
         if(Object.values(limits).some(v=>v<0))return {...result,blindPlan:valid};
-        const next=fit(g,limits);
+        const next=fit(g,limits)||fit(g,limits,false);
         if(!next)return {...result,blindPlan:valid};
         const chosen=groups.length>1||quality(next)<quality(g)?next:g;
         for(const r of chosen.rows)if(left[r.denom]!=null)left[r.denom]-=g.ids.length*r.count;
