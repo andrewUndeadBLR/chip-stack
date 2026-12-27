@@ -55,7 +55,7 @@ function exercise(){
    input('name-1','');input('name-7','');
    
    input('players',8);input('entry-8','10');click('start');
-   tap(1,'exit');check(get('busted').hidden&&!get('cash-money').hidden,'Простой выход');
+   tap(1,'exit');check(get('busted').hidden&&!get('cash-money').hidden&&!get('exit-choice').hidden,'Простой выход');
    for(const invalid of ['','0','-3','150,01','3.123']){input('exit-amount',invalid);check(get('cash-save').disabled,'Неверная выплата '+invalid)}
    input('exit-amount','20,50');click('cash-save');
    check(value('live-bank','129,50')&&!get('history').open,'Банк и свёрнутые игроки');
@@ -74,8 +74,11 @@ function exercise(){
    check(!JSON.parse(localStorage.getItem('chip-stack-game-v7')).ledger.finals[2],'Неверный ввод не сохранён');
    set(amountFor(2),'30');set(amountFor(1),'35');
    check(value('balance','Превышение банка на 5')&&value('issue-1','Доступно 30'),'Редактирование с учётом других стеков');
-   set(amountFor(1),'15,50');tap(3,'final');click('by-money');input('exit-amount','15');
-   check(get('cash-save').disabled&&value('cash-sum','0,50'),'Ограничение окна расчёта');
+   set(amountFor(1),'15,50');tap(3,'final');
+   check(get('exit-choice').hidden&&get('cash-money').hidden&&!get('cash-fields').hidden&&value('cash-title','Подсчёт стека')&&value('cash-sum','Стоимость стека'),'Калькулятор только фишками');
+   const savedBase=JSON.parse(localStorage.getItem('chip-stack-game-v7')).base;
+   for(const row of savedBase.rows)qty(row.denom,row.issued??row.count*savedBase.p);
+   check(get('cash-save').disabled&&value('cash-sum','Превышение'),'Ограничение окна расчёта');
    click('cash-back');check(value('balance','2 из 3')&&get('balance').dataset.state==='pending','Прогресс');
    okWidth();
    check(!get('take-rest').hidden&&value('take-rest','14,50'),'Предложение остатка');
@@ -165,9 +168,10 @@ function exercise(){
    for(const bad of ['-1','1.5','abc']){input('qty-10',bad);check(get('qty-10').getAttribute('aria-invalid')==='true'&&value('value','—'),'Некорректное количество '+bad)}
    input('qty-10','');check(value('value','0\u00a0₾')&&!get('clear-count')&&get('qty-10').value==='','Калькулятор без общей очистки');
    input('qty-5',40);input('qty-10',20);
-   mode('roster');click('end');tap(1,'final');click('by-chips');click('copy-stack');click('cash-save');
+   mode('roster');click('end');tap(1,'final');check(get('exit-choice').hidden&&!get('cash-fields').hidden,'Калькулятор без выбора');click('copy-stack');click('cash-save');
+   check(amountFor(1).value==='20','Сумма подставлена в поле игрока');
    check(value('balance','Осталось'),'Неполный ввод');
-   tap(2,'final');click('by-chips');qty(5,41);qty(10,20);check(get('cash-save').disabled&&value('cash-sum','Превышение'),'Превышение по фишкам');qty(5,38);qty(10,21);click('cash-save');
+   tap(2,'final');qty(5,41);qty(10,20);check(get('cash-save').disabled&&value('cash-sum','Превышение'),'Превышение по фишкам');qty(5,38);qty(10,21);click('cash-save');
    check(value('balance','не хватает 2')&&value('balance','лишних 1')&&!get('payments'),'Сверка');
    tap(2,'final');click('busted');check(value('balance','Не хватает'),'Нехватка');
    tap(1,'final');qty(5,80);qty(10,40);click('cash-save');

@@ -439,18 +439,18 @@ $('rename').onsubmit=e=>{
 $('person-back').onclick=()=>$('person-dialog').close();
 function openCash(p,isEarly){
  early=isEarly;cashId=p.id;
- $('cash-title').textContent=(early?'Выход · ':'Итог · ')+p.displayName;
+ $('cash-title').textContent=(early?'Выход · ':'Подсчёт стека · ')+p.displayName;
  $('exit-amount').value='';
  $('busted').hidden=early;
- document.querySelector('label[for="exit-amount"]').textContent=early?'Сумма при выходе':'Итоговая сумма';
+ $('exit-choice').hidden=!early;
  $('cash-fields').innerHTML=currentBase.rows.map(({denom:d})=>'<label>'+chipHTML(d)+'<input class="session-field" aria-label="Фишек '+d+'" inputmode="numeric" placeholder="0" data-return="'+d+'"> шт.</label>').join('');
  const existing=ledger.finals?.[p.id];
- if(!early&&existing?.money!=null)$('exit-amount').value=String(existing.money/100).replace('.',',');
- if(!early&&existing)fillCash(existing);
  setCashMode(early);
+ if(!early&&existing)fillCash(existing);
  $('cash').showModal();
 }
 function setCashMode(byMoney){
+ byMoney=early&&byMoney;
  $('cash-money').hidden=!byMoney;
  $('cash-fields').hidden=byMoney;
  $('by-money').setAttribute('aria-pressed',String(byMoney));
@@ -494,7 +494,7 @@ function cashPreview(){
  const values={};
  for(const field of $('cash-fields').querySelectorAll('input'))values[field.dataset.return]=field.value.trim();
  const result=M.stackValue(currentBase,ledger.entries,values);
- $('cash-sum').textContent=result.ok?'Стоимость '+money(result.cents):'Номинал '+result.denom+' · допустимо от 0 до '+result.max+' шт.';
+ $('cash-sum').textContent=result.ok?'Стоимость стека '+money(result.cents):'Номинал '+result.denom+' · допустимо от 0 до '+result.max+' шт.';
  markCashError(!result.ok?$('cash-sum').textContent:result.cents>max?'Превышение на '+money(result.cents-max)+'. Доступно '+money(max):'');
  $('cash-save').disabled=!result.ok||!result.chips||result.cents>max;
  return result.ok&&result.cents<=max?{values,amount:result.cents}:null;
