@@ -752,7 +752,7 @@ function renderRebuy(source="amount"){
     (r.pyramid==='exact'?'<p class="rebuy-note">Точная выдача без пирамиды.</p>':'')+
     (amount<initial&&r.chips>original.chips?'<p class="inventory-alert">При этом курсе и запасе для точной суммы потребуется больше фишек, чем в стартовом стеке.</p>':'')+
     (r.pyramid==='single'?'<p class="rebuy-note">Сумму можно выдать одним номиналом.</p>':'')+
-    (r.omitted.length?'<p class="rebuy-note">Без номиналов '+r.omitted.join(', ')+'.</p>':'')+
+    (r.omitted?.length?'<p class="rebuy-note">Без номиналов '+r.omitted.join(', ')+'.</p>':'')+
     (!allKnown?'<p class="inventory-alert">Не все запасы указаны. Проверь наличие фишек перед выдачей.</p>':'')+
     (mismatch?'<p class="inventory-alert">Для учёта этой докупки сначала верни прежнюю раскладку или очисти учёт предыдущей игры.</p>':'')+
     '<button type="button" class="primary-action" id="record-rebuy"'+(mismatch||needPlayer?' disabled':'')+'>'+(buyMode==='join'?'Добавить игрока за '+money(r.total):needPlayer?'Сначала выбери игрока':'Выдать фишки за '+money(r.total))+'</button>';

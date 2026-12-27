@@ -124,6 +124,9 @@ function exercise(){
    click('buy-close');check(!get('buy-sheet').open,'Отмена');
    tap(1,'rebuy');check(get('buy-sheet').open&&!get('recipient')&&value('rebuy-title','Саша')&&get('new-name-label').hidden,'Персональная докупка');
    check(get('buy-sheet').scrollWidth<=get('buy-sheet').clientWidth,'Ширина докупки');
+   q('[data-rebuy-cents="2000"]').click();
+   check(get('rebuy-amount').value==='20'&&q('.rebuy-table tbody .quantity')&&get('record-rebuy')&&!get('rebuy-status').textContent,'Полный стек по кнопке показывает выдачу');
+   check(value('live-bank','40 ₾'),'Выбор полного стека не меняет банк');
    input('buy-stack',String(initialStack/2));check(get('rebuy-amount').value==='10'&&!get('buy-stack-auto').hidden,'Пересчёт докупки');
    click('buy-stack-auto');check(get('rebuy-amount').value==='20'&&get('buy-stack-auto').hidden,'Возврат к полному взносу');
    input('rebuy-amount','5');input('buy-stack','0');click('buy-stack-auto');check(get('rebuy-amount').value==='5'&&get('record-rebuy'),'Возврат к последнему выбранному взносу после ошибки');

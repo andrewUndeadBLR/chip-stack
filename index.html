@@ -610,7 +610,7 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.8.5</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.8.6</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -1038,8 +1038,10 @@ html:has(.sheet[open]){overflow:hidden}
     if(Number.isSafeInteger(cents)&&cents>0&&cents<=500000&&validRate(d,rate)&&rowsValue(rows,rate)===cents&&
        rows.every(r=>Number.isSafeInteger(r.count)&&r.count>=0&&r.count<=(limits[r.denom]??Infinity))){
       const exact=rows.filter(r=>r.count>0).map(({denom,count})=>({denom,count,unitCents:unitCents(denom,rate),subtotalCents:count*unitCents(denom,rate)}));
-      return {ok:true,rows:exact,total:cents,rate,chips:exact.reduce((s,r)=>s+r.count,0),nominal:nominalTotal(exact),
-        pyramid:exact.every((r,i)=>!i||r.count<=exact[i-1].count)?'relaxed':'exact'};
+      const strict=exact.every((r,i)=>!i||r.count<exact[i-1].count);
+      return {ok:true,rows:exact,total:cents,rate,chips:exact.reduce((s,r)=>s+r.count,0),nominal:nominalTotal(exact),strict,
+        omitted:d.filter(v=>!exact.some(r=>r.denom===v)),
+        pyramid:exact.length===1?'single':strict?'strict':exact.every((r,i)=>!i||r.count<=exact[i-1].count)?'relaxed':'exact'};
     }
     const r=solveRebuy(d,cents,rate,limits,true,rows);
     if(r.ok||r.reason!=='pyramid')return r;
@@ -2936,7 +2938,7 @@ function renderRebuy(source="amount"){
     (r.pyramid==='exact'?'<p class="rebuy-note">Точная выдача без пирамиды.</p>':'')+
     (amount<initial&&r.chips>original.chips?'<p class="inventory-alert">При этом курсе и запасе для точной суммы потребуется больше фишек, чем в стартовом стеке.</p>':'')+
     (r.pyramid==='single'?'<p class="rebuy-note">Сумму можно выдать одним номиналом.</p>':'')+
-    (r.omitted.length?'<p class="rebuy-note">Без номиналов '+r.omitted.join(', ')+'.</p>':'')+
+    (r.omitted?.length?'<p class="rebuy-note">Без номиналов '+r.omitted.join(', ')+'.</p>':'')+
     (!allKnown?'<p class="inventory-alert">Не все запасы указаны. Проверь наличие фишек перед выдачей.</p>':'')+
     (mismatch?'<p class="inventory-alert">Для учёта этой докупки сначала верни прежнюю раскладку или очисти учёт предыдущей игры.</p>':'')+
     '<button type="button" class="primary-action" id="record-rebuy"'+(mismatch||needPlayer?' disabled':'')+'>'+(buyMode==='join'?'Добавить игрока за '+money(r.total):needPlayer?'Сначала выбери игрока':'Выдать фишки за '+money(r.total))+'</button>';

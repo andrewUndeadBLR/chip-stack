@@ -396,8 +396,10 @@
     if(Number.isSafeInteger(cents)&&cents>0&&cents<=500000&&validRate(d,rate)&&rowsValue(rows,rate)===cents&&
        rows.every(r=>Number.isSafeInteger(r.count)&&r.count>=0&&r.count<=(limits[r.denom]??Infinity))){
       const exact=rows.filter(r=>r.count>0).map(({denom,count})=>({denom,count,unitCents:unitCents(denom,rate),subtotalCents:count*unitCents(denom,rate)}));
-      return {ok:true,rows:exact,total:cents,rate,chips:exact.reduce((s,r)=>s+r.count,0),nominal:nominalTotal(exact),
-        pyramid:exact.every((r,i)=>!i||r.count<=exact[i-1].count)?'relaxed':'exact'};
+      const strict=exact.every((r,i)=>!i||r.count<exact[i-1].count);
+      return {ok:true,rows:exact,total:cents,rate,chips:exact.reduce((s,r)=>s+r.count,0),nominal:nominalTotal(exact),strict,
+        omitted:d.filter(v=>!exact.some(r=>r.denom===v)),
+        pyramid:exact.length===1?'single':strict?'strict':exact.every((r,i)=>!i||r.count<=exact[i-1].count)?'relaxed':'exact'};
     }
     const r=solveRebuy(d,cents,rate,limits,true,rows);
     if(r.ok||r.reason!=='pyramid')return r;
