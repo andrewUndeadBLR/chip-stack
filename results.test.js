@@ -46,7 +46,9 @@ test('closing only displays active players; remaining stack is calculated and co
  assert.doesNotMatch($('scores').innerHTML,/data-final=/);
  assert.match($('scores').innerHTML,/Выплачено/);
  assert.match($('winner-result').innerHTML,/Игрок 3/);
- assert.doesNotMatch($('payments').innerHTML,/Игрок 2/);
+ assert.match($('scores').innerHTML,/id="result-payout-2" data-payout-state="paid">10 ₾<small class="payout-paid">Выплачено/);
+ assert.match($('scores').innerHTML,/id="result-payout-3" data-payout-state="due">45 ₾<small class="payout-due">К выплате/);
+ assert.doesNotMatch(template,/id="payments"/);
  assert.equal(newGames(),0);
  $('reopen-result').onclick();
  assert.equal(c.view,'results');assert.equal($('roster').hidden,true);assert.equal(ledger.endedAt,undefined);
@@ -103,4 +105,14 @@ test('finish without calculation keeps a safe cancel action and clearly names pr
  $('cancel-end').onclick();assert.equal($('finish').open,false);assert.equal(newGames(),0);
  $('quick-finish').onclick();$('finish-close').onclick();assert.equal($('finish').open,false);assert.equal(newGames(),0);
  $('quick-finish').onclick();$('confirm-end').onclick();assert.equal($('finish').open,false);assert.equal(newGames(),1);
+});
+
+test('final results mark only remaining unpaid bank transfers, without duplicating a payment list',()=>{
+ const ledger={entries:[exit(1,6000),exit(2,2000),exit(3)],finals:{}};
+ const {context:c,$}=harness(ledger);c.showView('results');
+ assert.match($('scores').innerHTML,/id="result-payout-1" data-payout-state="paid">60 ₾/);
+ assert.match($('scores').innerHTML,/id="result-payout-2" data-payout-state="paid">20 ₾/);
+ assert.doesNotMatch($('scores').innerHTML,/data-payout-state="due"/);
+ assert.match($('final-balance').textContent,/Все рассчитались/);
+ assert.doesNotMatch(template,/id="payments"/);
 });

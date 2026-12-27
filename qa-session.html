@@ -62,7 +62,7 @@ function exercise(){
    click('end');check(value('balance','129,50')&&value('balance','0 из 7')&&qAllCount()===7&&!q('[data-final="1"]')&&get('modes').hidden&&get('history').parentElement.id==='roster','Только активные игроки при расчёте');click('resume');
    for(const id of [2,4,5,6,7,8])tap(id,'bust');
    check(!get('results').hidden&&get('modes').hidden&&value('winner-result','129,50')&&value('winner-result','+109,50'),'Автозавершение после выплаты');
-   check(!value('payments','Игрок 1')&&get('result-payout-2').textContent==='0 ₾','Без двойной выплаты и дублей');
+   check(!get('payments')&&get('result-payout-1').dataset.payoutState==='paid'&&get('result-payout-2').textContent==='0 ₾','Без двойной выплаты и дублей');
    undo();check(!get('roster').hidden&&!get('modes').hidden,'Продолжение после отмены');
    tap(8,'bust');finish();click('entry-clear');
    input('players',3);click('start');click('end');
@@ -154,7 +154,7 @@ function exercise(){
    const snapshotBeforeDecline=localStorage.getItem('chip-stack-game-v7');
    window.confirm=()=>false;undo();window.confirm=()=>true;
    check(snapshotBeforeDecline===localStorage.getItem('chip-stack-game-v7')&&get('roster').hidden&&!get('results').hidden,'Отказ отменять выплаченный выход не меняет игру');
-   check(value('balance','Баланс сходится')&&!get('pay-mode')&&value('payments','30\u00a0₾')&&!value('payments','Саша'),'Выплата');
+   check(value('balance','Баланс сходится')&&!get('pay-mode')&&value('result-payout-2','30\u00a0₾')&&get('result-payout-2').dataset.payoutState==='due'&&get('result-payout-1').dataset.payoutState==='paid','Выплата');
    okWidth();finish();
    check(get('name-1').value==='<b>Саша</b>','Имя изменено за столом');
    input('name-1','');
@@ -163,26 +163,26 @@ function exercise(){
    input('qty-10',50);check(get('qty-10').getAttribute('aria-invalid')==='false'&&value('value','25\u00a0₾')&&value('part-10','25\u00a0₾'),'Калькулятор не ограничен выданными фишками');
    check(localStorage.getItem('chip-stack-game-v7')===beforeCount,'Калькулятор не меняет игру');
    for(const bad of ['-1','1.5','abc']){input('qty-10',bad);check(get('qty-10').getAttribute('aria-invalid')==='true'&&value('value','—'),'Некорректное количество '+bad)}
-   click('clear-count');check(value('value','0\u00a0₾')&&get('qty-10').value==='','Обнуление калькулятора');
+   input('qty-10','');check(value('value','0\u00a0₾')&&!get('clear-count')&&get('qty-10').value==='','Калькулятор без общей очистки');
    input('qty-5',40);input('qty-10',20);
    mode('roster');click('end');tap(1,'final');click('by-chips');click('copy-stack');click('cash-save');
    check(value('balance','Осталось'),'Неполный ввод');
    tap(2,'final');click('by-chips');qty(5,41);qty(10,20);check(get('cash-save').disabled&&value('cash-sum','Превышение'),'Превышение по фишкам');qty(5,38);qty(10,21);click('cash-save');
-   check(value('balance','не хватает 2')&&value('balance','лишних 1')&&!get('payments').textContent,'Сверка');
+   check(value('balance','не хватает 2')&&value('balance','лишних 1')&&!get('payments'),'Сверка');
    tap(2,'final');click('busted');check(value('balance','Не хватает'),'Нехватка');
    tap(1,'final');qty(5,80);qty(10,40);click('cash-save');
-   confirmResult();check(value('payments','40\u00a0₾'),'Банк');
-   check(!get('pay-mode')&&value('payments','Игрок 1')&&!value('payments','Игрок 2'),'Только выплаты из банка');
+   confirmResult();check(value('result-payout-1','40\u00a0₾'),'Банк');
+   check(!get('pay-mode')&&!get('payments')&&get('result-payout-1').dataset.payoutState==='due'&&get('result-payout-2').dataset.payoutState==='','Только выплаты из банка');
    okWidth();finish();
    click('start');tap(1,'bust');
-   check(q('#scores .final-person').textContent.includes('Игрок 2')&&value('winner-result','Игрок 2')&&value('payments','40\u00a0₾')&&!q('[data-op="final"]'),'Автостек победителя');
+   check(q('#scores .final-person').textContent.includes('Игрок 2')&&value('winner-result','Игрок 2')&&value('result-payout-2','40\u00a0₾')&&get('result-payout-2').dataset.payoutState==='due'&&!q('[data-op="final"]'),'Автостек победителя');
    check(!get('payout-options')&&get('skip-stacks').hidden,'Без выбора выплат');
-   check(value('payments','40\u00a0₾')&&value('winner-result','+20\u00a0₾'),'Выплата и чистая прибыль');
+   check(value('result-payout-2','40\u00a0₾')&&get('result-payout-2').dataset.payoutState==='due'&&value('winner-result','+20\u00a0₾'),'Выплата и чистая прибыль');
    finish();
 
    click('start');tap(1,'exit');click('by-money');input('exit-amount','40');click('cash-save');
    check(!get('results').hidden&&value('winner-result','Игрок 1')&&value('winner-result','+20')&&q('#scores .final-person').textContent.includes('Игрок 1'),'Победитель по чистой прибыли, даже если вышел первым');
-   check(!q('[data-op="final"]')&&value('payments','Все рассчитались'),'Нет повторной выплаты');
+   check(!q('[data-op="final"]')&&value('final-balance','Все рассчитались')&&!q('[data-payout-state="due"]'),'Нет повторной выплаты');
    undo();check(!get('roster').hidden&&value('live-bank','40'),'Отмена победного выхода');
    click('end');click('quick-finish');click('confirm-end');
    click('start');tap(1,'exit');click('by-money');input('exit-amount','20');click('cash-save');

@@ -74,14 +74,18 @@ function renderStackValue(nominal,preserve=false){
 }
 function setInputs(){if(!playing&&selectedBuyin===null&&config.targetCents)selectedBuyin=config.targetCents;$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock();$('extra-denoms').open=config.denoms.some(d=>M.EXTRA_DENOMINATIONS.includes(d))}
 function renderChips(){
-  const buttons=denoms=>denoms.map(d=>'<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+config.denoms.includes(d)+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(config.denoms.includes(d)?'✓':'—')+'</span></button>').join('');
-  $('main-denoms').innerHTML=buttons(M.BASIC_DENOMINATIONS);
-  $('extra-chips').innerHTML=buttons(M.EXTRA_DENOMINATIONS);
+  const rows=denoms=>denoms.map(d=>{
+    const selected=config.denoms.includes(d);
+    return '<div class="stock-field'+(selected?'':' unselected')+'" data-stock-field="'+d+'">'+
+      '<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+selected+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(selected?'✓':'')+'</span></button>'+
+      (selected?'<input id="stock-'+d+'" aria-label="Запас фишек '+d+'" data-stock="'+d+'" type="text" maxlength="5" inputmode="numeric" placeholder="—" autocomplete="off">':'<span class="stock-disabled" aria-hidden="true">—</span>')+'</div>';
+  }).join('');
+  $('main-denoms').innerHTML=rows(M.BASIC_DENOMINATIONS);
+  $('extra-chips').innerHTML=rows(M.EXTRA_DENOMINATIONS);
   const selected=M.EXTRA_DENOMINATIONS.filter(d=>config.denoms.includes(d)).length;
   $('extra-summary').textContent=selected?'Выбрано: '+selected:'';
 }
 function renderStock(){
-  $('inventory-fields').innerHTML=config.denoms.map(d=>'<div class="stock-field" data-stock-field="'+d+'"><label for="stock-'+d+'">'+chipHTML(d)+'</label><input id="stock-'+d+'" aria-label="Запас фишек '+d+'" data-stock="'+d+'" type="text" maxlength="5" inputmode="numeric" placeholder="—" autocomplete="off"><span class="stock-unit">шт.</span></div>').join('');
   for(const d of config.denoms)$('stock-'+d).value=config.stock[d]??'';
   syncStock();
 }
@@ -91,7 +95,8 @@ function syncStock(){
     if(!box)continue;
     box.classList.toggle('unselected',!config.denoms.includes(d));
     const qty=M.parseStock(config.stock[d]);
-    box.classList.toggle('invalid',Number.isNaN(qty));
+    const field=$('stock-'+d);if(field)field.setAttribute('aria-invalid',String(Number.isNaN(qty)));
+    box.classList.toggle('invalid',config.denoms.includes(d)&&Number.isNaN(qty));
   }
 }
 $('inventory-fields').addEventListener('input',e=>{
@@ -551,9 +556,12 @@ function renderResults(){
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
  if(finished){
    const ranked=[...r.people].sort((a,b)=>b.net-a.net||a.id-b.id);
+   const due=new Set(r.mode==='bank'?r.transfers.map(t=>t.to):[]);
+   const payoutState=p=>p.exit?.paid?'paid':due.has(p.id)?'due':'';
+   const payoutMark=p=>payoutState(p)==='paid'?'<small class="payout-paid">Выплачено</small>':payoutState(p)==='due'?'<small class="payout-due">К выплате</small>':'';
    $('scores').innerHTML='<table class="final-table"><thead><tr><th scope="col">Игрок</th><th scope="col">Внесено</th><th scope="col">Выплата</th><th scope="col">Результат</th></tr></thead><tbody>'+
      ranked.map(p=>'<tr><th scope="row"><button type="button" class="final-person" data-op="profile" data-seat="'+p.id+'">'+titleOf(p)+'</button>'+
-       (p.exit?'<small>'+(p.exit.paid?'Выплачено':p.exit.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'">'+money(p.value)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
+       (p.exit?'<small>'+(p.exit.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+payoutMark(p)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
  }else{
    $('scores').innerHTML=r.people.filter(p=>!p.exit).map(p=>{
      const amount=p.value==null?'':String(p.value/100).replace('.',',');
@@ -601,9 +609,7 @@ function updateSummary(r,invalid=false,edited=0){
  '<progress aria-label="Заполнено стеков" max="'+(active.length||1)+'" value="'+entered+'"></progress>'+
  (badChips?'<div class="chip-warning">'+delta+'</div>':'');
  balance.hidden=finished;
- $('payments').hidden=!finished||r.mode!=='bank';
- $('payments').innerHTML=!finished||r.mode!=='bank'?'':'<h3>К выплате из банка</h3>'+
- (r.transfers.map(t=>'<div class="settle-row"><span>'+titleOf(r.people[t.to-1])+'</span><strong>'+money(t.amount)+'</strong></div>').join('')||'Все рассчитались.');
+ $('final-balance').textContent='✓ Баланс сходится'+(finished&&r.mode==='bank'&&!r.transfers.length?' · Все рассчитались':'');
 }
 function draftFinals(){
  const finals={...ledger.finals};
@@ -711,13 +717,13 @@ function renderRebuy(source="amount"){
     const nominal=M.nominalFromCents(M.parseMoney(input.value),b.rate,reference);
     stack.value=nominal===null?'':number(nominal);
   }
-  $('rebuy-context').textContent='Курс основной игры: 1 единица = '+rateMoney(b.rate)+'. Подбор пирамиды из оставшихся фишек.';
+  $('rebuy-context').textContent='Курс: 1 единица = '+rateMoney(b.rate);
   const limits=M.remainingStock(activeStock(),b.rows,b.p,entries);
   if(!limits){presets.innerHTML='';output.innerHTML='<div class="error">Проверь запасы фишек.</div>';return}
   const initial=buyInitialAmount();
   const original=b.bundles?.find(g=>g.cents===initial)||b;
   const choices=M.rebuyPresets(b.rows,initial,b.rate,limits);
-  presets.innerHTML=choices.map(c=>'<button type="button" data-rebuy-cents="'+c+'">'+money(c)+(c===initial?' · полный стек':'')+'</button>').join('');
+  presets.innerHTML=choices.map(c=>'<button type="button" data-rebuy-cents="'+c+'">'+(c===initial?'Полный стек · '+money(c):money(c))+'</button>').join('');
   if(!choices.length&&b.rows.every(x=>limits[x.denom]===0)){
     statusEl.textContent='Фишки закончились';
     output.innerHTML='<p class="inventory-alert">В наборе не осталось фишек выбранных номиналов.</p>';return;
@@ -752,7 +758,6 @@ function renderRebuy(source="amount"){
     (r.pyramid==='exact'?'<p class="rebuy-note">Точная выдача без пирамиды.</p>':'')+
     (amount<initial&&r.chips>original.chips?'<p class="inventory-alert">При этом курсе и запасе для точной суммы потребуется больше фишек, чем в стартовом стеке.</p>':'')+
     (r.pyramid==='single'?'<p class="rebuy-note">Сумму можно выдать одним номиналом.</p>':'')+
-    (r.omitted?.length?'<p class="rebuy-note">Без номиналов '+r.omitted.join(', ')+'.</p>':'')+
     (!allKnown?'<p class="inventory-alert">Не все запасы указаны. Проверь наличие фишек перед выдачей.</p>':'')+
     (mismatch?'<p class="inventory-alert">Для учёта этой докупки сначала верни прежнюю раскладку или очисти учёт предыдущей игры.</p>':'')+
     '<button type="button" class="primary-action" id="record-rebuy"'+(mismatch||needPlayer?' disabled':'')+'>'+(buyMode==='join'?'Добавить игрока за '+money(r.total):needPlayer?'Сначала выбери игрока':'Выдать фишки за '+money(r.total))+'</button>';
@@ -935,7 +940,7 @@ function renderCount(){
  for(const {denom:d} of currentBase.rows){
    const input=$('qty-'+d),part=M.countStack(currentBase,{[d]:input.value});
    input.setAttribute('aria-invalid',String(!part.ok));
-   $('part-'+d).textContent=part.ok?money(part.cents):'—';
+   $('part-'+d).textContent=part.ok?(input.value.trim()&&Number(input.value)>0?money(part.cents):''):'—';
  }
  $('value').textContent=values.ok?money(values.cents):'—';
  $('count-details').textContent=values.ok?number(values.chips)+' шт. · Номинал '+number(values.nominal):values.reason==='range'?'Слишком большое количество фишек для точного расчёта.':'Для номинала '+values.denom+' введи целое неотрицательное число.';
@@ -964,8 +969,8 @@ function openBuy(mode,p){
  recipientId=p?.id??null;
  $('new-name-label').hidden=!joining;
  $('rebuy-title').textContent=joining?'Новый игрок':'Докупка'+(p?' · '+p.displayName:'');
- $('buy-stack-label').textContent=joining?'Номинал стека':'Номинал докупки';
- document.querySelector('[for="rebuy-amount"]').textContent=joining?'Взнос нового игрока':'Сумма дополнительного взноса';
+ $('buy-stack-label').textContent='Номинал стека';
+ document.querySelector('[for="rebuy-amount"]').textContent=joining?'Взнос нового игрока':'Сумма докупки';
  buyAutoAmount=buyInitialAmount();buyStackEdited=false;
  $('rebuy-amount').value=joining?String(currentBase.cents/100).replace('.',','):'';
  renderRebuy();$('buy-sheet').showModal();$('buy-sheet').scrollTop=0;
@@ -1018,7 +1023,6 @@ $('start').onclick=()=>{
 };
 $('modes').onclick=e=>{const next=e.target.closest('button')?.dataset.view;if(next==='join')openBuy('join');else if(next)showView(next)};
 $('count-fields').oninput=e=>{if(e.target.dataset.qty){counts[e.target.dataset.qty]=e.target.value;renderCount();saveTab()}};
-$('clear-count').onclick=()=>{counts={};for(const el of $('count-fields').querySelectorAll('input'))el.value='';renderCount();saveTab()};
 $('end').onclick=()=>{
  showView('results');
 };
@@ -1088,7 +1092,7 @@ function nextGame(discard){
    setup.hidden=false;setup.inert=false;$('game').hidden=true;$('counter').hidden=true;
    $('reset').hidden=false;$('start').hidden=false;deal.hidden=false;buy.hidden=true;
    $('result-title').textContent='Распределение';
-   $('rebuy-title').textContent='Докупка';document.querySelector('[for="rebuy-amount"]').textContent='Сумма дополнительного взноса';
+   $('rebuy-title').textContent='Докупка';document.querySelector('[for="rebuy-amount"]').textContent='Сумма докупки';
    $('rebuy-amount').value='';notify('');setInputs();calc();window.scrollTo(0,0);
  });
 };

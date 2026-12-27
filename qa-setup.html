@@ -12,6 +12,13 @@ function exercise(){
  const input=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('input',{bubbles:true}))};
  const mode=v=>document.querySelector('[data-view="'+v+'"]').click();
  try{
+   check(document.querySelector('.inventory #main-denoms')&&document.querySelector('[data-stock-field="5"] #stock-5')&&!document.querySelector('fieldset.denoms'),'Единый набор фишек');
+   document.querySelector('#extra-denoms summary').click();
+   document.querySelector('[data-denom="500"]').click();input('stock-500','120');
+   document.querySelector('[data-denom="500"]').click();check(!get('stock-500'),'Отключённый номинал не участвует');
+   document.querySelector('[data-denom="500"]').click();check(get('stock-500').value==='120','Запас сохраняется');
+   document.querySelector('[data-denom="500"]').click();document.querySelector('#extra-denoms summary').click();
+   check(document.documentElement.scrollWidth<=innerWidth,'Ширина объединённого набора');
    const recommended=get('nominal-stack').value;
    check(recommended&&!get('nominal-stack').readOnly&&get('stack-auto').hidden&&!get('status').textContent,'Автоматический стек в едином поле');
    input('nominal-stack','1000');check(get('nominal-stack').value.replace(/[^0-9]/g,'')==='1000'&&!get('start').disabled&&!get('stack-auto').hidden,'Заданный стек');

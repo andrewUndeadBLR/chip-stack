@@ -36,12 +36,12 @@ test('click full stack preset renders rows and confirmation before modifying ban
  const {c,$,ledger,preset,confirm}=harness();
  c.renderRebuy();
  assert.match($('rebuy-output').innerHTML,/Введи сумму докупки/);
- assert.match($('rebuy-presets').innerHTML,/data-rebuy-cents="2000"/);
+ assert.match($('rebuy-presets').innerHTML,/data-rebuy-cents="2000">Полный стек · 20 ₾/);
  preset(2000);
  assert.equal($('rebuy-amount').value,'20');assert.equal($('buy-stack').value,'1000');
  assert.match($('rebuy-output').innerHTML,/rebuy-table/);
  assert.match($('rebuy-output').innerHTML,/48 шт\./);
- assert.match($('rebuy-output').innerHTML,/Без номиналов 100/);
+ assert.doesNotMatch($('rebuy-output').innerHTML,/Без номиналов/);
  assert.match($('rebuy-output').innerHTML,/id="record-rebuy"/);
  assert.doesNotMatch($('rebuy-output').innerHTML,/Введи сумму докупки/);
  assert.equal(M.gameTotals(base,ledger.entries).bank,10000);
