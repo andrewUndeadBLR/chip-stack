@@ -470,7 +470,7 @@ html:has(.sheet[open]){overflow:hidden}
 #results #finish-review{margin-top:16px}
 #results #skip-stacks{margin-top:10px}
 #results #resume,#results #reopen-result{width:100%;min-height:44px}
-#results #reopen-result{margin-top:8px}
+#results #reopen-result{margin-top:10px;font-weight:650}
 #final-balance{margin:14px 0 4px}
 .final-table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .final-table th,.final-table td{padding:10px 3px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle;overflow-wrap:anywhere;font-size:14px}
@@ -484,7 +484,8 @@ html:has(.sheet[open]){overflow:hidden}
 
 @media(max-width:390px){.final-table th,.final-table td{font-size:12px;padding-inline:2px}.final-table thead th{font-size:11px}.final-table th:first-child{width:31%}}
 
-#share-results{min-height:44px;margin-top:10px;font-weight:650}
+#share-results{width:100%;min-height:44px;margin-top:8px;font-weight:500}
+#share-results svg{width:17px;height:17px;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #share-status{margin-top:8px;text-align:center}
 #share-text{font:inherit;min-height:160px;max-height:48dvh;resize:vertical;white-space:pre-wrap}
 
@@ -526,9 +527,9 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="take-rest" class="primary-action" hidden></button>
   <button id="fix-stack" class="primary-action" hidden>Исправить расчёт</button>
   <button id="finish-review" class="primary-action">Подтвердить расчёт</button>
-  <button id="share-results" class="suggest" type="button" hidden>Поделиться итогами</button>
+  <button id="reopen-result" class="suggest" type="button" hidden>Исправить расчёт</button>
+  <button id="share-results" class="quiet" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg>Поделиться итогами</button>
   <p id="share-status" class="small positive" role="status" hidden></p>
-  <button id="reopen-result" class="quiet" hidden>Исправить расчёт</button>
   <div id="skip-stacks"><button id="quick-finish" class="quiet">Завершить без расчёта</button></div>
   <button class="quiet" id="resume">Вернуться к игре</button>
 </section>
@@ -635,7 +636,7 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.9.6</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.9.7</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -1917,6 +1918,10 @@ html:has(.sheet[open]){overflow:hidden}
     const survivor=people.length>1 && totals.players===1 && !unassigned.length
       ? people.find(p=>!p.exit) : null;
     const remaining=totals.bank-people.reduce((sum,p)=>sum+(p.exit?.amount||0),0);
+    // A valid cash-out of the entire remaining bank leaves every other
+    // active seat with a zero stack. Derive this result without fake exits,
+    // so undoing the cash-out restores the original seats automatically.
+    const exhausted=remaining===0&&!unassigned.length&&people.some(p=>p.exit);
     let moneyOnly=people.some(p=>p.exit?.moneyOnly);
     let pending=0,returned=0,paid=0;
     for(const person of people){
@@ -1924,6 +1929,8 @@ html:has(.sheet[open]){overflow:hidden}
       if(exit){
         person.value=exit.amount;
         if(exit.paid)paid+=exit.amount;
+      }else if(exhausted){
+        person.value=0;
       }else if(person===survivor && remaining>=0){
         person.value=remaining;
         for(const d of Object.keys(diff))diff[d]=0;
@@ -1962,11 +1969,11 @@ html:has(.sheet[open]){overflow:hidden}
         if(!b.left)j++;
       }
     }
-    const completed=!!(ok&&survivor);
+    const completed=!!(ok&&(survivor||exhausted));
     const bestNet=ok?Math.max(...people.map(p=>p.net)):null;
     const leaders=ok?people.filter(p=>p.net===bestNet).map(p=>p.id):[];
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,
-      completed,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
+      completed,exhausted,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
   }
   const api={adaptiveOpening,blindPayment,nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
@@ -3038,7 +3045,8 @@ $('rebuy-ledger').onclick=e=>{if(e.target.closest('[data-seat]')){e.preventDefau
 function rankedResults(r,entries){
  const exits=new Map();
  entries.forEach((e,i)=>{if(e.kind==='exit')exits.set(e.player,i)});
- return [...r.people].sort((a,b)=>Number(!!a.exit)-Number(!!b.exit)||
+ return [...r.people].sort((a,b)=>(r.exhausted?Number(r.leaders.includes(b.id))-Number(r.leaders.includes(a.id)):0)||
+   Number(!!a.exit)-Number(!!b.exit)||
    (a.exit&&b.exit?(exits.get(b.id)??-1)-(exits.get(a.id)??-1):b.net-a.net)||a.id-b.id);
 }
 function resultShareText(r,entries,duration){
@@ -3117,7 +3125,7 @@ function renderResults(){
    const payoutState=p=>p.exit?.paid?'paid':due.has(p.id)?'due':'';
    $('scores').innerHTML='<table class="final-table"><thead><tr><th scope="col">Игрок</th><th scope="col">Внесено</th><th scope="col">Выплата</th><th scope="col">Результат</th></tr></thead><tbody>'+
      ranked.map(p=>'<tr><th scope="row"><button type="button" class="final-person" data-op="profile" data-seat="'+p.id+'">'+titleOf(p)+'</button>'+
-       (p.exit?'<small>'+(p.exit.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
+       (p.exit||(r.exhausted&&p.value===0)?'<small>'+(p.exit?.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
  }else{
    $('scores').innerHTML=r.people.filter(p=>!p.exit).map(p=>{
      const amount=p.value==null?'':String(p.value/100).replace('.',',');
@@ -3594,8 +3602,8 @@ $('finish-review').onclick=()=>{
  });
 };
 // A manual finish can be reopened without changing any recorded operations.
- // An automatic finish has only one remaining player, so revoking the last
- // exit is required to return to the ordinary game. Never undo a payout
+ // An automatic finish means one player remains or the bank is exhausted.
+ // Revoke the last exit to return to the ordinary game. Never undo a payout
  // without explicit confirmation that the paid money has been returned.
 $('reopen-result').onclick=()=>{
  if(!playing||view!=='results'||!isFinished())return;

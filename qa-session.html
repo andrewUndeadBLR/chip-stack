@@ -26,6 +26,18 @@ function exercise(){
  const confirmResult=()=>{click('finish-review');check(value('results-title','Итоги игры')&&q('.final-table')&&get('modes').hidden&&get('balance').hidden&&!get('final-balance').hidden&&!get('reopen-result').hidden,'Отдельный экран итогов');check(!!JSON.parse(localStorage.getItem('chip-stack-game-v7')).ledger.endedAt,'Завершение сохранено');};
  const finish=()=>{if(value('results-title','Расчёт выплат'))confirmResult();click('finish-review');check(!get('finish').open&&!q('.setup').hidden&&!get('last-game'),'Новая игра без подтверждения')};
  try{
+   input('players',4);click('start');tap(4,'exit');input('exit-amount','79,99');click('cash-save');
+   check(!get('roster').hidden&&value('live-bank','0,01'),'Ненулевой остаток не завершает игру');
+   undo();tap(4,'exit');input('exit-amount','80');click('cash-save');
+   check(!get('results').hidden&&get('game').hidden&&value('winner-result','+60')&&value('result-payout-4','80')&&value('result-payout-1','0'),'Полный выход автоматически завершает игру');
+   check(q('.final-table tbody tr:first-child [data-seat="4"]')&&get('reopen-result').getBoundingClientRect().top<get('share-results').getBoundingClientRect().top,'Победитель сверху и приоритет исправления');
+   check(!!JSON.parse(localStorage.getItem('chip-stack-game-v7')).ledger.endedAt,'Автоматическое завершение сохранено');
+   click('reopen-result');check(!get('roster').hidden&&value('live-bank','80')&&value('live-players','4'),'Отмена выплаты возвращает банк и игроков');
+   tap(4,'exit');click('by-chips');
+   const fullBase=JSON.parse(localStorage.getItem('chip-stack-game-v7')).base;
+   for(const row of fullBase.rows)qty(row.denom,row.issued??row.count*fullBase.p);
+   click('cash-save');check(!get('results').hidden&&value('result-payout-4','80')&&value('winner-result','+60'),'Выход всеми фишками завершает игру');
+   finish();input('players',7);
    check(get('entry-fields').offsetHeight>0,'Всегда видны взносы');
    input('name-7','  Лёша  ');input('name-1','<b>Лёша</b>');
    check(value('bank','140\u00a0₾')&&!get('start').disabled,'Имена без индивидуальных взносов');

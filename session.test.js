@@ -268,3 +268,41 @@ test('last survivor completes the game but the highest net cash result wins',()=
  const manual=M.settlement(b,{entries:[],finals:{1:{money:3000},2:{money:1000}}});
  assert.ok(manual.ok);assert.equal(manual.completed,false);assert.deepEqual(manual.leaders,[1]);
 });
+
+test('cash-out of the entire remaining bank completes the game even with several active seats',()=>{
+ const b={p:4,cents:2000,rate:2,rows:[{denom:5,count:200}]};
+ const entry={kind:'exit',player:4,amount:8000,rows:[],paid:true,moneyOnly:true};
+ const ledger={entries:[entry]};
+ const r=M.settlement(b,ledger);
+ assert.ok(r.ok&&r.completed&&r.exhausted);
+ assert.equal(r.winner,4);assert.equal(r.pending,0);assert.equal(r.gap,0);
+ assert.deepEqual(r.people.map(p=>[p.value,p.net]),[[0,-2000],[0,-2000],[0,-2000],[8000,6000]]);
+ assert.deepEqual(r.transfers,[]);assert.equal(r.paid,8000);
+ assert.deepEqual(M.settlement(b,JSON.parse(JSON.stringify(ledger))),r);
+ // The zero stacks are derived, not saved as additional exits.
+ assert.equal(ledger.entries.length,1);assert.equal(ledger.finals,undefined);
+ const undo=M.cancelOperation(b,ledger,0);
+ assert.ok(undo.ok);assert.equal(M.settlement(b,undo.ledger).completed,false);
+ assert.equal(M.gameTotals(b,undo.ledger.entries).players,4);
+ const partial=M.settlement(b,{entries:[{...entry,amount:7999}]});
+ assert.equal(partial.completed,false);assert.equal(partial.pending,3);
+ const excessive=M.settlement(b,{entries:[{...entry,amount:8001}]});
+ assert.equal(excessive.ok,false);assert.equal(excessive.completed,false);
+});
+test('exhausted bank includes earlier payouts and rebuys and supports chip-based exit',()=>{
+ const b={p:5,cents:2000,rate:2,rows:[{denom:5,count:200}]};
+ const earlier={kind:'exit',player:1,amount:1500,paid:true,moneyOnly:true,rows:[]};
+ const rebuy={kind:'rebuy',player:3,amount:1000,rows:[{denom:5,count:100}]};
+ const last={kind:'exit',player:5,amount:9500,paid:true,moneyOnly:true,rows:[]};
+ const r=M.settlement(b,{entries:[earlier,rebuy,last]});
+ assert.ok(r.ok&&r.completed);assert.equal(r.bank,11000);assert.equal(r.paid,11000);
+ assert.deepEqual(r.people.map(p=>p.value),[1500,0,0,0,9500]);assert.equal(r.winner,5);
+ assert.equal(r.people[2].net,-3000);assert.deepEqual(r.transfers,[]);
+ const chipExit={kind:'exit',player:2,amount:10000,paid:true,rows:[{denom:5,count:1000}]};
+ const chips=M.settlement(b,{entries:[chipExit]});
+ assert.ok(chips.ok&&chips.completed);assert.equal(chips.winner,2);assert.deepEqual(chips.diff,{5:0});
+ assert.deepEqual(chips.transfers,[]);
+ const net=M.settlement(b,{mode:'net',entries:[{...chipExit,paid:false}]});
+ assert.ok(net.ok&&net.completed);assert.equal(net.transfers.length,4);
+ const bad=M.settlement(b,{entries:[{...chipExit,rows:[{denom:5,count:999}]}]});assert.equal(bad.ok,false);
+});

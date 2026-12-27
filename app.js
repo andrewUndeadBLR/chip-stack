@@ -570,7 +570,8 @@ $('rebuy-ledger').onclick=e=>{if(e.target.closest('[data-seat]')){e.preventDefau
 function rankedResults(r,entries){
  const exits=new Map();
  entries.forEach((e,i)=>{if(e.kind==='exit')exits.set(e.player,i)});
- return [...r.people].sort((a,b)=>Number(!!a.exit)-Number(!!b.exit)||
+ return [...r.people].sort((a,b)=>(r.exhausted?Number(r.leaders.includes(b.id))-Number(r.leaders.includes(a.id)):0)||
+   Number(!!a.exit)-Number(!!b.exit)||
    (a.exit&&b.exit?(exits.get(b.id)??-1)-(exits.get(a.id)??-1):b.net-a.net)||a.id-b.id);
 }
 function resultShareText(r,entries,duration){
@@ -649,7 +650,7 @@ function renderResults(){
    const payoutState=p=>p.exit?.paid?'paid':due.has(p.id)?'due':'';
    $('scores').innerHTML='<table class="final-table"><thead><tr><th scope="col">Игрок</th><th scope="col">Внесено</th><th scope="col">Выплата</th><th scope="col">Результат</th></tr></thead><tbody>'+
      ranked.map(p=>'<tr><th scope="row"><button type="button" class="final-person" data-op="profile" data-seat="'+p.id+'">'+titleOf(p)+'</button>'+
-       (p.exit?'<small>'+(p.exit.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
+       (p.exit||(r.exhausted&&p.value===0)?'<small>'+(p.exit?.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
  }else{
    $('scores').innerHTML=r.people.filter(p=>!p.exit).map(p=>{
      const amount=p.value==null?'':String(p.value/100).replace('.',',');
@@ -1126,8 +1127,8 @@ $('finish-review').onclick=()=>{
  });
 };
 // A manual finish can be reopened without changing any recorded operations.
- // An automatic finish has only one remaining player, so revoking the last
- // exit is required to return to the ordinary game. Never undo a payout
+ // An automatic finish means one player remains or the bank is exhausted.
+ // Revoke the last exit to return to the ordinary game. Never undo a payout
  // without explicit confirmation that the paid money has been returned.
 $('reopen-result').onclick=()=>{
  if(!playing||view!=='results'||!isFinished())return;

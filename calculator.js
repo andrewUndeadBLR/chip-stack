@@ -1250,6 +1250,10 @@
     const survivor=people.length>1 && totals.players===1 && !unassigned.length
       ? people.find(p=>!p.exit) : null;
     const remaining=totals.bank-people.reduce((sum,p)=>sum+(p.exit?.amount||0),0);
+    // A valid cash-out of the entire remaining bank leaves every other
+    // active seat with a zero stack. Derive this result without fake exits,
+    // so undoing the cash-out restores the original seats automatically.
+    const exhausted=remaining===0&&!unassigned.length&&people.some(p=>p.exit);
     let moneyOnly=people.some(p=>p.exit?.moneyOnly);
     let pending=0,returned=0,paid=0;
     for(const person of people){
@@ -1257,6 +1261,8 @@
       if(exit){
         person.value=exit.amount;
         if(exit.paid)paid+=exit.amount;
+      }else if(exhausted){
+        person.value=0;
       }else if(person===survivor && remaining>=0){
         person.value=remaining;
         for(const d of Object.keys(diff))diff[d]=0;
@@ -1295,11 +1301,11 @@
         if(!b.left)j++;
       }
     }
-    const completed=!!(ok&&survivor);
+    const completed=!!(ok&&(survivor||exhausted));
     const bestNet=ok?Math.max(...people.map(p=>p.net)):null;
     const leaders=ok?people.filter(p=>p.net===bestNet).map(p=>p.id):[];
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,
-      completed,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
+      completed,exhausted,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
   }
   const api={adaptiveOpening,blindPayment,nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;

@@ -256,3 +256,28 @@ test('manual copying fallback preserves text if both native sharing and clipboar
  await $('share-copy').onclick();
  assert.equal($('share-dialog').open,false);assert.equal($('share-status').hidden,false);
 });
+
+test('whole-bank exit automatically persists results and can be corrected without double payment',()=>{
+ const {context:c,$,approval,confirmations,writes}=harness({entries:[]});
+ c.seats=()=>M.accounts(base,c.ledger).people;
+ c.cashPreview=()=>({values:{money:8000},amount:8000,moneyOnly:true});
+ c.resetFinals=()=>true;c.cashId=4;c.early=true;
+ $('cash').open=true;$('cash').close=()=>{$('cash').open=false};
+ vm.runInContext(segment('function recordCash(', 'function seatClick('),c);
+ c.recordCash(false);assert.equal(writes(),1);assert.equal(c.ledger.entries.length,1);
+ assert.ok(c.ledger.endedAt);assert.equal(c.view,'results');assert.equal($('game').hidden,true);
+ assert.equal($('modes').hidden,true);assert.equal($('cash').open,false);
+ assert.match($('winner-result').innerHTML,/Игрок 4/);
+ assert.match($('scores').innerHTML,/<tbody><tr><th[^>]*><button[^>]*data-seat="4"/);
+ assert.equal(($('scores').innerHTML.match(/Вылетел/g)||[]).length,3);
+ assert.match($('scores').innerHTML,/id="result-payout-4" data-payout-state="paid">80 ₾/);
+ assert.match($('final-balance').textContent,/Баланс сходится/);
+ assert.equal($('share-results').hidden,false);assert.equal($('reopen-result').hidden,false);
+ approval(false);$('reopen-result').onclick();assert.equal(c.view,'results');assert.equal(c.ledger.entries.length,1);
+ assert.match(confirmations.at(-1),/верни в банк уже выплаченные 80 ₾/);
+ approval(true);$('reopen-result').onclick();assert.equal(c.view,'roster');assert.equal(c.ledger.entries.length,0);
+ assert.equal(c.ledger.endedAt,undefined);assert.equal($('modes').hidden,false);assert.equal(writes(),2);
+});
+test('final actions prioritize correction above sharing with distinct button styles',()=>{
+ assert.match(template,/<button id="finish-review"[\s\S]*?<button id="reopen-result" class="suggest"[^>]*>Исправить расчёт<\/button>\s*<button id="share-results" class="quiet"/);
+});
