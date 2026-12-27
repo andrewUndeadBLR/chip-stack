@@ -722,6 +722,112 @@
     }
     return r;
   }
+  // Mixed buy-ins are cash-equivalent at one rate, but betting colours
+  // need not scale with the money. Refit the two smallest usable colours
+  // jointly; leave existing exact allocation intact if the preference
+  // cannot be satisfied within the shared stock or bounded search.
+  function balanceMixedOpening(result,d,supply){
+    const groups=result.bundles,rate=result.rate;
+    if(groups.length<2||groups.some(g=>g.variants))return result;
+    const players=groups.reduce((s,g)=>s+g.ids.length,0);
+    const smallest=Math.min(...groups.map(g=>g.cents));
+    const values=d.map(v=>unitCents(v,rate));
+    const low=d.map((v,i)=>i).filter(i=>(supply[d[i]]??Infinity)>0&&values[i]<=smallest).slice(0,2);
+    if(!low.length)return result;
+    const count=(g,i)=>g.rows[i].count;
+    const uneven=bundles=>low.reduce((sum,i)=>sum+Math.max(...bundles.map(g=>count(g,i)))-Math.min(...bundles.map(g=>count(g,i))),0);
+    const originalGap=uneven(groups);
+    if(!originalGap)return result;
+    const priority=[...groups].sort((a,b)=>b.ids.length-a.ids.length||b.cents-a.cents);
+    const desired=low.map(i=>Math.min(8,Math.floor((supply[d[i]]??Infinity)/players),Math.floor(smallest/(4*values[i]))));
+    const candidates=[];
+    const seen=new Set();
+    function add(xs){
+      if(xs.some((x,j)=>!Number.isInteger(x)||x<desired[j]||x>Math.floor((supply[d[low[j]]]??Infinity)/players))||
+         xs.reduce((s,x,j)=>s+x*values[low[j]],0)>smallest||
+         xs.some((x,j)=>j&&x>xs[j-1]))return;
+      const key=xs.join(',');
+      if(!seen.has(key)){seen.add(key);candidates.push(xs)}
+    }
+    // Preserve the most common starting stack when possible, then try
+    // common counts near the existing distribution and practical minimum.
+    for(const g of priority)add(low.map(i=>count(g,i)));
+    const centers=low.map(i=>Math.round(groups.reduce((s,g)=>s+g.ids.length*count(g,i),0)/players));
+    const variations=low.map((i,j)=>[...new Set([centers[j],...priority.map(g=>count(g,i)),desired[j],centers[j]-1,centers[j]+1,centers[j]-2,centers[j]+2])].filter(x=>x>=desired[j]));
+    if(low.length===1)for(const a of variations[0])add([a]);
+    else for(const a of variations[0])for(const b of variations[1])add([a,b]);
+    let budget=30000;
+    function fit(group,limits,shared){
+      const n=d.length,original=group.rows.map(r=>r.count),counts=Array(n).fill(0);
+      const fixed=new Map(low.slice(0,shared.length).map((i,j)=>[i,shared[j]]));
+      const caps=d.map((v,i)=>Math.min(v>=500&&!result.rows[i].issued?0:Infinity,limits[v]??Infinity,Math.floor(group.cents/values[i])));
+      const divisors=Array(n+1).fill(0);
+      for(let i=n-1;i>=0;i--)divisors[i]=gcd(divisors[i+1],caps[i]>0?values[i]:0);
+      let best=null,loss=Infinity;
+      function visit(i,left,upper,cost){
+        if(--budget<0||cost>=loss)return;
+        if(i===n){
+          if(left===0){best=counts.slice();loss=cost}
+          return;
+        }
+        if(left<0||(left&&(!divisors[i]||left%divisors[i])))return;
+        let capacity=0;
+        for(let j=i;j<n;j++)capacity+=Math.min(caps[j],upper)*values[j];
+        if(left>capacity)return;
+        const hi=Math.min(caps[i],upper,Math.floor(left/values[i]));
+        const exact=fixed.get(i);
+        const lo=exact??(i===n-1?left/values[i]:0);
+        const max=exact??hi;
+        if(!Number.isInteger(lo)||lo<0||lo>hi||max>hi)return;
+        const center=Math.max(lo,Math.min(max,original[i]));
+        for(let z=0;z<=2*Math.max(center-lo,max-center)&&budget>0;z++){
+          const x=center+(z%2?-(z+1)/2:z/2);
+          if(z/2>Math.sqrt(loss-cost)+Math.abs(center-original[i])+1)break;
+          if(x<lo||x>max)continue;
+          const next=cost+(x-original[i])**2;
+          if(next>=loss)continue;
+          counts[i]=x;
+          // A missing colour is fine when the stock or amount requires it.
+          visit(i+1,left-x*values[i],x||upper,next);
+        }
+      }
+      visit(0,group.cents,Infinity,0);
+      if(!best)return null;
+      const rows=d.map((denom,i)=>({denom,count:best[i],unitCents:values[i],subtotalCents:best[i]*values[i]}));
+      return {...group,rows,chips:best.reduce((s,x)=>s+x,0),nominal:nominalTotal(rows)};
+    }
+    const plans=[candidates];
+    if(low.length===2)plans.push([...new Set([...candidates.map(x=>x[0]),...variations[0]])].filter(x=>x>=desired[0]&&x*values[low[0]]<=smallest&&x<=Math.floor((supply[d[low[0]]]??Infinity)/players)).map(x=>[x]));
+    for(const plan of plans){
+      budget=30000;
+      for(const shared of plan){
+        if(budget<=0)break;
+        const locked=low.slice(0,shared.length);
+        for(const order of [priority,[...priority].reverse()]){
+          const remaining={...supply},fitted=new Map();
+          // Reserve all shared colours before fitting any group's larger chips.
+          for(const [j,i] of locked.entries())if(remaining[d[i]]!=null)remaining[d[i]]-=players*shared[j];
+          for(const g of order){
+            const limits=stockLimits(remaining,g.ids.length);
+            if(!limits)break;
+            for(const [j,i] of locked.entries())limits[d[i]]=shared[j];
+            const next=fit(g,limits,shared);
+            if(!next)break;
+            for(const [i,row] of next.rows.entries())if(!locked.includes(i)&&remaining[row.denom]!=null)remaining[row.denom]-=g.ids.length*row.count;
+            fitted.set(g.cents,next);
+          }
+          if(fitted.size!==groups.length)continue;
+          const bundles=groups.map(g=>fitted.get(g.cents));
+          const rows=bundles[0].rows.map((row,i)=>({...row,issued:bundles.reduce((s,g)=>s+g.ids.length*g.rows[i].count,0)}));
+          const spread=(gs,i)=>Math.max(...gs.map(g=>count(g,i)))-Math.min(...gs.map(g=>count(g,i)));
+          if(rows.some(r=>r.issued>(supply[r.denom]??Infinity))||uneven(bundles)>=originalGap||
+            low.some((i,j)=>spread(bundles,i)>spread(groups,i)||Math.min(...bundles.map(g=>count(g,i)))<Math.min(desired[j],...groups.map(g=>count(g,i)))))continue;
+          return {...result,bundles,rows,chips:bundles[0].chips};
+        }
+      }
+    }
+    return result;
+  }
   // All seats share a rate. Reserve actual chips after each group of equal entries.
   function mixedStacks(denoms,buyins,standard,stock={},fixed=null){
     const d=[...new Set(denoms)].sort((a,b)=>a-b),supply=stockLimits(stock,1);
@@ -763,7 +869,7 @@
           loss=score;best={ok:true,rate,bundles,rows,chips:bundles[0].chips};
         }
       }
-      if(best)return best;
+      if(best)return balanceMixedOpening(best,d,supply);
     }
     let limited=false;
     for(const rate of rates){

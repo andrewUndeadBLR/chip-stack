@@ -654,3 +654,34 @@ test('500 screenshot: a flexible pyramid beats a larger inverted distribution',(
  const used=r2.rows.filter(x=>x.count);
  assert.ok(used.every((x,i)=>!i||x.count<=used[i-1].count));
 });
+
+test('mixed 20/10 screenshot: equal betting colours and exact pyramid stacks at a common rate',()=>{
+ const d=[5,10,20,25,50,100],stock={5:80,10:80,20:80,25:80,50:80,100:70};
+ const buyins=[2000,2000,2000,2000,2000,1000];
+ for(const fixed of [2,null]){
+   const r=M.mixedStacks(d,buyins,2000,stock,fixed);
+   assert.ok(r.ok);assert.equal(r.rate,2);
+   assert.deepEqual(r.bundles.map(g=>g.nominal),[1000,500]);
+   assert.deepEqual(r.bundles.map(g=>g.rows.map(x=>x.count)),[[12,11,9,8,5,2],[12,11,9,4,1,0]]);
+   assert.deepEqual(r.bundles.map(g=>g.chips),[47,37]);
+   assert.ok(r.rows.every(x=>x.issued<=stock[x.denom]));
+   assert.equal(r.rows.reduce((s,x)=>s+x.issued*x.unitCents,0),11000);
+ }
+});
+test('mixed opening handles three buy-in levels with balanced small colours and inventory limits',()=>{
+ const d=[5,10,20,25,50,100],stock={5:45,10:46,20:80,25:24,50:24,100:70},buyins=[2000,1500,1000];
+ const r=M.mixedStacks(d,buyins,2000,stock,2);
+ assert.ok(r.ok);
+ assert.ok(r.bundles.every(g=>g.rows[0].count===r.bundles[0].rows[0].count&&g.rows[1].count===r.bundles[0].rows[1].count));
+ assert.ok(r.bundles.every(g=>g.rows.every((x,i)=>!i||x.count<=g.rows[i-1].count)));
+ assert.ok(r.bundles.every(g=>g.rows.reduce((s,x)=>s+x.subtotalCents,0)===g.cents));
+ assert.ok(r.rows.every(x=>x.issued<=stock[x.denom]));
+});
+test('mixed opening preserves exact amounts when a very small buy-in cannot share the same betting colours',()=>{
+ const d=[5,10,20,25,50,100],stock={5:80,10:80,20:80,25:80,50:80,100:70};
+ const r=M.mixedStacks(d,[2000,2000,100],2000,stock,2);
+ assert.ok(r.ok);
+ assert.ok(r.bundles.every(g=>g.rows.reduce((s,x)=>s+x.subtotalCents,0)===g.cents));
+ assert.ok(r.rows.every(x=>x.issued<=stock[x.denom]));
+ assert.equal(r.rows.reduce((s,x)=>s+x.issued*x.unitCents,0),4100);
+});
