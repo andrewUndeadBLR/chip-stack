@@ -18,7 +18,7 @@ function harness(ledger,gameBase=base){
  context.renderRebuy=()=>{if(context.view==='results')context.renderResults()};
  context.redraw=context.renderRebuy;
  vm.createContext(context);
- vm.runInContext(segment('function isFinished(', 'function nextPlayerName(')+segment('function renderResults(', 'function draftFinals(')+segment("$('take-rest').onclick=", 'function renderLedger(')+segment('function showView(', 'function openGame(')+segment("$('finish-review').onclick=", "$('quick-finish').onclick="),context);
+ vm.runInContext(segment('function isFinished(', 'function nextPlayerName(')+segment('function rankedResults(', 'function draftFinals(')+segment("$('take-rest').onclick=", 'function renderLedger(')+segment('function showView(', 'function openGame(')+segment("$('finish-review').onclick=", "$('quick-finish').onclick="),context);
  return {context,$,classes,writes:()=>writes,newGames:()=>newGames,confirmations,approval:v=>{approved=v}};
 }
 const exit=(player,amount=0)=>({kind:'exit',player,amount,rows:[],paid:amount>0,moneyOnly:amount>0});
@@ -194,4 +194,65 @@ test('final stack calculator is chips-only, updates the inline amount and preser
  $('by-chips').onclick();assert.equal($('cash-fields').hidden,false);
  fields[0].value='100';assert.equal(c.cashPreview().amount,1000);
  $('by-money').onclick();assert.equal($('cash-money').hidden,false);
+});
+
+test('share results only after completed calculation; native payload matches amounts and order',async()=>{
+ const ledger={entries:[exit(1),exit(2,1000)],finals:{3:{money:4500},4:{money:2500}}};
+ const {context:c,$,writes}=harness(ledger);
+ const shared=[];c.navigator={share:async data=>shared.push(data)};
+ c.showView('results');
+ assert.equal($('share-results').hidden,true);
+ await $('share-results').onclick();assert.equal(shared.length,0);
+ $('finish-review').onclick();assert.equal($('share-results').hidden,false);
+ $('final-duration').textContent='01:23:45';
+ const snapshot=JSON.stringify(ledger),count=writes();
+ await $('share-results').onclick();
+ assert.equal(shared.length,1);
+ assert.equal(shared[0].title,'Итоги игры · Chip Stack');
+ assert.equal(shared[0].text,[
+   'Итоги игры · Chip Stack','Длительность: 01:23:45','Всего внесено: 80 ₾','🏆 Победитель: Игрок 3 · +25 ₾','',
+   'Игрок 3: +25 ₾ (внесено 20 ₾, выплата 45 ₾)',
+   'Игрок 4: +5 ₾ (внесено 20 ₾, выплата 25 ₾)',
+   'Игрок 2: -10 ₾ (внесено 20 ₾, выплата 10 ₾)',
+   'Игрок 1: -20 ₾ (внесено 20 ₾, выплата 0 ₾)'
+ ].join('\n'));
+ assert.equal(JSON.stringify(ledger),snapshot);assert.equal(writes(),count);
+ assert.equal($('share-results').disabled,false);
+ $('reopen-result').onclick();assert.equal($('share-results').hidden,true);
+ await $('share-results').onclick();assert.equal(shared.length,1);
+});
+
+test('share supports clipboard-only browsers and cancellation never copies',async()=>{
+ const ledger={entries:[exit(1),exit(2),exit(3,1000)]};
+ const {context:c,$,writes}=harness(ledger);
+ c.showView('results');
+ const copied=[];c.navigator={clipboard:{writeText:async value=>copied.push(value)}};
+ await $('share-results').onclick();assert.equal(copied.length,1);
+ assert.match(copied[0],/Игрок 4: \+50 ₾/);
+ assert.equal($('share-status').textContent,'Итоги скопированы');
+ c.navigator.share=async()=>{throw Object.assign(Error('cancel'),{name:'AbortError'})};
+ await $('share-results').onclick();
+ assert.equal(copied.length,1);assert.equal($('share-status').hidden,true);
+ c.navigator.share=async()=>{throw Error('unavailable')};
+ await $('share-results').onclick();assert.equal(copied.length,2);
+ assert.equal(writes(),0);
+});
+
+test('manual copying fallback preserves text if both native sharing and clipboard fail',async()=>{
+ const ledger={entries:[exit(1,2000),exit(2,2000),exit(3,2000)]};
+ const {context:c,$}=harness(ledger);
+ c.showView('results');
+ c.navigator={clipboard:{writeText:async()=>{throw Error('denied')}}};
+ $('share-dialog').showModal=()=>{$('share-dialog').open=true};
+ $('share-dialog').close=()=>{$('share-dialog').open=false};
+ let selected=false;$('share-text').focus=()=>{};$('share-text').select=()=>{selected=true};
+ await $('share-results').onclick();
+ assert.equal($('share-dialog').open,true);
+ assert.match($('share-text').value,/Ничья · все без прибыли/);
+ assert.doesNotMatch($('share-text').value,/Длительность:|Выплачено/);
+ await $('share-copy').onclick();assert.equal(selected,true);
+ assert.match($('share-copy-status').textContent,/вручную/);
+ c.navigator.clipboard.writeText=async()=>{};
+ await $('share-copy').onclick();
+ assert.equal($('share-dialog').open,false);assert.equal($('share-status').hidden,false);
 });

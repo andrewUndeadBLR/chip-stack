@@ -49,10 +49,18 @@
   <button id="take-rest" class="primary-action" hidden></button>
   <button id="fix-stack" class="primary-action" hidden>Исправить расчёт</button>
   <button id="finish-review" class="primary-action">Подтвердить расчёт</button>
+  <button id="share-results" class="suggest" type="button" hidden>Поделиться итогами</button>
+  <p id="share-status" class="small positive" role="status" hidden></p>
   <button id="reopen-result" class="quiet" hidden>Исправить расчёт</button>
   <div id="skip-stacks"><button id="quick-finish" class="quiet">Завершить без расчёта</button></div>
   <button class="quiet" id="resume">Вернуться к игре</button>
 </section>
+<dialog id="share-dialog" class="seat-dialog" aria-labelledby="share-title">
+  <div class="section-head"><h2 id="share-title">Поделиться итогами</h2><button id="share-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <textarea id="share-text" class="session-field" rows="10" readonly aria-label="Текст итогов игры"></textarea>
+  <p id="share-copy-status" role="status" hidden></p>
+  <button id="share-copy" type="button" class="primary-action">Скопировать</button>
+</dialog>
 <dialog id="person-dialog" class="seat-dialog">
   <div class="section-head"><h2 id="person-title">Игрок</h2><button class="icon-button close-icon" id="person-back" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <form id="rename"><label for="person-name">Имя игрока</label>
@@ -144,7 +152,7 @@
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.9.4</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.9.5</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

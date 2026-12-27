@@ -61,13 +61,13 @@ function exercise(){
    check(value('live-bank','129,50')&&!get('history').open,'Банк и свёрнутые игроки');
    click('end');check(value('balance','129,50')&&value('balance','0 из 7')&&qAllCount()===7&&!q('[data-final="1"]')&&get('modes').hidden&&get('history').parentElement.id==='roster','Только активные игроки при расчёте');click('resume');
    for(const id of [2,4,5,6,7,8])tap(id,'bust');
-   check(!get('results').hidden&&get('modes').hidden&&value('winner-result','129,50')&&value('winner-result','+109,50'),'Автозавершение после выплаты');
+   check(!get('share-results').hidden&&!get('results').hidden&&get('modes').hidden&&value('winner-result','129,50')&&value('winner-result','+109,50'),'Автозавершение после выплаты');
    check(!get('payments')&&get('result-payout-1').dataset.payoutState==='paid'&&!get('scores').textContent.includes('Выплачено')&&get('result-payout-2').textContent==='0 ₾','Без двойной выплаты и дублей');
    undo();check(!get('roster').hidden&&!get('modes').hidden,'Продолжение после отмены');
    tap(8,'bust');finish();click('entry-clear');
    input('players',3);click('start');click('end');
    const amountFor=id=>q('[data-final="'+id+'"]');
-   check(!get('balance').hidden&&get('game-info').hidden&&value('balance','0 из 3'),'Сводка вместо панели игры');
+   check(get('share-results').hidden&&!get('balance').hidden&&get('game-info').hidden&&value('balance','0 из 3'),'Сводка вместо панели игры');
    check(get('quick-finish').getBoundingClientRect().top>=get('scores').getBoundingClientRect().bottom&&get('finish-review').disabled&&get('winner-result').hidden&&!q('.result-breakdown'),'Компактный расчёт без итогов');
    set(amountFor(1),'15,50');set(amountFor(2),'50');
    check(value('balance','Превышение банка на 5,50')&&amountFor(2).getAttribute('aria-invalid')==='true'&&!get('fix-stack').hidden,'Превышение при вводе');

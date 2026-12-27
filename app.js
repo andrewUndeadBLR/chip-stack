@@ -543,18 +543,84 @@ function seatClick(e){
 $('people').onclick=$('scores').onclick=seatClick;
 $('rebuy-ledger').onclick=e=>{if(e.target.closest('[data-seat]')){e.preventDefault();seatClick(e)}};
 
+function rankedResults(r,entries){
+ const exits=new Map();
+ entries.forEach((e,i)=>{if(e.kind==='exit')exits.set(e.player,i)});
+ return [...r.people].sort((a,b)=>Number(!!a.exit)-Number(!!b.exit)||
+   (a.exit&&b.exit?(exits.get(b.id)??-1)-(exits.get(a.id)??-1):b.net-a.net)||a.id-b.id);
+}
+function resultShareText(r,entries,duration){
+ const name=p=>p.displayName.replace(/\s+/g,' ').trim();
+ const lines=['Итоги игры · Chip Stack'];
+ if(/^\d{2,}:\d{2}:\d{2}$/.test(duration))lines.push('Длительность: '+duration);
+ lines.push('Всего внесено: '+money(r.bank));
+ const leaders=(r.leaders||[]).map(id=>r.people[id-1]);
+ if(leaders.length===1)lines.push('🏆 Победитель: '+name(leaders[0])+' · '+signed(leaders[0].net));
+ else if(leaders.length>1)lines.push(leaders[0].net===0?'Ничья · все без прибыли':'🏆 Победители: '+leaders.map(name).join(', ')+' · '+signed(leaders[0].net));
+ lines.push('',...rankedResults(r,entries).map(p=>name(p)+': '+signed(p.net)+' (внесено '+money(p.bought)+', выплата '+money(p.value)+')'));
+ return lines.join('\n');
+}
+function shareFeedback(message){
+ $('share-status').textContent=message;
+ $('share-status').hidden=!message;
+}
+async function copyShareText(value){
+ try{
+   if(!navigator.clipboard?.writeText)return false;
+   await navigator.clipboard.writeText(value);return true;
+ }catch{return false}
+}
+async function shareResults(){
+ if(!playing||view!=='results'||!currentBase||$('share-results').disabled)return;
+ const r=M.settlement(currentBase,ledger);
+ if(!isFinished(r))return;
+ const snapshot=ledger, text=resultShareText(r,ledger.entries,$('final-duration').textContent);
+ const button=$('share-results');
+ button.disabled=true;shareFeedback('');
+ try{
+   if(typeof navigator.share==='function'){
+     try{await navigator.share({title:'Итоги игры · Chip Stack',text});return}
+     catch(error){if(error?.name==='AbortError')return}
+   }
+   if(!playing||view!=='results'||ledger!==snapshot||!isFinished())return;
+   if(await copyShareText(text)){if(playing&&view==='results'&&ledger===snapshot&&isFinished())shareFeedback('Итоги скопированы');return}
+   if(!playing||view!=='results'||ledger!==snapshot||!isFinished())return;
+   $('share-text').value=text;
+   $('share-copy-status').hidden=true;
+   $('share-dialog').showModal();
+ }finally{button.disabled=false}
+}
+$('share-results').onclick=shareResults;
+$('share-close').onclick=()=>$('share-dialog').close();
+$('share-copy').onclick=async()=>{
+ if(!$('share-dialog').open||$('share-copy').disabled)return;
+ const field=$('share-text'),button=$('share-copy');
+ button.disabled=true;
+ try{
+   if(await copyShareText(field.value)){
+     if($('share-dialog').open)$('share-dialog').close();
+     shareFeedback('Итоги скопированы');
+   }else{
+     if(!$('share-dialog').open)return;
+     field.focus();field.select();
+     if(field.setSelectionRange)field.setSelectionRange(0,field.value.length);
+     $('share-copy-status').textContent='Скопируй выделенный текст вручную.';
+     $('share-copy-status').hidden=false;
+   }
+ }finally{button.disabled=false}
+};
 function renderResults(){
  const r=M.settlement(currentBase,ledger),finished=isFinished(r);
  $('results-title').textContent=finished?'Итоги игры':'Расчёт выплат';
  $('resume').hidden=finished;
  $('reopen-result').hidden=!finished;
+ $('share-results').hidden=!finished;
+ shareFeedback('');
+ if(!finished&&$('share-dialog').open)$('share-dialog').close();
  $('final-balance').hidden=!finished;
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
  if(finished){
-   const exits=new Map();
-   ledger.entries.forEach((e,i)=>{if(e.kind==='exit')exits.set(e.player,i)});
-   const ranked=[...r.people].sort((a,b)=>Number(!!a.exit)-Number(!!b.exit)||
-     (a.exit&&b.exit?(exits.get(b.id)??-1)-(exits.get(a.id)??-1):b.net-a.net)||a.id-b.id);
+   const ranked=rankedResults(r,ledger.entries);
    const due=new Set(r.mode==='bank'?r.transfers.map(t=>t.to):[]);
    const payoutState=p=>p.exit?.paid?'paid':due.has(p.id)?'due':'';
    $('scores').innerHTML='<table class="final-table"><thead><tr><th scope="col">Игрок</th><th scope="col">Внесено</th><th scope="col">Выплата</th><th scope="col">Результат</th></tr></thead><tbody>'+

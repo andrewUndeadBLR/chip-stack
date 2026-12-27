@@ -463,3 +463,7 @@ html:has(.sheet[open]){overflow:hidden}
 #results .champion{margin-bottom:16px}
 
 @media(max-width:390px){.final-table th,.final-table td{font-size:12px;padding-inline:2px}.final-table thead th{font-size:11px}.final-table th:first-child{width:31%}}
+
+#share-results{min-height:44px;margin-top:10px;font-weight:650}
+#share-status{margin-top:8px;text-align:center}
+#share-text{font:inherit;min-height:160px;max-height:48dvh;resize:vertical;white-space:pre-wrap}
