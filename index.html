@@ -478,24 +478,6 @@ html:has(.sheet[open]){overflow:hidden}
 
 @media(max-width:390px){.final-table th,.final-table td{font-size:12px;padding-inline:2px}.final-table thead th{font-size:11px}.final-table th:first-child{width:31%}}
 
-/* Combined denomination and inventory selection: one row per chip. */
-.inventory{margin-top:20px}
-.inventory-head{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin:4px 2px 8px}
-#denoms .inventory-grid{display:grid;grid-template-columns:1fr;gap:6px;margin-top:0}
-#denoms .stock-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,112px);align-items:center;gap:10px;padding:4px 8px;background:var(--panel);border-radius:12px;min-height:52px}
-#denoms .chip-select{display:flex;flex-direction:row;justify-content:space-between;gap:8px;min-height:44px;width:100%;padding:3px 8px 3px 2px;border:0;background:transparent}
-#denoms .chip-select .chip{width:37px;height:37px;font-size:12px}
-#denoms .chip-select .chip-four{font-size:9px}
-#denoms .chip-select .chip-five{font-size:8px}
-#denoms .checkmark{width:22px;height:22px;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;font-size:15px;color:var(--bg);background:transparent}
-#denoms .chip-select[aria-pressed=true] .checkmark{background:var(--accent);border-color:var(--accent)}
-#denoms .stock-field input{min-height:42px;border-radius:8px;padding:6px 10px;text-align:center}
-#denoms .stock-disabled{color:var(--muted);text-align:center}
-#denoms .stock-field.unselected{opacity:1}
-#denoms .stock-field.invalid{border-color:var(--err)}
-#denoms .extra-denoms{padding:10px 8px 8px}
-#denoms .extra-denoms[open] summary{margin-bottom:8px}
-.final-table small.payout-due{color:var(--accent)}
 .final-table small.payout-paid{color:var(--green)}
 
 </style>
@@ -573,16 +555,16 @@ html:has(.sheet[open]){overflow:hidden}
     <button id="entry-clear" class="quiet" type="button" hidden>Вернуть всем стандартный взнос</button>
   </div>
   <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div></div>
+  <fieldset class="denoms"><legend>Номиналы фишек</legend>
+    <div id="denoms"><div id="main-denoms" class="chips"></div>
+    <details id="extra-denoms" class="extra-denoms"><summary><span>Дополнительные номиналы</span><span id="extra-summary" class="inventory-summary"></span></summary><div id="extra-chips" class="chips"></div></details></div>
+  </fieldset>
   <details class="inventory" open>
     <summary><span>Мой набор фишек</span></summary>
     <div class="kit-tools"><button class="scan-action" id="kits-open">Мои наборы</button>
     <button type="button" id="scan-open" class="scan-action"><span class="camera-icon" aria-hidden="true"></span>Посчитать по фото</button></div>
-    <p class="muted small">Нажми на фишку, чтобы включить или исключить номинал. Пусто — запас неизвестен, 0 — фишек нет.</p>
-    <div id="inventory-fields"><div id="denoms">
-      <div class="inventory-head"><span>Номинал</span><span>В наличии, шт.</span></div>
-      <div id="main-denoms" class="inventory-grid"></div>
-      <details id="extra-denoms" class="extra-denoms"><summary><span>Дополнительные номиналы</span><span id="extra-summary" class="inventory-summary"></span></summary><div id="extra-chips" class="inventory-grid"></div></details>
-    </div></div>
+    <p class="muted small">Пусто — запас неизвестен, 0 — фишек нет.</p>
+    <div id="inventory-fields" class="inventory-grid"></div>
   </details>
 </section>
 <section class="panel result" aria-labelledby="result-title" aria-live="polite">
@@ -631,7 +613,7 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.8.7</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.8.8</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -2281,18 +2263,14 @@ function renderStackValue(nominal,preserve=false){
 }
 function setInputs(){if(!playing&&selectedBuyin===null&&config.targetCents)selectedBuyin=config.targetCents;$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock();$('extra-denoms').open=config.denoms.some(d=>M.EXTRA_DENOMINATIONS.includes(d))}
 function renderChips(){
-  const rows=denoms=>denoms.map(d=>{
-    const selected=config.denoms.includes(d);
-    return '<div class="stock-field'+(selected?'':' unselected')+'" data-stock-field="'+d+'">'+
-      '<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+selected+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(selected?'✓':'')+'</span></button>'+
-      (selected?'<input id="stock-'+d+'" aria-label="Запас фишек '+d+'" data-stock="'+d+'" type="text" maxlength="5" inputmode="numeric" placeholder="—" autocomplete="off">':'<span class="stock-disabled" aria-hidden="true">—</span>')+'</div>';
-  }).join('');
-  $('main-denoms').innerHTML=rows(M.BASIC_DENOMINATIONS);
-  $('extra-chips').innerHTML=rows(M.EXTRA_DENOMINATIONS);
+  const buttons=denoms=>denoms.map(d=>'<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+config.denoms.includes(d)+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(config.denoms.includes(d)?'✓':'—')+'</span></button>').join('');
+  $('main-denoms').innerHTML=buttons(M.BASIC_DENOMINATIONS);
+  $('extra-chips').innerHTML=buttons(M.EXTRA_DENOMINATIONS);
   const selected=M.EXTRA_DENOMINATIONS.filter(d=>config.denoms.includes(d)).length;
   $('extra-summary').textContent=selected?'Выбрано: '+selected:'';
 }
 function renderStock(){
+  $('inventory-fields').innerHTML=config.denoms.map(d=>'<div class="stock-field" data-stock-field="'+d+'"><label for="stock-'+d+'">'+chipHTML(d)+'</label><input id="stock-'+d+'" aria-label="Запас фишек '+d+'" data-stock="'+d+'" type="text" maxlength="5" inputmode="numeric" placeholder="—" autocomplete="off"><span class="stock-unit">шт.</span></div>').join('');
   for(const d of config.denoms)$('stock-'+d).value=config.stock[d]??'';
   syncStock();
 }
@@ -2762,10 +2740,13 @@ function renderResults(){
  $('final-balance').hidden=!finished;
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
  if(finished){
-   const ranked=[...r.people].sort((a,b)=>b.net-a.net||a.id-b.id);
+   const exits=new Map();
+   ledger.entries.forEach((e,i)=>{if(e.kind==='exit')exits.set(e.player,i)});
+   const ranked=[...r.people].sort((a,b)=>Number(!!a.exit)-Number(!!b.exit)||
+     (a.exit&&b.exit?(exits.get(b.id)??-1)-(exits.get(a.id)??-1):b.net-a.net)||a.id-b.id);
    const due=new Set(r.mode==='bank'?r.transfers.map(t=>t.to):[]);
    const payoutState=p=>p.exit?.paid?'paid':due.has(p.id)?'due':'';
-   const payoutMark=p=>payoutState(p)==='paid'?'<small class="payout-paid">Выплачено</small>':payoutState(p)==='due'?'<small class="payout-due">К выплате</small>':'';
+   const payoutMark=p=>payoutState(p)==='paid'?'<small class="payout-paid">Выплачено</small>':'';
    $('scores').innerHTML='<table class="final-table"><thead><tr><th scope="col">Игрок</th><th scope="col">Внесено</th><th scope="col">Выплата</th><th scope="col">Результат</th></tr></thead><tbody>'+
      ranked.map(p=>'<tr><th scope="row"><button type="button" class="final-person" data-op="profile" data-seat="'+p.id+'">'+titleOf(p)+'</button>'+
        (p.exit?'<small>'+(p.exit.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+payoutMark(p)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
@@ -2897,8 +2878,10 @@ function renderLedger(){
     const toggle=chips?'<button class="op-toggle" type="button" aria-label="Состав фишек · '+name+'" aria-expanded="false" aria-controls="op-chips-'+index+'" data-chips="'+index+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>':'<span></span>';
     return '<div class="op-row '+(e.kind==='exit'?'out':'in')+'" data-operation="'+index+'"><span class="op-title">'+profile+'<span class="op-type">'+type+'</span></span><b class="op-amount '+(net===null?'':net<0?'negative':net>0?'positive':'')+'">'+amount+'</b>'+toggle+
       '<button class="icon-button op-cancel" type="button" data-ledger="cancel" data-index="'+index+'" aria-label="Отменить операцию · '+name+' · '+type+'" title="Отменить операцию"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'+note+chips+'</div>';
-  }).reverse();
-  el.innerHTML='<div class="rebuy-ledger">'+operations.join('')+
+  });
+  const newest=entries.map((e,i)=>({e,i})).reverse();
+  const ordered=[...newest.filter(({e})=>e.kind==='exit'),...newest.filter(({e})=>e.kind!=='exit')];
+  el.innerHTML='<div class="rebuy-ledger">'+ordered.map(({i})=>operations[i]).join('')+
     (playing?'':'<div class="game-bank"><div>Банк с докупками<br><span class="muted small">'+number(Object.entries(totals.issued).reduce((s,[d,n])=>s+d*n,0))+' суммарный номинал</span></div><strong>'+money(totals.bank)+'</strong></div>')+
     (playing?'':'<div class="ledger-actions"><button type="button" data-ledger="clear">Очистить учёт</button></div>')+'</div>';
 }

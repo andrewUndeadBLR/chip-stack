@@ -4,7 +4,7 @@ const source=fs.readFileSync(__dirname+'/app.js','utf8');
 const template=fs.readFileSync(__dirname+'/template.html','utf8');
 const segment=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
 const base={p:4,cents:2000,rate:2,rows:[{denom:5,count:200}]};
-function harness(ledger){
+function harness(ledger,gameBase=base){
  const confirmations=[];let approved=true;
  const nodes=new Map();
  const classes=new Set();
@@ -14,7 +14,7 @@ function harness(ledger){
  };
  $('game').querySelector=()=>$('live-top');
  let writes=0,newGames=0;
- const context={M,$,currentBase:base,ledger,view:'roster',playing:true,counts:{},money:c=>c/100+' ₾',signed:c=>(c>0?'+':'')+c/100+' ₾',titleOf:p=>p.displayName,optionList:()=>'',document:{body:{classList:{toggle(k,v){v?classes.add(k):classes.delete(k)}}}},deal:$('deal'),closeBuy(){},tick(){},notify(){},saveTab(){},window:{scrollTo(){}},changeGame:f=>f(),writeGame(){writes++},nextGame(){newGames++},activeStock:()=>({}),renderDistribution(){},alert(message){throw Error(message)},confirm(message){confirmations.push(message);return approved}};
+ const context={M,$,currentBase:gameBase,ledger,view:'roster',playing:true,counts:{},money:c=>c/100+' ₾',signed:c=>(c>0?'+':'')+c/100+' ₾',titleOf:p=>p.displayName,optionList:()=>'',document:{body:{classList:{toggle(k,v){v?classes.add(k):classes.delete(k)}}}},deal:$('deal'),closeBuy(){},tick(){},notify(){},saveTab(){},window:{scrollTo(){}},changeGame:f=>f(),writeGame(){writes++},nextGame(){newGames++},activeStock:()=>({}),renderDistribution(){},alert(message){throw Error(message)},confirm(message){confirmations.push(message);return approved}};
  context.renderRebuy=()=>{if(context.view==='results')context.renderResults()};
  context.redraw=context.renderRebuy;
  vm.createContext(context);
@@ -47,7 +47,8 @@ test('closing only displays active players; remaining stack is calculated and co
  assert.match($('scores').innerHTML,/Выплачено/);
  assert.match($('winner-result').innerHTML,/Игрок 3/);
  assert.match($('scores').innerHTML,/id="result-payout-2" data-payout-state="paid">10 ₾<small class="payout-paid">Выплачено/);
- assert.match($('scores').innerHTML,/id="result-payout-3" data-payout-state="due">45 ₾<small class="payout-due">К выплате/);
+ assert.match($('scores').innerHTML,/id="result-payout-3" data-payout-state="due">45 ₾<\/td>/);
+ assert.doesNotMatch($('scores').innerHTML,/К выплате/);
  assert.doesNotMatch(template,/id="payments"/);
  assert.equal(newGames(),0);
  $('reopen-result').onclick();
@@ -115,4 +116,34 @@ test('final results mark only remaining unpaid bank transfers, without duplicati
  assert.doesNotMatch($('scores').innerHTML,/data-payout-state="due"/);
  assert.match($('final-balance').textContent,/Все рассчитались/);
  assert.doesNotMatch(template,/id="payments"/);
+});
+
+test('final standings show remaining players first and eliminated players newest first, not by loss',()=>{
+ const gameBase={p:5,cents:2000,rate:2,buyins:[2000,2000,2000,2000,1000],rows:[{denom:5,count:200,issued:900}]};
+ const ledger={entries:[{kind:'rebuy',player:2,amount:2000,rows:[{denom:5,count:200}]},exit(5),exit(3),exit(4),exit(2)]};
+ const {context:c,$}=harness(ledger,gameBase);
+ c.showView('results');
+ assert.match($('winner-result').innerHTML,/Игрок 1/);
+ assert.match($('winner-result').innerHTML,/\+90 ₾/);
+ assert.deepEqual([...$('scores').innerHTML.matchAll(/class="final-person" data-op="profile" data-seat="(\d+)"/g)].map(m=>+m[1]),[1,2,4,3,5]);
+ assert.doesNotMatch($('scores').innerHTML,/К выплате/);
+});
+test('history puts departures newest first, keeping operation cancellation indexes and other operations',()=>{
+ const gameBase={...base,key:'game'};
+ const ledger={key:'game',entries:[exit(3),{kind:'rebuy',player:2,amount:2000,rows:[{denom:5,count:200}]},exit(1),{kind:'rebuy',player:4,amount:1000,rows:[{denom:5,count:100}]}]};
+ const {context:c,$}=harness(ledger,gameBase);
+ $('history').parentElement=$('roster');
+ c.ledgerEntries=()=>ledger.entries;c.seats=()=>M.accounts(gameBase,ledger).people;
+ c.updateGame=()=>{};c.number=String;
+ vm.runInContext(segment('function renderLedger(){','let buyAutoAmount'),c);
+ c.renderLedger();
+ assert.deepEqual([...$('rebuy-ledger').innerHTML.matchAll(/data-operation="(\d+)"/g)].map(m=>+m[1]),[2,0,3,1]);
+ assert.deepEqual([...$('rebuy-ledger').innerHTML.matchAll(/data-index="(\d+)"/g)].map(m=>+m[1]),[2,0,3,1]);
+ assert.equal(ledger.entries[0].player,3);
+ // Simulate undo of the newest departure and verify its return to active players.
+ const corrected=M.cancelOperation(gameBase,ledger,2);
+ assert.equal(corrected.ok,true);
+ c.ledger=corrected.ledger;c.ledgerEntries=()=>c.ledger.entries;c.seats=()=>M.accounts(gameBase,c.ledger).people;
+ c.renderLedger();
+ assert.deepEqual([...$('rebuy-ledger').innerHTML.matchAll(/data-operation="(\d+)"/g)].map(m=>+m[1]),[0,2,1]);
 });

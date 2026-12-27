@@ -12,7 +12,7 @@ function exercise(){
  const input=(id,v)=>{get(id).value=v;get(id).dispatchEvent(new Event('input',{bubbles:true}))};
  const mode=v=>document.querySelector('[data-view="'+v+'"]').click();
  try{
-   check(document.querySelector('.inventory #main-denoms')&&document.querySelector('[data-stock-field="5"] #stock-5')&&!document.querySelector('fieldset.denoms'),'Единый набор фишек');
+   check(document.querySelector('fieldset.denoms #main-denoms')&&document.querySelector('.inventory [data-stock-field="5"] #stock-5')&&!document.querySelector('.inventory #main-denoms'),'Отдельный выбор номиналов и запасов');
    document.querySelector('#extra-denoms summary').click();
    document.querySelector('[data-denom="500"]').click();input('stock-500','120');
    document.querySelector('[data-denom="500"]').click();check(!get('stock-500'),'Отключённый номинал не участвует');

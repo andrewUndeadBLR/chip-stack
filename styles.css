@@ -464,22 +464,4 @@ html:has(.sheet[open]){overflow:hidden}
 
 @media(max-width:390px){.final-table th,.final-table td{font-size:12px;padding-inline:2px}.final-table thead th{font-size:11px}.final-table th:first-child{width:31%}}
 
-/* Combined denomination and inventory selection: one row per chip. */
-.inventory{margin-top:20px}
-.inventory-head{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin:4px 2px 8px}
-#denoms .inventory-grid{display:grid;grid-template-columns:1fr;gap:6px;margin-top:0}
-#denoms .stock-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,112px);align-items:center;gap:10px;padding:4px 8px;background:var(--panel);border-radius:12px;min-height:52px}
-#denoms .chip-select{display:flex;flex-direction:row;justify-content:space-between;gap:8px;min-height:44px;width:100%;padding:3px 8px 3px 2px;border:0;background:transparent}
-#denoms .chip-select .chip{width:37px;height:37px;font-size:12px}
-#denoms .chip-select .chip-four{font-size:9px}
-#denoms .chip-select .chip-five{font-size:8px}
-#denoms .checkmark{width:22px;height:22px;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;font-size:15px;color:var(--bg);background:transparent}
-#denoms .chip-select[aria-pressed=true] .checkmark{background:var(--accent);border-color:var(--accent)}
-#denoms .stock-field input{min-height:42px;border-radius:8px;padding:6px 10px;text-align:center}
-#denoms .stock-disabled{color:var(--muted);text-align:center}
-#denoms .stock-field.unselected{opacity:1}
-#denoms .stock-field.invalid{border-color:var(--err)}
-#denoms .extra-denoms{padding:10px 8px 8px}
-#denoms .extra-denoms[open] summary{margin-bottom:8px}
-.final-table small.payout-due{color:var(--accent)}
 .final-table small.payout-paid{color:var(--green)}

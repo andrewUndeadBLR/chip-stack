@@ -74,18 +74,14 @@ function renderStackValue(nominal,preserve=false){
 }
 function setInputs(){if(!playing&&selectedBuyin===null&&config.targetCents)selectedBuyin=config.targetCents;$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock();$('extra-denoms').open=config.denoms.some(d=>M.EXTRA_DENOMINATIONS.includes(d))}
 function renderChips(){
-  const rows=denoms=>denoms.map(d=>{
-    const selected=config.denoms.includes(d);
-    return '<div class="stock-field'+(selected?'':' unselected')+'" data-stock-field="'+d+'">'+
-      '<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+selected+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(selected?'✓':'')+'</span></button>'+
-      (selected?'<input id="stock-'+d+'" aria-label="Запас фишек '+d+'" data-stock="'+d+'" type="text" maxlength="5" inputmode="numeric" placeholder="—" autocomplete="off">':'<span class="stock-disabled" aria-hidden="true">—</span>')+'</div>';
-  }).join('');
-  $('main-denoms').innerHTML=rows(M.BASIC_DENOMINATIONS);
-  $('extra-chips').innerHTML=rows(M.EXTRA_DENOMINATIONS);
+  const buttons=denoms=>denoms.map(d=>'<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+config.denoms.includes(d)+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(config.denoms.includes(d)?'✓':'—')+'</span></button>').join('');
+  $('main-denoms').innerHTML=buttons(M.BASIC_DENOMINATIONS);
+  $('extra-chips').innerHTML=buttons(M.EXTRA_DENOMINATIONS);
   const selected=M.EXTRA_DENOMINATIONS.filter(d=>config.denoms.includes(d)).length;
   $('extra-summary').textContent=selected?'Выбрано: '+selected:'';
 }
 function renderStock(){
+  $('inventory-fields').innerHTML=config.denoms.map(d=>'<div class="stock-field" data-stock-field="'+d+'"><label for="stock-'+d+'">'+chipHTML(d)+'</label><input id="stock-'+d+'" aria-label="Запас фишек '+d+'" data-stock="'+d+'" type="text" maxlength="5" inputmode="numeric" placeholder="—" autocomplete="off"><span class="stock-unit">шт.</span></div>').join('');
   for(const d of config.denoms)$('stock-'+d).value=config.stock[d]??'';
   syncStock();
 }
@@ -555,10 +551,13 @@ function renderResults(){
  $('final-balance').hidden=!finished;
  $('unassigned').innerHTML=r.unassigned.map(u=>'<div>Уточни докупку из прошлой версии · '+money(u.amount)+'<select class="session-field" aria-label="Получатель докупки"><option value="">Выбери игрока</option>'+optionList(r.people.slice(0,u.last))+'</select><button data-assign="'+u.index+'">Привязать докупку</button></div>').join('');
  if(finished){
-   const ranked=[...r.people].sort((a,b)=>b.net-a.net||a.id-b.id);
+   const exits=new Map();
+   ledger.entries.forEach((e,i)=>{if(e.kind==='exit')exits.set(e.player,i)});
+   const ranked=[...r.people].sort((a,b)=>Number(!!a.exit)-Number(!!b.exit)||
+     (a.exit&&b.exit?(exits.get(b.id)??-1)-(exits.get(a.id)??-1):b.net-a.net)||a.id-b.id);
    const due=new Set(r.mode==='bank'?r.transfers.map(t=>t.to):[]);
    const payoutState=p=>p.exit?.paid?'paid':due.has(p.id)?'due':'';
-   const payoutMark=p=>payoutState(p)==='paid'?'<small class="payout-paid">Выплачено</small>':payoutState(p)==='due'?'<small class="payout-due">К выплате</small>':'';
+   const payoutMark=p=>payoutState(p)==='paid'?'<small class="payout-paid">Выплачено</small>':'';
    $('scores').innerHTML='<table class="final-table"><thead><tr><th scope="col">Игрок</th><th scope="col">Внесено</th><th scope="col">Выплата</th><th scope="col">Результат</th></tr></thead><tbody>'+
      ranked.map(p=>'<tr><th scope="row"><button type="button" class="final-person" data-op="profile" data-seat="'+p.id+'">'+titleOf(p)+'</button>'+
        (p.exit?'<small>'+(p.exit.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+payoutMark(p)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
@@ -690,8 +689,10 @@ function renderLedger(){
     const toggle=chips?'<button class="op-toggle" type="button" aria-label="Состав фишек · '+name+'" aria-expanded="false" aria-controls="op-chips-'+index+'" data-chips="'+index+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>':'<span></span>';
     return '<div class="op-row '+(e.kind==='exit'?'out':'in')+'" data-operation="'+index+'"><span class="op-title">'+profile+'<span class="op-type">'+type+'</span></span><b class="op-amount '+(net===null?'':net<0?'negative':net>0?'positive':'')+'">'+amount+'</b>'+toggle+
       '<button class="icon-button op-cancel" type="button" data-ledger="cancel" data-index="'+index+'" aria-label="Отменить операцию · '+name+' · '+type+'" title="Отменить операцию"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'+note+chips+'</div>';
-  }).reverse();
-  el.innerHTML='<div class="rebuy-ledger">'+operations.join('')+
+  });
+  const newest=entries.map((e,i)=>({e,i})).reverse();
+  const ordered=[...newest.filter(({e})=>e.kind==='exit'),...newest.filter(({e})=>e.kind!=='exit')];
+  el.innerHTML='<div class="rebuy-ledger">'+ordered.map(({i})=>operations[i]).join('')+
     (playing?'':'<div class="game-bank"><div>Банк с докупками<br><span class="muted small">'+number(Object.entries(totals.issued).reduce((s,[d,n])=>s+d*n,0))+' суммарный номинал</span></div><strong>'+money(totals.bank)+'</strong></div>')+
     (playing?'':'<div class="ledger-actions"><button type="button" data-ledger="clear">Очистить учёт</button></div>')+'</div>';
 }

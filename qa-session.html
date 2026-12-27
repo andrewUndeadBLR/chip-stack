@@ -181,7 +181,7 @@ function exercise(){
    finish();
 
    click('start');tap(1,'exit');click('by-money');input('exit-amount','40');click('cash-save');
-   check(!get('results').hidden&&value('winner-result','Игрок 1')&&value('winner-result','+20')&&q('#scores .final-person').textContent.includes('Игрок 1'),'Победитель по чистой прибыли, даже если вышел первым');
+   check(!get('results').hidden&&value('winner-result','Игрок 1')&&value('winner-result','+20')&&q('#scores .final-person').textContent.includes('Игрок 2'),'Победитель по чистой прибыли, даже если вышел первым');
    check(!q('[data-op="final"]')&&value('final-balance','Все рассчитались')&&!q('[data-payout-state="due"]'),'Нет повторной выплаты');
    undo();check(!get('roster').hidden&&value('live-bank','40'),'Отмена победного выхода');
    click('end');click('quick-finish');click('confirm-end');

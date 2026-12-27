@@ -10,15 +10,13 @@ function harness(){
    if(id.startsWith('stock-'))return fields.get(+id.slice(6))||null;
    if(!nodes.has(id))nodes.set(id,make());return nodes.get(id);
  }
- for(const [id,ds] of [['main-denoms',M.BASIC_DENOMINATIONS],['extra-chips',M.EXTRA_DENOMINATIONS]]){
-   let html='';Object.defineProperty($(id),'innerHTML',{get:()=>html,set(v){
-     html=v;
-     for(const d of ds){
-       const box=make();box.classList.toggle=(k,v)=>v?box.classes.add(k):box.classes.delete(k);boxes.set(d,box);
-       if(v.includes('id="stock-'+d+'"')){const input=make();input.dataset={stock:String(d)};fields.set(d,input)}else fields.delete(d);
-     }
-   }});
- }
+ let html='';Object.defineProperty($('inventory-fields'),'innerHTML',{get:()=>html,set(v){
+   html=v;boxes.clear();fields.clear();
+   for(const d of M.DENOMINATIONS){
+     if(v.includes('id="stock-'+d+'"')){const box=make();box.classList.toggle=(k,v)=>v?box.classes.add(k):box.classes.delete(k);boxes.set(d,box);
+       const input=make();input.dataset={stock:String(d)};fields.set(d,input)}
+   }
+ }});
  $('inventory-fields').querySelector=s=>boxes.get(+s.match(/"(\d+)"/)[1]);
  $('denoms').querySelector=s=>({focus(){focused=+s.match(/"(\d+)"/)[1]}});
  let recalcs=0,focused=null;
@@ -27,11 +25,13 @@ function harness(){
  return {config,$,boxes,recalcs:()=>recalcs,focused:()=>focused,toggle(d){$('denoms').listeners.click({target:{closest:()=>({dataset:{denom:String(d)}})}})},
  input(d,v){const field=$('stock-'+d);field.value=v;$('inventory-fields').listeners.input({target:{closest:()=>field}})}};
 }
-test('each denomination has one selection row and its own stock input only when active',()=>{
+test('denomination buttons and selected stock inputs are in separate blocks',()=>{
  const h=harness();
- assert.match(template,/<details class="inventory" open>[\s\S]*id="main-denoms"[\s\S]*id="extra-chips"/);
- assert.doesNotMatch(template,/Номиналы фишек<\/legend>/);
- assert.match(h.$('main-denoms').innerHTML,/data-stock-field="5"><button[^>]*data-denom="5"[^>]*aria-pressed="true"[\s\S]*?id="stock-5"/);
+ assert.match(template,/<fieldset class="denoms">[\s\S]*id="main-denoms"[\s\S]*id="extra-chips"[\s\S]*<\/fieldset>/);
+ assert.match(template,/<details class="inventory" open>[\s\S]*id="inventory-fields"/);
+ assert.match(h.$('main-denoms').innerHTML,/<button[^>]*data-denom="5"[^>]*aria-pressed="true"/);
+ assert.doesNotMatch(h.$('main-denoms').innerHTML,/data-stock=/);
+ assert.match(h.$('inventory-fields').innerHTML,/id="stock-5"/);
  assert.equal((h.$('main-denoms').innerHTML.match(/data-denom=/g)||[]).length,7);
  assert.equal((h.$('extra-chips').innerHTML.match(/data-denom=/g)||[]).length,5);
  assert.equal(h.$('stock-5').value,'45');assert.equal(h.$('stock-50'),null);
