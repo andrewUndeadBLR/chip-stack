@@ -463,5 +463,3 @@ html:has(.sheet[open]){overflow:hidden}
 #results .champion{margin-bottom:16px}
 
 @media(max-width:390px){.final-table th,.final-table td{font-size:12px;padding-inline:2px}.final-table thead th{font-size:11px}.final-table th:first-child{width:31%}}
-
-.final-table small.payout-paid{color:var(--green)}

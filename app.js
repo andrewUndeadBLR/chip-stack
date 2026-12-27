@@ -557,10 +557,9 @@ function renderResults(){
      (a.exit&&b.exit?(exits.get(b.id)??-1)-(exits.get(a.id)??-1):b.net-a.net)||a.id-b.id);
    const due=new Set(r.mode==='bank'?r.transfers.map(t=>t.to):[]);
    const payoutState=p=>p.exit?.paid?'paid':due.has(p.id)?'due':'';
-   const payoutMark=p=>payoutState(p)==='paid'?'<small class="payout-paid">Выплачено</small>':'';
    $('scores').innerHTML='<table class="final-table"><thead><tr><th scope="col">Игрок</th><th scope="col">Внесено</th><th scope="col">Выплата</th><th scope="col">Результат</th></tr></thead><tbody>'+
      ranked.map(p=>'<tr><th scope="row"><button type="button" class="final-person" data-op="profile" data-seat="'+p.id+'">'+titleOf(p)+'</button>'+
-       (p.exit?'<small>'+(p.exit.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+payoutMark(p)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
+       (p.exit?'<small>'+(p.exit.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
  }else{
    $('scores').innerHTML=r.people.filter(p=>!p.exit).map(p=>{
      const amount=p.value==null?'':String(p.value/100).replace('.',',');
