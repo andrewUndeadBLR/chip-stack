@@ -181,9 +181,15 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 #scan-warning:empty{display:none}
 .scan-row.suspect input{border-color:var(--accent);color:var(--accent)}
 #kits-open{margin-top:14px}
-#kits{width:420px;padding:18px}
+#kits,#kit-editor{width:420px;padding:18px}
+#kit-save-open{display:block;margin:6px auto -5px;min-height:44px;padding:8px 16px;font-weight:500}
+#kit-editor-note:empty,#kit-note:empty,#kit-saved:empty{display:none}
+.inventory[open]>#kit-saved{margin:0;text-align:center;color:var(--green);font-size:13px}
+#kit-editor-note{color:var(--accent)}
+#kit-editor .primary-action{margin-top:8px}
 #kits label{font-size:14px;font-weight:650}
-.kit-actions{display:flex;align-items:center;gap:10px;margin-top:8px}
+.kit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}
+.kit-actions .quiet{min-height:44px;padding:8px 0}
 .kit-actions input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:16px}
 .kit-actions .scan-action{width:auto;margin:0;padding:10px 13px;min-height:44px;font-size:14px}
 .kit-item{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
@@ -201,9 +207,9 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .result-table.split td{font-size:13px}
 .result-table.split th{vertical-align:bottom;font-size:11px}
 @media(max-width:380px){#kits .section-head{flex-wrap:wrap}.kit-actions{flex-wrap:wrap}.kit-actions input{flex-basis:100%}.result-table.split td{font-size:12px}}
-.kit-tools{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}
-.kit-tools .scan-action{gap:6px;font-size:14px;padding:6px}
-@media(max-width:420px){.kit-tools{grid-template-columns:1fr;gap:0}.kit-tools #scan-open{margin-top:0}}
+.kit-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kit-tools .scan-action{gap:6px;font-size:14px;padding:6px;min-width:0;margin:14px 0 10px;line-height:1.25}
+
 .field-label{display:block;font-size:14px;font-weight:650;margin:14px 0 6px}
 .session-field,.seat-dialog .session-field{display:block;width:100%;min-width:0;min-height:46px;margin:7px 0;padding:9px 12px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:16px}
 .session-field:focus{outline:2px solid var(--accent)}

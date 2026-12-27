@@ -52,14 +52,17 @@ function exercise(){
 
    for(const v of [20,25])document.querySelector('[data-denom="'+v+'"]').click();
    input('stock-5',10);input('stock-10',2);
-   click('kits-open');input('kit-name','Дом');get('kit-save').requestSubmit();
-   input('kit-name','Клуб');get('kit-save').requestSubmit();
-   check(get('kit-list').children.length===2,'Сохранение');
+   click('kit-save-open');check(get('kit-editor').open&&!get('kits').open,'Отдельное окно сохранения');input('kit-name','Дом');get('kit-save').requestSubmit();
+   check(!get('kit-editor').open&&get('kit-saved').textContent.includes('сохранён'),'Подтверждение сохранения');
+   click('kit-save-open');input('kit-name','Клуб');get('kit-save').requestSubmit();
+   click('kits-open');check(get('kit-list').children.length===2&&!get('kit-editor').open,'Список только для загрузки');
+   document.querySelector('.kit-item button:nth-child(2)').click();input('kit-name','Домашний');get('kit-save').requestSubmit();
+   check(get('kits').open&&!get('kit-editor').open&&get('kit-list').textContent.includes('Домашний'),'Переименование');
    click('kits-close');input('players',3);input('buyin','0,20');input('stock-10',0);
    check(!get('start').disabled&&!document.querySelector('.split'),'Нулевой запас одного номинала не блокирует доступную раздачу');
    click('kits-open');document.querySelector('.kit-item button').click();
    check(get('stock-10').value==='2'&&get('players').value==='3'&&get('buyin').value==='0,20','Загрузка');
-   check(document.querySelector('.split')&&get('blinds').textContent.includes('5 / 10'),'Две группы');
+   input('nominal-stack','20');check(document.querySelector('.split')&&get('blinds').textContent.includes('5 / 10'),'Две группы при фиксированном стеке');
    const left=()=>Array.from(document.querySelectorAll('.split tbody .stock-remaining'),e=>e.textContent).join();
    check(left()==='2,0','Остатки');
    check(document.documentElement.scrollWidth<=innerWidth,'Ширина');

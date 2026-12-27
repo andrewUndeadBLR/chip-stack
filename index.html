@@ -195,9 +195,15 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 #scan-warning:empty{display:none}
 .scan-row.suspect input{border-color:var(--accent);color:var(--accent)}
 #kits-open{margin-top:14px}
-#kits{width:420px;padding:18px}
+#kits,#kit-editor{width:420px;padding:18px}
+#kit-save-open{display:block;margin:6px auto -5px;min-height:44px;padding:8px 16px;font-weight:500}
+#kit-editor-note:empty,#kit-note:empty,#kit-saved:empty{display:none}
+.inventory[open]>#kit-saved{margin:0;text-align:center;color:var(--green);font-size:13px}
+#kit-editor-note{color:var(--accent)}
+#kit-editor .primary-action{margin-top:8px}
 #kits label{font-size:14px;font-weight:650}
-.kit-actions{display:flex;align-items:center;gap:10px;margin-top:8px}
+.kit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px}
+.kit-actions .quiet{min-height:44px;padding:8px 0}
 .kit-actions input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:16px}
 .kit-actions .scan-action{width:auto;margin:0;padding:10px 13px;min-height:44px;font-size:14px}
 .kit-item{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
@@ -215,9 +221,9 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 .result-table.split td{font-size:13px}
 .result-table.split th{vertical-align:bottom;font-size:11px}
 @media(max-width:380px){#kits .section-head{flex-wrap:wrap}.kit-actions{flex-wrap:wrap}.kit-actions input{flex-basis:100%}.result-table.split td{font-size:12px}}
-.kit-tools{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}
-.kit-tools .scan-action{gap:6px;font-size:14px;padding:6px}
-@media(max-width:420px){.kit-tools{grid-template-columns:1fr;gap:0}.kit-tools #scan-open{margin-top:0}}
+.kit-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kit-tools .scan-action{gap:6px;font-size:14px;padding:6px;min-width:0;margin:14px 0 10px;line-height:1.25}
+
 .field-label{display:block;font-size:14px;font-weight:650;margin:14px 0 6px}
 .session-field,.seat-dialog .session-field{display:block;width:100%;min-width:0;min-height:46px;margin:7px 0;padding:9px 12px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);font-size:16px}
 .session-field:focus{outline:2px solid var(--accent)}
@@ -571,10 +577,12 @@ html:has(.sheet[open]){overflow:hidden}
   </fieldset>
   <details class="inventory" open>
     <summary><span>Мой набор фишек</span></summary>
-    <div class="kit-tools"><button class="scan-action" id="kits-open">Мои наборы</button>
-    <button type="button" id="scan-open" class="scan-action"><span class="camera-icon" aria-hidden="true"></span>Посчитать по фото</button></div>
+    <div class="kit-tools"><button type="button" class="scan-action" id="kits-open">Загрузить набор</button>
+    <button type="button" id="scan-open" class="scan-action"><span class="camera-icon" aria-hidden="true"></span>По фото</button></div>
     <p class="muted small">Пусто — запас неизвестен, 0 — фишек нет.</p>
     <div id="inventory-fields" class="inventory-grid"></div>
+    <button id="kit-save-open" class="quiet" type="button">Сохранить набор</button>
+    <p id="kit-saved" role="status"></p>
   </details>
 </section>
 <section class="panel result" aria-labelledby="result-title" aria-live="polite">
@@ -607,13 +615,17 @@ html:has(.sheet[open]){overflow:hidden}
 <div id="legacy-history"></div>
 <dialog id="kits" aria-labelledby="kits-title">
   <div class="section-head"><h2 id="kits-title">Мои наборы</h2><button class="icon-button close-icon" id="kits-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <p>Сохраняются выбранные номиналы и их запасы в этом браузере. Загрузка заменит текущий набор. Взнос и число игроков сохранятся.</p>
-  <form id="kit-save">
-    <label for="kit-name">Название текущего набора</label>
-    <div class="kit-actions"><input id="kit-name" placeholder="Например, домашний" maxlength="40" required><button class="scan-action">Сохранить</button></div>
-  </form>
   <p id="kit-note" role="status"></p>
   <div id="kit-list"></div>
+</dialog>
+<dialog id="kit-editor" aria-labelledby="kit-editor-title">
+  <div class="section-head"><h2 id="kit-editor-title">Сохранить набор</h2><button class="icon-button close-icon" id="kit-editor-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <form id="kit-save">
+    <label for="kit-name">Название набора</label>
+    <input class="session-field" id="kit-name" placeholder="Например, домашний" maxlength="40" required autocomplete="off" autofocus>
+    <p id="kit-editor-note" role="status"></p>
+    <button class="primary-action" type="submit">Сохранить</button>
+  </form>
 </dialog>
 <dialog id="finish" aria-labelledby="finish-title" aria-describedby="finish-warning">
   <div class="section-head"><h2 id="finish-title">Завершить игру?</h2><button id="finish-close" class="icon-button close-icon" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -623,7 +635,7 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.9.5</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.9.6</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -2563,51 +2575,75 @@ $('denoms').addEventListener('click',e=>{
 });
 // Saved sets are snapshots, independent of the active game's stock.
 (()=>{
- const key='chip-stack-kits-v1',dialog=$('kits'),name=$('kit-name'),note=$('kit-note');
+ const key='chip-stack-kits-v1',dialog=$('kits'),editor=$('kit-editor'),name=$('kit-name'),note=$('kit-note'),editorNote=$('kit-editor-note');
+ let renaming=null,savedTimer;
  const read=()=>JSON.parse(localStorage.getItem(key)||'[]').filter(k=>
    typeof k?.name==='string'&&Array.isArray(k.denoms)&&k.denoms.length&&k.stock&&
    k.denoms.every(d=>M.DENOMINATIONS.includes(d)&&!Number.isNaN(M.parseStock(k.stock[d]))));
- const unavailable=()=>note.textContent='Не удалось открыть или сохранить наборы. Проверь хранилище браузера.';
+ const write=kits=>localStorage.setItem(key,JSON.stringify(kits));
+ const unavailable=target=>target.textContent='Не удалось открыть или сохранить наборы. Проверь хранилище браузера.';
+ const sameName=(a,b)=>a.toLowerCase()===b.toLowerCase();
+ function edit(kit=null){
+   if(playing)return;
+   renaming=kit?.name??null;
+   $('kit-saved').textContent='';clearTimeout(savedTimer);
+   $('kit-editor-title').textContent=kit?'Переименовать набор':'Сохранить набор';
+   name.value=kit?.name??'';editorNote.textContent='';editor.showModal();
+ }
  function draw(){
    const list=$('kit-list');list.replaceChildren();
    try{
      for(const kit of read()){
        const item=document.createElement('div'),title=document.createElement('strong'),info=document.createElement('p');
-       const load=document.createElement('button'),del=document.createElement('button'),actions=document.createElement('div');
+       const load=document.createElement('button'),rename=document.createElement('button'),del=document.createElement('button'),actions=document.createElement('div');
        item.className='kit-item';title.textContent=kit.name;
        info.textContent=kit.denoms.map(d=>number(d)+' × '+(M.parseStock(kit.stock[d])??'—')).join(' · ');
-       actions.className='kit-actions';load.className='scan-action';del.className='quiet';
-       load.textContent='Загрузить';del.textContent='Удалить';
+       actions.className='kit-actions';load.className='scan-action';rename.className=del.className='quiet';
+       load.textContent='Загрузить';rename.textContent='Переименовать';del.textContent='Удалить';
        load.onclick=()=>{
          if(playing)return;
          config.denoms=[...kit.denoms];config.stock={...kit.stock};
          setInputs();calc();dialog.close();
        };
+       rename.onclick=()=>edit(kit);
        del.onclick=()=>{
          if(!confirm('Удалить набор «'+kit.name+'»? Текущие запасы останутся.'))return;
          try{
-           localStorage.setItem(key,JSON.stringify(read().filter(k=>k.name!==kit.name)));
+           write(read().filter(k=>k.name!==kit.name));
            note.textContent='Набор удалён.';draw();
-         }catch{unavailable()}
+         }catch{unavailable(note)}
        };
-       actions.append(load,del);item.append(title,info,actions);list.append(item);
+       actions.append(load,rename,del);item.append(title,info,actions);list.append(item);
      }
      if(!list.children.length)list.textContent='Сохранённых наборов пока нет.';
-   }catch{unavailable()}
+   }catch{unavailable(note)}
  }
- $('kits-open').onclick=()=>{name.value='';note.textContent='';draw();dialog.showModal()};
+ $('kits-open').onclick=()=>{if(playing)return;note.textContent='';draw();dialog.showModal()};
  $('kits-close').onclick=()=>dialog.close();
+ $('kit-save-open').onclick=()=>edit();
+ $('kit-editor-close').onclick=()=>editor.close();
  $('kit-save').onsubmit=e=>{
    e.preventDefault();
+   if(playing)return;
    const label=name.value.trim();
-   if(!label){note.textContent='Введи название набора.';return}
-   if(!config.denoms.length||!M.stockLimits(activeStock(),1)){note.textContent='Выбери номиналы и проверь запасы.';return}
+   if(!label||label.length>40){editorNote.textContent='Введи название набора.';return}
    try{
-     const kits=read(),index=kits.findIndex(k=>k.name.toLowerCase()===label.toLowerCase());
+     const kits=read();
+     if(renaming!==null){
+       const index=kits.findIndex(k=>k.name===renaming);
+       if(index<0){editorNote.textContent='Набор больше не найден.';return}
+       if(kits.some((k,i)=>i!==index&&sameName(k.name,label))){editorNote.textContent='Набор с таким названием уже существует.';return}
+       kits[index]={...kits[index],name:label};
+       write(kits);editor.close();note.textContent='Набор переименован.';draw();
+       return;
+     }
+     if(!config.denoms.length||!M.stockLimits(activeStock(),1)){editorNote.textContent='Выбери номиналы и проверь запасы.';return}
+     const index=kits.findIndex(k=>sameName(k.name,label));
      if(index>=0&&!confirm('Обновить запасы и номиналы набора «'+kits[index].name+'»?'))return;
-     kits[index<0?kits.length:index]={name:label,denoms:config.denoms,stock:activeStock()};
-     localStorage.setItem(key,JSON.stringify(kits));name.value='';note.textContent='Набор сохранён.';draw();
-   }catch{unavailable()}
+     kits[index<0?kits.length:index]={name:label,denoms:[...config.denoms],stock:activeStock()};
+     write(kits);editor.close();$('kit-saved').textContent='Набор сохранён.';
+     savedTimer=setTimeout(()=>{$('kit-saved').textContent=''},4000);
+   }catch{unavailable(editorNote)}
  };
 })();
 function status(ok,msg){$('status').textContent=ok?'':msg;$('status').classList.toggle('bad',!ok)}

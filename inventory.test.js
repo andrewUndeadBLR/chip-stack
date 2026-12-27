@@ -71,3 +71,47 @@ test('starting blinds are read-only recommendations, and saved manual settings a
  assert.doesNotMatch(app,/currentBase\.blindUnavailable/);
  assert.match(app,/config=saved\.config;[^\n]*delete config\.blinds/);
 });
+
+function kitHarness(initial=[]){
+ const nodes=new Map(),memory=new Map([['chip-stack-kits-v1',JSON.stringify(initial)]]),prompts=[];
+ const make=()=>({value:'',textContent:'',children:[],open:false,
+  append(...items){this.children.push(...items)},replaceChildren(){this.children=[];this.textContent=''},
+  showModal(){this.open=true},close(){this.open=false}});
+ const $=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
+ const config={denoms:[5,10],stock:{5:'80',10:'0',500:'99'},players:'6',buyin:'20',target:'1000',names:{1:'Андрей'}};
+ let approved=true,recalcs=0;
+ const ctx={M,$,config,playing:false,activeStock:()=>Object.fromEntries(config.denoms.map(d=>[d,config.stock[d]])),
+  document:{createElement:make},number:String,localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)},
+  confirm(msg){prompts.push(msg);return approved},setInputs(){},calc(){recalcs++},setTimeout(){return 1},clearTimeout(){}};
+ vm.createContext(ctx);vm.runInContext(app.slice(app.indexOf('// Saved sets are snapshots'),app.indexOf('function status(')),ctx);
+ return {$,config,prompts,ctx,recalcs:()=>recalcs,allow:v=>approved=v,stored:()=>JSON.parse(memory.get('chip-stack-kits-v1')),
+  click(id){$(id).onclick()},submit(label){$('kit-name').value=label;$('kit-save').onsubmit({preventDefault(){}})},actions(i){return $('kit-list').children[i].children[2].children}};
+}
+test('save is a separate text action and load restores snapshots without altering game settings',()=>{
+ const h=kitHarness([{name:'Старый',denoms:[25,50],stock:{25:'',50:'80'}}]);
+ assert.match(template,/id="inventory-fields"[^>]*><\/div>\s*<button id="kit-save-open" class="quiet"/);
+ assert.match(template,/id="kits-open">Загрузить набор/);
+ assert.doesNotMatch(template.match(/<dialog id="kits"[\s\S]*?<\/dialog>/)[0],/kit-save/);
+ h.click('kit-save-open');assert.equal(h.$('kit-editor').open,true);assert.equal(h.$('kits').open,false);
+ h.submit(' Дом ');assert.equal(h.$('kit-editor').open,false);
+ assert.equal(h.$('kit-saved').textContent,'Набор сохранён.');
+ assert.deepEqual(h.stored()[1],{name:'Дом',denoms:[5,10],stock:{5:'80',10:'0'}});
+ h.click('kits-open');assert.equal(h.$('kit-list').children.length,2);
+ h.actions(0)[0].onclick();assert.deepEqual([...h.config.denoms],[25,50]);
+ assert.deepEqual({...h.config.stock},{25:'',50:'80'});assert.equal(h.config.players,'6');assert.equal(h.config.buyin,'20');assert.equal(h.config.target,'1000');assert.equal(h.config.names[1],'Андрей');assert.equal(h.recalcs(),1);
+});
+test('duplicate save requires confirmation; rename changes only the name and refuses collisions; delete preserves current stock',()=>{
+ const h=kitHarness([{name:'Дом',denoms:[25],stock:{25:'40'}},{name:'Клуб',denoms:[100],stock:{100:'50'}}]);
+ h.click('kit-save-open');h.allow(false);h.submit('дом');assert.equal(h.$('kit-editor').open,true);assert.equal(h.stored()[0].stock[25],'40');
+ h.allow(true);h.submit('дом');assert.equal(h.$('kit-editor').open,false);assert.equal(h.stored().length,2);assert.equal(h.stored()[0].stock[5],'80');
+ h.click('kits-open');h.actions(1)[1].onclick();h.submit('ДОМ');assert.equal(h.$('kit-editor').open,true);assert.match(h.$('kit-editor-note').textContent,/уже существует/);
+ h.submit('Друзья');assert.equal(h.$('kits').open,true);assert.equal(h.$('kit-editor').open,false);assert.deepEqual(h.stored()[1],{name:'Друзья',denoms:[100],stock:{100:'50'}});
+ h.allow(false);h.actions(1)[2].onclick();assert.equal(h.stored().length,2);
+ h.allow(true);h.actions(1)[2].onclick();assert.equal(h.stored().length,1);assert.equal(h.config.stock[5],'80');
+});
+test('invalid stock and blank names cannot be saved; cancelling leaves storage unchanged',()=>{
+ const h=kitHarness();h.click('kit-save-open');h.submit('  ');assert.match(h.$('kit-editor-note').textContent,/название/);
+ h.config.stock[5]='-1';h.submit('Дом');assert.match(h.$('kit-editor-note').textContent,/запасы/);
+ h.click('kit-editor-close');assert.equal(h.$('kit-editor').open,false);assert.equal(h.stored().length,0);
+ h.click('kits-open');assert.match(h.$('kit-list').textContent,/пока нет/);
+});

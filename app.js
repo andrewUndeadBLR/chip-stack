@@ -107,51 +107,75 @@ $('denoms').addEventListener('click',e=>{
 });
 // Saved sets are snapshots, independent of the active game's stock.
 (()=>{
- const key='chip-stack-kits-v1',dialog=$('kits'),name=$('kit-name'),note=$('kit-note');
+ const key='chip-stack-kits-v1',dialog=$('kits'),editor=$('kit-editor'),name=$('kit-name'),note=$('kit-note'),editorNote=$('kit-editor-note');
+ let renaming=null,savedTimer;
  const read=()=>JSON.parse(localStorage.getItem(key)||'[]').filter(k=>
    typeof k?.name==='string'&&Array.isArray(k.denoms)&&k.denoms.length&&k.stock&&
    k.denoms.every(d=>M.DENOMINATIONS.includes(d)&&!Number.isNaN(M.parseStock(k.stock[d]))));
- const unavailable=()=>note.textContent='Не удалось открыть или сохранить наборы. Проверь хранилище браузера.';
+ const write=kits=>localStorage.setItem(key,JSON.stringify(kits));
+ const unavailable=target=>target.textContent='Не удалось открыть или сохранить наборы. Проверь хранилище браузера.';
+ const sameName=(a,b)=>a.toLowerCase()===b.toLowerCase();
+ function edit(kit=null){
+   if(playing)return;
+   renaming=kit?.name??null;
+   $('kit-saved').textContent='';clearTimeout(savedTimer);
+   $('kit-editor-title').textContent=kit?'Переименовать набор':'Сохранить набор';
+   name.value=kit?.name??'';editorNote.textContent='';editor.showModal();
+ }
  function draw(){
    const list=$('kit-list');list.replaceChildren();
    try{
      for(const kit of read()){
        const item=document.createElement('div'),title=document.createElement('strong'),info=document.createElement('p');
-       const load=document.createElement('button'),del=document.createElement('button'),actions=document.createElement('div');
+       const load=document.createElement('button'),rename=document.createElement('button'),del=document.createElement('button'),actions=document.createElement('div');
        item.className='kit-item';title.textContent=kit.name;
        info.textContent=kit.denoms.map(d=>number(d)+' × '+(M.parseStock(kit.stock[d])??'—')).join(' · ');
-       actions.className='kit-actions';load.className='scan-action';del.className='quiet';
-       load.textContent='Загрузить';del.textContent='Удалить';
+       actions.className='kit-actions';load.className='scan-action';rename.className=del.className='quiet';
+       load.textContent='Загрузить';rename.textContent='Переименовать';del.textContent='Удалить';
        load.onclick=()=>{
          if(playing)return;
          config.denoms=[...kit.denoms];config.stock={...kit.stock};
          setInputs();calc();dialog.close();
        };
+       rename.onclick=()=>edit(kit);
        del.onclick=()=>{
          if(!confirm('Удалить набор «'+kit.name+'»? Текущие запасы останутся.'))return;
          try{
-           localStorage.setItem(key,JSON.stringify(read().filter(k=>k.name!==kit.name)));
+           write(read().filter(k=>k.name!==kit.name));
            note.textContent='Набор удалён.';draw();
-         }catch{unavailable()}
+         }catch{unavailable(note)}
        };
-       actions.append(load,del);item.append(title,info,actions);list.append(item);
+       actions.append(load,rename,del);item.append(title,info,actions);list.append(item);
      }
      if(!list.children.length)list.textContent='Сохранённых наборов пока нет.';
-   }catch{unavailable()}
+   }catch{unavailable(note)}
  }
- $('kits-open').onclick=()=>{name.value='';note.textContent='';draw();dialog.showModal()};
+ $('kits-open').onclick=()=>{if(playing)return;note.textContent='';draw();dialog.showModal()};
  $('kits-close').onclick=()=>dialog.close();
+ $('kit-save-open').onclick=()=>edit();
+ $('kit-editor-close').onclick=()=>editor.close();
  $('kit-save').onsubmit=e=>{
    e.preventDefault();
+   if(playing)return;
    const label=name.value.trim();
-   if(!label){note.textContent='Введи название набора.';return}
-   if(!config.denoms.length||!M.stockLimits(activeStock(),1)){note.textContent='Выбери номиналы и проверь запасы.';return}
+   if(!label||label.length>40){editorNote.textContent='Введи название набора.';return}
    try{
-     const kits=read(),index=kits.findIndex(k=>k.name.toLowerCase()===label.toLowerCase());
+     const kits=read();
+     if(renaming!==null){
+       const index=kits.findIndex(k=>k.name===renaming);
+       if(index<0){editorNote.textContent='Набор больше не найден.';return}
+       if(kits.some((k,i)=>i!==index&&sameName(k.name,label))){editorNote.textContent='Набор с таким названием уже существует.';return}
+       kits[index]={...kits[index],name:label};
+       write(kits);editor.close();note.textContent='Набор переименован.';draw();
+       return;
+     }
+     if(!config.denoms.length||!M.stockLimits(activeStock(),1)){editorNote.textContent='Выбери номиналы и проверь запасы.';return}
+     const index=kits.findIndex(k=>sameName(k.name,label));
      if(index>=0&&!confirm('Обновить запасы и номиналы набора «'+kits[index].name+'»?'))return;
-     kits[index<0?kits.length:index]={name:label,denoms:config.denoms,stock:activeStock()};
-     localStorage.setItem(key,JSON.stringify(kits));name.value='';note.textContent='Набор сохранён.';draw();
-   }catch{unavailable()}
+     kits[index<0?kits.length:index]={name:label,denoms:[...config.denoms],stock:activeStock()};
+     write(kits);editor.close();$('kit-saved').textContent='Набор сохранён.';
+     savedTimer=setTimeout(()=>{$('kit-saved').textContent=''},4000);
+   }catch{unavailable(editorNote)}
  };
 })();
 function status(ok,msg){$('status').textContent=ok?'':msg;$('status').classList.toggle('bad',!ok)}
