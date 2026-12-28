@@ -341,8 +341,7 @@ function renderDistribution(preserveStack=false){
     $('output').innerHTML='<p class="result-note">Точные стеки с разным составом фишек. Раздай по группам:</p>'+
       variants.map((v,i)=>'<div class="deal-variant"><strong>'+v.ids.map(id=>titleOf(labels[id-1])).join(', ')+'</strong><span class="muted small">'+number(v.chips)+' шт. на человека · '+money(cents)+'</span><div class="variant-chips">'+v.rows.filter(r=>r.count).map(r=>'<span>'+chipHTML(r.denom)+' × '+number(r.count)+'</span>').join('')+'</div></div>').join('')+
       '<table class="result-table distribution-table"><thead><tr><th>Фишка</th><th>На всех</th><th>Остаток</th></tr></thead><tbody>'+
-      rows.map(r=>'<tr><td>'+chipHTML(r.denom)+'</td><td>'+number(r.issued)+'</td><td class="stock-remaining">'+(limits[r.denom]==null?'—':number(limits[r.denom]))+'</td></tr>').join('')+'</tbody></table>'+
-      (allKnown?'':'<p class="inventory-alert">Прочерк означает, что запас не указан.</p>');
+      rows.map(r=>'<tr><td>'+chipHTML(r.denom)+'</td><td>'+number(r.issued)+'</td><td class="stock-remaining">'+(limits[r.denom]==null?'—':number(limits[r.denom]))+'</td></tr>').join('')+'</tbody></table>';
     return;
   }
   if(b.groups){
@@ -354,8 +353,7 @@ function renderDistribution(preserveStack=false){
       '</tbody><tfoot><tr><td>Итого</td><td>'+number(a.chips)+'</td><td>'+number(z.chips)+'</td><td>'+number(a.chips*a.players+z.chips*z.players)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
       '<p class="result-note">В столбцах А и Б указаны фишки на одного игрока каждой группы.</p>'+
       (a.ids&&z.ids?'<p class="result-note">А: '+a.ids.map(id=>titleOf(playing?seats()[id-1]:{displayName:config.names?.[id]||'Игрок '+id})).join(', ')+' · Б: '+z.ids.map(id=>titleOf(playing?seats()[id-1]:{displayName:config.names?.[id]||'Игрок '+id})).join(', ')+'</p>':'')+
-      (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
-      (allKnown?'':'<p class="inventory-alert">Прочерк означает, что запас не указан.</p>');
+      (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'');
     return;
   }
   const displayRows=group?.rows||rows;
@@ -368,8 +366,7 @@ function renderDistribution(preserveStack=false){
     '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(totalChips)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
     (rows.length===1?'<p class="result-note">Используется один номинал.</p>':'')+
     (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
-    (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'')+
-    (allKnown?'':'<p class="inventory-alert">Прочерк означает, что запас не указан.</p>');
+    (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'');
 }
 function ledgerEntries(){
   return currentBase&&ledger.key===currentBase.key?ledger.entries:[];
