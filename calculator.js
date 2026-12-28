@@ -1107,9 +1107,49 @@
   function adaptiveOpening(denoms,buyins,standard,stock={},fixed=null,manual=null){
     const mixed=buyins.some(c=>c!==standard),p=buyins.length,d=[...new Set(denoms)].sort((a,b)=>a-b);
     const allocate=rate=>mixed?mixedStacks(d,buyins,standard,stock,rate):openingStack(d,standard,p,stock,rate);
-    const original=allocate(fixed);
-    if(!original.ok||p<2)return original;
+    let original=allocate(fixed);
     const supplies=stockLimits(stock,1);
+    // The usual rates cover common sets. If they miss an exact deal (for
+    // example only denomination 15), try all compatible whole-tetri rates.
+    // A manual rate never changes.
+    const hasAutomaticBlinds=r=>r.ok&&!!blinds({...r,p,nominal:nominalTotal(r.rows)});
+    const needsPlayableRate=()=>!original.ok||(!manual&&p>1&&!hasAutomaticBlinds(original));
+    if(needsPlayableRate()&&fixed===null&&supplies&&d.length&&d.every(v=>DENOMINATIONS.includes(v))&&
+       p>=1&&p<=30&&buyins.every(c=>Number.isSafeInteger(c)&&c>0&&c<=500000)&&
+       Number.isSafeInteger(standard)&&standard>0&&standard<=500000){
+      const usable=d.filter(v=>(supplies[v]??Infinity)>0);
+      if(usable.length){
+        const dg=d.reduce(gcd),cg=buyins.reduce(gcd),rates=[];
+        for(let k=1;k*k<=cg;k++)if(cg%k===0){
+          rates.push(k/dg);if(k*k!==cg)rates.push(cg/k/dg);
+        }
+        const ideal=standard/(45*usable[0]);
+        rates.sort((a,b)=>Math.abs(Math.log(a/ideal))-Math.abs(Math.log(b/ideal)));
+        for(const rate of rates){
+          if(original.ok&&rate===original.rate)continue;
+          const candidate=allocate(rate);
+          if(candidate.ok&&(!original.ok||hasAutomaticBlinds(candidate)))original=candidate;
+          if(!needsPlayableRate())break;
+        }
+        // If unavailable colours restrict the integer-tetri course, a
+        // single usable colour can still fund exact whole nominal stacks.
+        // Use the existing exact fractional-rate accounting in that case.
+        if(needsPlayableRate()&&!manual){
+          const divisor=buyins.reduce(gcd,standard);
+          const totalUnits=buyins.reduce((sum,c)=>sum+c/divisor,0);
+          for(const v of usable){
+            const cap=Math.floor((supplies[v]??Infinity)/totalUnits);
+            const perUnit=Math.min(cap,Math.max(1,Math.round(45/(standard/divisor))));
+            if(perUnit<1)continue;
+            const target=(standard/divisor)*perUnit*v;
+            if(!Number.isSafeInteger(target)||target>9999999999)continue;
+            const r=fractionalOpening(d,buyins,standard,stock,standard,target);
+            if(r.ok&&(p<2||r.blindPlan||!original.ok))return r;
+          }
+        }
+      }
+    }
+    if(!original.ok||p<2)return original;
     function apply(result,pair){
       const base={...result,p,nominal:nominalTotal(result.rows)};
       if(!pair)return {...result,blindPlan:null};
@@ -1123,14 +1163,18 @@
       for(const r of nominalRows)if(!Number.isFinite(r.count))r.count=4*Math.max(8,p);
       const a=blindPayment(nominalRows,pair.small),b=blindPayment(nominalRows,pair.big);
       if(!a||!b)return {...result,blindPlan:valid};
-      const wanted=new Map(), repetitions=12;
+      const wanted=new Map();
       for(const pay of [a,b])for(const r of pay.rows){
         const supply=supplies[r.denom]??Infinity;
         // Leave roughly 10% of known working colours in the bank, but
         // never sacrifice the ability to post a blind just to keep reserve.
         const available=Math.floor(supply/p);
         const reserve=Math.floor(supply*.9/p);
-        const desired=Math.min(available,Math.max(r.count,reserve),Math.max(r.count,Math.floor(smallest/(4*r.denom))),r.count*repetitions);
+        // Prefer about twelve physical chips for a directly payable blind.
+        // Multi-chip payments need more pieces, but should not multiply
+        // that target by the full number of pieces in the payment.
+        const workingTarget=Math.min(20,12+3*(r.count-1));
+        const desired=Math.min(available,Math.max(r.count,reserve),Math.max(r.count,Math.floor(smallest/(4*r.denom))),workingTarget);
         wanted.set(r.denom,Math.max(wanted.get(r.denom)||0,desired));
       }
       // With a fixed rate all exact layouts leave the same bank value.
@@ -1143,6 +1187,11 @@
         const rows=g.rows,sp=blindPayment(rows,pair.small),bp=blindPayment(rows,pair.big);
         if(!sp||!bp)return Infinity;
         const shortage=[...wanted].reduce((sum,[v,n])=>sum+Math.max(0,n-(rows.find(r=>r.denom===v)?.count??0)),0);
+        const excess=rows.reduce((sum,r)=>{
+          if(!wanted.has(r.denom))return sum;
+          const over=Math.max(0,r.count-wanted.get(r.denom)-2);
+          return sum+over*over;
+        },0);
         const working=rows.filter(r=>wanted.has(r.denom));
         const floor=Math.min(...working.map(r=>r.count));
         const workingMax=Math.max(...wanted.keys());
@@ -1156,8 +1205,8 @@
         const large=rows.reduce((n,r)=>n+(4*r.denom>nominal?r.count:0),0);
         const missing=rows.filter(r=>!r.count&&r.denom>=pair.small&&4*r.denom<=nominal&&(supplies[r.denom]??Infinity)>=p).length;
         const baseRise=working.reduce((n,r,i)=>n+(i?Math.max(0,r.count-working[i-1].count):0),0);
-        return 45*Math.max(0,g.chips*p/stockCount-(1-reserve))+shortage*24+inversion*10+(sp.pieces+bp.pieces)*2+tiny*1.5+taper*6+
-          baseRise*3+large*85+missing*19+countDistance(g.chips)*.85+Math.abs(g.chips-45)*.12;
+        return 45*Math.max(0,g.chips*p/stockCount-(1-reserve))+shortage*24+excess*.8+inversion*10+(sp.pieces+bp.pieces)*2+tiny*1.5+taper*6+
+          baseRise*3+large*85+missing*19+countDistance(g.chips)*1.8+Math.abs(g.chips-45)*.25;
       }
       // Preserve established layouts that already meet the working-colour
       // target and have a balanced shape.
@@ -1165,7 +1214,7 @@
       let budget=24000;
       function fit(g,limits,lock=true){
         const old=d.map(v=>g.rows.find(r=>r.denom===v)?.count??0),caps=d.map((v,i)=>Math.min(limits[v]??Infinity,Math.floor(g.cents/values[i]),4*v>g.nominal?old[i]:Infinity));
-        const ideal=d.map((v,i)=>Math.min(caps[i],wanted.has(v)?(groups.length>1?wanted.get(v):Math.max(wanted.get(v),old[i])):v<pair.small?Math.min(2,old[i]):4*v>g.nominal?0:Math.max(1,Math.min(old[i],Math.floor(g.nominal/(4*v))))));
+        const ideal=d.map((v,i)=>Math.min(caps[i],wanted.has(v)?wanted.get(v):v<pair.small?Math.min(2,old[i]):4*v>g.nominal?0:Math.max(1,Math.min(old[i],Math.floor(g.nominal/(4*v))))));
         const counts=Array(d.length).fill(0),div=Array(d.length+1).fill(0);
         for(let i=d.length-1;i>=0;i--)div[i]=gcd(div[i+1],caps[i]?values[i]:0);
         let best=null,loss=Infinity;

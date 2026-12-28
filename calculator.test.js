@@ -831,3 +831,85 @@ test('early payments carry fractional remainders without changing paid exits',()
  const after=M.settlement(b,{...undo.ledger,finals:{1:{25:10},3:{25:10},4:{25:11}}});
  assert.ok(after.ok);assert.equal(after.paid,12);assert.equal(after.returned,400);
 });
+
+test('one-unit blind chips do not dominate a feasible opening pyramid',()=>{
+ const r=M.adaptiveOpening(M.DENOMINATIONS,Array(6).fill(2000),2000,{});
+ assert.ok(r.ok);
+ assert.deepEqual(r.blindPlan,{small:2,big:4,depth:100});
+ assert.equal(M.nominalTotal(r.rows),400);
+ assert.ok(r.rows[0].count>=12&&r.rows[0].count<=22);
+ assert.ok(r.chips>=40&&r.chips<=50);
+ const used=r.rows.filter(x=>x.count);
+ assert.ok(used.length>=5&&used.every((x,i)=>!i||x.count<=used[i-1].count));
+ // Where the only colour must make up the entire exact stack, the
+ // preferred physical count must not make that stack impossible.
+ const single=M.adaptiveOpening([1],Array(6).fill(400),400,{},1);
+ assert.ok(single.ok);assert.equal(single.rows[0].count,400);
+});
+test('automatic course handles unusual single colours and zero-stock alternatives',()=>{
+ for(const [d,stock] of [[[15],{}],[[5,15],{5:0,15:300}],[[1,15],{1:0,15:300}]]){
+   const r=M.adaptiveOpening(d,Array(6).fill(2000),2000,stock);
+   assert.ok(r.ok);assert.ok(r.blindPlan);
+   assert.ok(r.rows.every(x=>x.denom===15||!x.count));
+   assert.ok(r.chips>=40&&r.chips<=50);
+   assert.equal(r.total,2000);
+   assert.ok(Math.abs(r.rows.reduce((s,x)=>s+x.subtotalCents,0)-2000)<1e-8);
+   const extra=M.issue(r.rows,2000,r.rate,{},r.ratio);
+   assert.ok(extra.ok);assert.equal(extra.total,2000);
+ }
+ assert.equal(M.adaptiveOpening([15],Array(6).fill(2000),2000,{},1).ok,false);
+ assert.equal(M.adaptiveOpening([15],Array(6).fill(2000),2000,{15:0}).ok,false);
+});
+function assertOpening(r,d,amounts,stock){
+ assert.ok(r.ok,JSON.stringify({d,amounts,stock}));
+ const p=amounts.length;
+ assert.deepEqual(r.rows.map(x=>x.denom),d);
+ assert.ok(r.rows.every(x=>Number.isSafeInteger(x.count)&&x.count>=0&&
+   (x.issued??x.count*p)<=(stock[x.denom]??Infinity)));
+ assert.ok(Math.abs(r.rows.reduce((s,x)=>s+(x.issued??x.count*p)*x.unitCents,0)-amounts.reduce((s,x)=>s+x,0))<1e-6);
+ const groups=r.bundles?.flatMap(g=>g.variants||[g])||r.groups||[{rows:r.rows,cents:amounts[0]}];
+ for(const g of groups){
+   assert.ok(Math.abs(g.rows.reduce((s,x)=>s+x.subtotalCents,0)-(g.cents??amounts[0]))<1e-6);
+   if(r.blindPlan)assert.ok(M.blindPayment(g.rows,r.blindPlan.small)&&M.blindPayment(g.rows,r.blindPlan.big));
+ }
+}
+test('all 4095 denomination selections support an automatic exact opening and a stock-limited fixed opening',()=>{
+ const all=M.DENOMINATIONS;
+ for(let mask=1;mask<(1<<all.length);mask++){
+   const d=all.filter((_,i)=>mask&(1<<i));
+   const automatic=Array(6).fill(2000);
+   const auto=M.adaptiveOpening(d,automatic,2000,{});
+   assertOpening(auto,d,automatic,{});
+   assert.ok(auto.blindPlan,JSON.stringify(d));
+   const p=2+mask%29,amount=40*d[0],amounts=Array(p).fill(amount);
+   const stock=Object.fromEntries(d.map((v,i)=>[v,i===0?40*p:(mask+i)%3===0?0:(mask+i)%3===1?undefined:20*p]).filter(([,v])=>v!=null));
+   const fixed=M.adaptiveOpening(d,amounts,amount,stock,1);
+   assertOpening(fixed,d,amounts,stock);
+   assert.ok(fixed.blindPlan,JSON.stringify(d));
+ }
+});
+test('generated mixed buy-ins, scarce colours, rebuys and late entries keep exact value and shared stock',()=>{
+ const all=M.DENOMINATIONS;let seed=109385;
+ const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n)};
+ for(let i=0;i<80;i++){
+   const d=all.filter((_,j)=>(i%4===0?j<7:true)&&rand(3)!==0);
+   if(!d.length)d.push(all[rand(all.length)]);
+   const p=2+rand(9),unit=d[0],short=unit*(16+rand(5)),full=2*short;
+   const amounts=Array.from({length:p},(_,j)=>j===0||rand(3)?full:short);
+   const remainingUnits=amounts.reduce((s,x)=>s+x/unit,0)+2*full/unit;
+   const stock=Object.fromEntries(d.map((v,j)=>[v,j===0?remainingUnits:rand(4)===0?0:rand(p*30+1)]));
+   const r=M.adaptiveOpening(d,amounts,full,stock,1);
+   assertOpening(r,d,amounts,stock);
+   const limits=M.remainingStock(stock,r.rows,p,[]);
+   const opening=r.bundles?.find(g=>g.cents===full)?.rows||r.rows;
+   for(const amount of [short,full]){
+     const issue=M.issue(opening,amount,r.rate,limits,r.ratio);
+     assert.ok(issue.ok,JSON.stringify({d,stock,amount}));
+     assert.equal(issue.rows.reduce((s,x)=>s+x.subtotalCents,0),amount);
+     for(const x of issue.rows){
+       assert.ok(x.count<=limits[x.denom]);
+       limits[x.denom]-=x.count;
+     }
+   }
+ }
+});
