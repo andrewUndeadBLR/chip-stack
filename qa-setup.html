@@ -25,7 +25,8 @@ function exercise(){
    input('nominal-stack','999');check(get('start').disabled&&get('nominal-stack').getAttribute('aria-invalid')==='true','Недоступный стек');
    input('nominal-stack','1 000');check(!get('start').disabled,'Стек с пробелом');
    click('stack-auto');check(get('nominal-stack').value===recommended&&get('stack-auto').hidden,'Восстановление автоматики');
-   check(get('blinds').textContent.includes('BB')&&!document.querySelector('.split'),'Блайнды');
+   check(get('blinds').textContent.includes('BB')&&!get('blinds').textContent.includes('₾')&&!document.querySelector('.split'),'Блайнды');
+   check(!get('rate-help')&&!get('custom-entries').textContent.includes('Чтобы изменить взнос игрока'),'Нет повторяющихся пояснений');
    check(!get('blinds-edit')&&!get('blind-dialog')&&!get('blind-auto'),'Нет ручного ввода блайндов');
    check(!JSON.parse(localStorage.getItem('chip-stack-settings-v1')).blinds&&!get('start').disabled&&get('blinds').textContent.includes('Рекомендуемые блайнды'),'Старые ручные значения игнорируются');
    const txt=()=>get('output').textContent.replace(/[  ]/g,' ');

@@ -115,3 +115,34 @@ test('invalid stock and blank names cannot be saved; cancelling leaves storage u
  h.click('kit-editor-close');assert.equal(h.$('kit-editor').open,false);assert.equal(h.stored().length,0);
  h.click('kits-open');assert.match(h.$('kit-list').textContent,/пока нет/);
 });
+
+test('distribution removes redundant copy and keeps concise automatic blind labels',()=>{
+ assert.doesNotMatch(template,/id="rate-help"|Чтобы изменить взнос игрока/);
+ assert.doesNotMatch(app,/\$\('rate-help'\)/);
+ const ctx={number:String};vm.createContext(ctx);
+ vm.runInContext(app.slice(app.indexOf('function blindLabel('),app.indexOf('function renderDistribution(')),ctx);
+ const hint={small:5,big:10,depth:100};
+ assert.equal(ctx.blindLabel(hint,false,false),'Рекомендуемые блайнды 5 / 10 · 100 BB');
+ assert.equal(ctx.blindLabel(hint,true,true),'Стартовые блайнды 5 / 10 · 100 BB · по меньшему стеку');
+ assert.equal(ctx.blindLabel({...hint,depth:62.5},false,false),'Рекомендуемые блайнды 5 / 10 · 62,5 BB');
+ assert.equal(ctx.blindLabel(null,false,false),'');
+});
+
+test('black denomination has a more visible bar without changing the chip color',()=>{
+ const ctx={number:String,money:String,colors:{100:'#343838',5:'#d8d7cc'}};vm.createContext(ctx);
+ vm.runInContext(app.slice(app.indexOf('function countHTML('),app.indexOf('function blindLabel(')),ctx);
+ assert.match(ctx.countHTML({denom:100,count:2},10,false),/width:20%;--chip-color:#929b99/);
+ assert.match(ctx.countHTML({denom:5,count:5},10,false),/width:50%;--chip-color:#d8d7cc/);
+ assert.match(app,/100:'#343838'/);
+ assert.match(fs.readFileSync(__dirname+'/styles.css','utf8'),/\.result-table \.bar\{height:5px/);
+});
+
+test('reset confirmation preserves settings on cancel and stock on accept',()=>{
+ const defaults={players:'7',buyin:'20',denoms:[5,10,20,25],stock:{}};
+ const stock={5:'80',100:'60'}, config={players:'5',buyin:'50',names:{1:'A'},target:'1000',overrides:{1:'10'},denoms:[5,100],stock};
+ let handler,approved=false,sets=0,calcs=0,prompt='';
+ const ctx={defaults,config,$:()=>({addEventListener(event,fn){handler=fn}}),confirm(msg){prompt=msg;return approved},setInputs(){sets++},calc(){calcs++}};
+ vm.createContext(ctx);vm.runInContext(app.split('\n').find(l=>l.startsWith("$('reset').addEventListener")),ctx);
+ handler();assert.equal(ctx.config,config);assert.equal(sets,0);assert.equal(calcs,0);assert.match(prompt,/Запас фишек и сохранённые наборы останутся/);
+ approved=true;handler();assert.equal(ctx.config.stock,stock);assert.equal(ctx.config.players,'7');assert.equal(ctx.config.buyin,'20');assert.equal(ctx.config.names,undefined);assert.equal(ctx.config.target,undefined);assert.equal(ctx.config.overrides,undefined);assert.deepEqual(Array.from(ctx.config.denoms),defaults.denoms);assert.equal(sets,1);assert.equal(calcs,1);
+});

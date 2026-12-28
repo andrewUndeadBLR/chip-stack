@@ -64,12 +64,14 @@ const norm=s=>s.replace(/[\u00a0\u202f]/g,' ');
   await page.reload();await val('#nominal-stack','700');
   await input('#buyin','20');await val('#nominal-stack','1 000');
   await page.locator('[data-denom="15"]').click();await input('#players','10');
-  await val('#rate-help','1 единица = 0,02 ₾');
+  assert.equal(await page.locator('#rate-help').count(),0);
+  assert.match(await page.locator('#blinds').textContent(),/Рекомендуемые блайнды .* BB/);
+  assert.doesNotMatch(await page.locator('#blinds').textContent(),/₾/);
   await val('#nominal-stack','1 000');
   assert.equal(await page.locator('#per-player-count,#all-count,.count-line').count(),0);
   await val('.distribution-table tfoot .quantity','48');
   await val('.distribution-table tfoot .all-quantity','480');
-  await page.locator('#reset').click();
+  page.once('dialog',d=>d.accept());await page.locator('#reset').click();
   for(const width of [320,360,375,390,430,768]){
     await page.setViewportSize({width,height:844});
     const geometry=await page.evaluate(()=>{
@@ -123,9 +125,9 @@ const norm=s=>s.replace(/[\u00a0\u202f]/g,' ');
   await page.getByRole('button',{name:'Увеличить число игроков'}).click();await val('#bank','160 ₾');
   await input('#buyin','20,25');await valid();await val('.distribution-table tfoot .cell-money','20,25 ₾');
   await input('#buyin','20');await page.reload();assert.equal(await page.locator('#players').inputValue(),'8');
-  await page.locator('#reset').click();await valid();await val('#bank','140 ₾');
+  page.once('dialog',d=>d.accept());await page.locator('#reset').click();await valid();await val('#bank','140 ₾');
   await input('#stock-5','0');await page.getByText('Нет точного распределения').waitFor();await page.locator('.suggest').first().click();await valid();
-  await page.locator('#reset').click();
+  page.once('dialog',d=>d.accept());await page.locator('#reset').click();
   for(const [d,n] of [[5,100],[10,80],[20,60],[25,50]])await input('#stock-'+d,String(n));
   await valid();await val('.distribution-table tfoot .all-quantity','245');assert.equal(await page.locator('.distribution-table th').count(),4);await checkStock(['2','3','18','22','45']);
   await startBuy();await input('#rebuy-amount','10');await rebuyValid();assert.deepEqual(await page.locator('.rebuy-table tbody .quantity').allTextContents(),['5','4']);

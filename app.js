@@ -239,7 +239,6 @@ function calc(preserveStack=false){
   if(playing)return;
   actions=[];$('bundle-list').hidden=true;
   const p=Number(config.players), cents=M.parseMoney(config.buyin);
-  $('rate-help').textContent='';
   const playerValid=Number.isInteger(p)&&p>=1&&p<=30;
   if(playerValid&&document.activeElement!==$('players'))trimSeats(p);
   save();
@@ -284,7 +283,6 @@ function calc(preserveStack=false){
     if(!r.ok&&fixed!==null)return impossible(r);
     if(!r.ok)return error('Нет общей раскладки','Не удалось подобрать единый курс и точные стеки. Проверь взносы, номиналы и запас фишек.');
     status(true,'✓ Суммы точные');
-    $('rate-help').textContent='Единый курс · 1 единица = '+rateMoney(r.rate);
     currentBase={...r,p,cents,buyins:amounts,nominal:r.bundles[0].nominal,key:JSON.stringify([p,cents,r.rate,amounts,r.rows])};
     renderDistribution(preserveStack);renderRebuy();return;
   }
@@ -309,14 +307,16 @@ function calc(preserveStack=false){
     return error('Нет точного распределения',detail,suggestions);
   }
   status(true,'✓ Сумма точная');
-  $('rate-help').textContent='1 единица = '+rateMoney(r.rate);
   const nominal=M.nominalTotal(r.rows);
   currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,pyramid:r.pyramid,blindPlan:r.blindPlan,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
   renderDistribution(preserveStack);
   renderRebuy();
 }
 function countHTML(row,max,amount){
-  return '<strong class="quantity">'+number(row.count)+'</strong><div class="bar" aria-hidden="true"><div class="bar-fill" style="width:'+row.count/max*100+'%;--chip-color:'+colors[row.denom]+'"></div></div>'+(amount?'<span class="cell-money">'+money(row.subtotalCents)+'</span>':'');
+  return '<strong class="quantity">'+number(row.count)+'</strong><div class="bar" aria-hidden="true"><div class="bar-fill" style="width:'+row.count/max*100+'%;--chip-color:'+(row.denom===100?'#929b99':colors[row.denom])+'"></div></div>'+(amount?'<span class="cell-money">'+money(row.subtotalCents)+'</span>':'');
+}
+function blindLabel(hint,playing,group){
+  return hint?(playing?'Стартовые блайнды ':'Рекомендуемые блайнды ')+number(hint.small)+' / '+number(hint.big)+' · '+Number(hint.depth.toFixed(1)).toLocaleString('ru-RU')+' BB'+(group?' · по меньшему стеку':''):'';
 }
 function renderDistribution(preserveStack=false){
   const b=currentBase;if(!b)return;
@@ -335,8 +335,7 @@ function renderDistribution(preserveStack=false){
   const remainingTotal=allKnown?number(rows.reduce((sum,row)=>sum+limits[row.denom],0)):"—";
   const negative=rows.some(row=>limits[row.denom]<0);
   const hint=b.blindPlan??M.blinds(b);
-  $('blinds').textContent=hint?(playing?'Стартовые блайнды ':'Рекомендуемые блайнды ')+number(hint.small)+' / '+number(hint.big)+' · '+money(Math.round(hint.small*b.rate))+' / '+money(Math.round(hint.big*b.rate))+' · '+Number(hint.depth.toFixed(1)).toLocaleString('ru-RU')+' BB':'';
-  if(group&&hint)$('blinds').textContent+=' · по меньшему стеку';
+  $('blinds').textContent=blindLabel(hint,playing,!!group);
   const variants=group?.variants?.length>1?group.variants:b.groups?.length>2?b.groups:null;
   if(variants){
     const labels=playing?seats():M.labelSeats(Array.from({length:p},(_,i)=>({id:i+1,name:config.names?.[i+1]?.trim()||'Игрок '+(i+1)})));
@@ -945,7 +944,7 @@ $('players').addEventListener('input',()=>{config.players=$('players').value;cal
 $('buyin').addEventListener('input',()=>{config.buyin=$('buyin').value;calc()});
 for(const [id,delta] of [['minus',-1],['plus',1]])$(id).addEventListener('click',()=>{config.players=String(Math.min(30,Math.max(1,(Number(config.players)||1)+delta)));$('players').value=config.players;calc()});
 // Keep saved chip inventory even when resetting game settings.
-$('reset').addEventListener('click',()=>{config={...defaults,denoms:[...defaults.denoms],stock:config.stock};setInputs();calc()});
+$('reset').addEventListener('click',()=>{if(!confirm('Сбросить число игроков, имена, взносы, выбранные номиналы и настройки стека? Запас фишек и сохранённые наборы останутся.'))return;config={...defaults,denoms:[...defaults.denoms],stock:config.stock};setInputs();calc()});
 const sessionKey='chip-stack-game-v7';
 let playing=false,view='deal',counts={};
 const setup=document.querySelector('.setup'),deal=document.querySelector('.result'),buy=document.querySelector('.rebuy');
@@ -1084,7 +1083,6 @@ function showView(next,restore=false){
 function openGame(mode){
  document.body.classList.add("playing");tick();clock=setInterval(tick,1000);
  playing=true;ledger.key=currentBase.key;$('history').open=false;
- $('rate-help').textContent='';
  setup.hidden=true;setup.inert=true;$('game').hidden=false;$('reset').hidden=true;$('start').hidden=true;
  $('result-title').textContent='Стартовая раздача';
  status(true,'Зафиксировано');
