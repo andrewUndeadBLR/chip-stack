@@ -387,6 +387,7 @@ html:has(.sheet[open]){overflow:hidden}
 .op-note{grid-column:1/-1;font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin:3px 0 5px}
 .op-row.in .op-type{color:var(--green)}
 .op-row.out .op-type{color:var(--err)}
+.op-row.cash-out .op-type{color:var(--text)}
 .op-row .op-cancel{display:grid;place-items:center;min-height:44px;background:none;border:0;border-radius:8px;color:var(--accent);padding:0}
 .op-row .op-cancel{color:var(--muted)}
 .op-row .op-cancel svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

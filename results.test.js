@@ -287,7 +287,7 @@ test('final actions prioritize correction above sharing with distinct button sty
  assert.match(template,/<button id="finish-review"[\s\S]*?<button id="reopen-result" class="suggest"[^>]*>Исправить расчёт<\/button>\s*<button id="share-results" class="quiet"/);
 });
 
-test('live roster adds a rebuy count only for players with rebuys, and personal history omits denominations',()=>{
+test('live roster shows only the total contribution; individual rebuys remain in personal history',()=>{
  const ledger={entries:[{kind:'rebuy',player:1,amount:1000,rows:[{denom:5,count:100}]},{kind:'rebuy',player:1,amount:500,rows:[{denom:5,count:50}]}]};
  const {context:c,$}=harness(ledger);
  c.seats=()=>M.accounts(base,c.ledger).people;
@@ -295,8 +295,8 @@ test('live roster adds a rebuy count only for players with rebuys, and personal 
  $('person-dialog').showModal=()=>{};
  vm.runInContext(segment('function nextPlayerName(){', "$('rename').onsubmit"),c);
  c.renderPeople();
- assert.equal(($('people').innerHTML.match(/Докупки \(2\): 15 ₾/g)||[]).length,1);
- assert.equal(($('people').innerHTML.match(/class="seat-details"/g)||[]).length,1);
+ assert.match($('people').innerHTML,/35 ₾/);
+ assert.doesNotMatch($('people').innerHTML,/seat-details|Докупки \(/);
  c.editPlayer(c.seats()[0],false);
  assert.doesNotMatch($('person-log').innerHTML,/100×5|50×5/);
  assert.match($('person-log').innerHTML,/10 ₾/);
@@ -304,4 +304,25 @@ test('live roster adds a rebuy count only for players with rebuys, and personal 
  c.ledger.entries=[];
  c.renderPeople();
  assert.doesNotMatch($('people').innerHTML,/seat-details/);
+});
+
+test('history distinguishes voluntary exits from busts independently of monetary results',()=>{
+ const gameBase={...base,p:5,key:'game'};
+ const ledger={key:'game',entries:[exit(1,1000),exit(2,2000),exit(3,3000),exit(4),{kind:'rebuy',player:5,amount:1000,rows:[{denom:5,count:100}]}]};
+ const {context:c,$}=harness(ledger,gameBase);
+ $('history').parentElement=$('roster');
+ c.ledgerEntries=()=>ledger.entries;c.seats=()=>M.accounts(gameBase,ledger).people;
+ c.updateGame=()=>{};c.number=String;
+ vm.runInContext(segment('function renderLedger(){','let buyAutoAmount'),c);
+ c.renderLedger();
+ const rows=$('rebuy-ledger').innerHTML.split('<div class="op-row ').slice(1).reverse();
+ for(const row of rows.slice(0,3)){assert.match(row,/^out cash-out/);assert.match(row,/>Вышел</);}
+ assert.match(rows[0],/op-amount negative">-10 ₾/);
+ assert.match(rows[1],/op-amount ">0 ₾/);
+ assert.match(rows[2],/op-amount positive">\+10 ₾/);
+ assert.match(rows[3],/^out"/);assert.match(rows[3],/>Вылетел</);
+ assert.match(rows[4],/^in"/);assert.match(rows[4],/>Докупка</);
+ const css=fs.readFileSync(__dirname+'/styles.css','utf8');
+ assert.match(css,/\.op-row\.cash-out \.op-type\{color:var\(--text\)\}/);
+ assert.match(css,/\.op-row\.out \.op-type\{color:var\(--err\)\}/);
 });

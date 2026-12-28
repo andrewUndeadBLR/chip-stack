@@ -401,6 +401,7 @@ html:has(.sheet[open]){overflow:hidden}
 .op-note{grid-column:1/-1;font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin:3px 0 5px}
 .op-row.in .op-type{color:var(--green)}
 .op-row.out .op-type{color:var(--err)}
+.op-row.cash-out .op-type{color:var(--text)}
 .op-row .op-cancel{display:grid;place-items:center;min-height:44px;background:none;border:0;border-radius:8px;color:var(--accent);padding:0}
 .op-row .op-cancel{color:var(--muted)}
 .op-row .op-cancel svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -635,7 +636,7 @@ html:has(.sheet[open]){overflow:hidden}
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.9.8</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><span>Расчёт на устройстве · v10.9.9</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -2898,8 +2899,7 @@ function renderPeople(){
  winnerPanel('champion',outcome);
 
  function card(p){
-   const exit=p.exit,extra=p.bought-p.initial,net=exit?exit.amount-p.bought:0;
-   const rebuys=p.history.filter(e=>e.kind!=='exit').length;
+   const exit=p.exit,net=exit?exit.amount-p.bought:0;
    const status=exit?.amount?'Вышел':'Вылетел';
    return `<article class="seat-card ${exit?'inactive':''}">
      <div class="seat-main">
@@ -2908,7 +2908,7 @@ function renderPeople(){
        <div class="seat-sum"><strong class="${exit?(net<0?'negative':'positive'):''}">${exit?signed(net):money(p.bought)}</strong></div>
        ${exit?`<div class="badges"><span class="state">${status}</span>${exit?.paid?'<span class="state paid">Выплачено</span>':''}</div>`:''}
      </div>
-     ${exit&&!exit.amount?'':exit?'<div class="seat-details">Внесено '+money(p.bought)+' · '+(exit.paid?'Получено':'Стек')+' '+money(exit.amount)+'</div>':rebuys?'<div class="seat-details">Взнос '+money(p.initial)+' · Докупки ('+rebuys+'): '+money(extra)+'</div>':''}
+     ${exit&&!exit.amount?'':exit?'<div class="seat-details">Внесено '+money(p.bought)+' · '+(exit.paid?'Получено':'Стек')+' '+money(exit.amount)+'</div>':''}
      ${exit?'':'<div class="seat-buttons">'+action('rebuy',p.id,'Докупка')+action('exit',p.id,'Выход')+action('bust',p.id,'Вылет')+'</div>'}
    </article>`;
  }
@@ -3251,7 +3251,7 @@ function renderLedger(){
     const amount=net!==null?signed(net):money(e.amount);
     const profile=person?'<button class="op-person" type="button" data-op="profile" data-seat="'+who+'" aria-label="История · '+name+'">'+name+'</button>':'<strong>'+name+'</strong>';
     const note=e.kind==='exit'&&e.amount?'<p class="op-note">Стек '+money(e.amount)+(e.paid?' · Выплачено':'')+'</p>':'';
-    return '<div class="op-row '+(e.kind==='exit'?'out':'in')+'" data-operation="'+index+'"><span class="op-title">'+profile+'<span class="op-type">'+type+'</span></span><b class="op-amount '+(net===null?'':net<0?'negative':net>0?'positive':'')+'">'+amount+'</b>'+
+    return '<div class="op-row '+(e.kind==='exit'?(e.amount?'out cash-out':'out'):'in')+'" data-operation="'+index+'"><span class="op-title">'+profile+'<span class="op-type">'+type+'</span></span><b class="op-amount '+(net===null?'':net<0?'negative':net>0?'positive':'')+'">'+amount+'</b>'+
       '<button class="icon-button op-cancel" type="button" data-ledger="cancel" data-index="'+index+'" aria-label="Отменить операцию · '+name+' · '+type+'" title="Отменить операцию"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'+note+'</div>';
   });
   const ordered=entries.map((e,i)=>({e,i})).reverse();
