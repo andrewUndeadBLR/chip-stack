@@ -67,3 +67,12 @@ test('full stack displays an alternative with limited stock, or a visible error 
  supply[100]=9;preset(2000);assert.doesNotMatch($('rebuy-output').innerHTML,/id="record-rebuy"/);assert.equal(c.rebuyPreview,null);
  assert.match($('rebuy-output').innerHTML,/Проверь сумму/);
 });
+
+test('precise issuance without pyramid does not show technical wording',()=>{
+ const invertedRows=[{denom:5,count:2,unitCents:10,subtotalCents:20},{denom:10,count:99,unitCents:20,subtotalCents:1980}];
+ const {c,$,ledger,preset}=harness('rebuy',{...base,rows:invertedRows,chips:101},{5:100,10:700});
+ c.renderRebuy();preset(2000);
+ assert.match($('rebuy-output').innerHTML,/101 шт\./);
+ assert.doesNotMatch($('rebuy-output').innerHTML,/Точная выдача без пирамиды|Сумму можно выдать одним номиналом/);
+ assert.equal(ledger.entries.length,0);
+});

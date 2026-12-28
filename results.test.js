@@ -130,7 +130,7 @@ test('final standings show remaining players first and eliminated players newest
  assert.deepEqual([...$('scores').innerHTML.matchAll(/class="final-person" data-op="profile" data-seat="(\d+)"/g)].map(m=>+m[1]),[1,2,4,3,5]);
  assert.doesNotMatch($('scores').innerHTML,/К выплате/);
 });
-test('history puts departures newest first, keeping operation cancellation indexes and other operations',()=>{
+test('history puts all events newest first and preserves operation cancellation indexes',()=>{
  const gameBase={...base,key:'game'};
  const ledger={key:'game',entries:[exit(3),{kind:'rebuy',player:2,amount:2000,rows:[{denom:5,count:200}]},exit(1),{kind:'rebuy',player:4,amount:1000,rows:[{denom:5,count:100}]}]};
  const {context:c,$}=harness(ledger,gameBase);
@@ -139,15 +139,20 @@ test('history puts departures newest first, keeping operation cancellation index
  c.updateGame=()=>{};c.number=String;
  vm.runInContext(segment('function renderLedger(){','let buyAutoAmount'),c);
  c.renderLedger();
- assert.deepEqual([...$('rebuy-ledger').innerHTML.matchAll(/data-operation="(\d+)"/g)].map(m=>+m[1]),[2,0,3,1]);
- assert.deepEqual([...$('rebuy-ledger').innerHTML.matchAll(/data-index="(\d+)"/g)].map(m=>+m[1]),[2,0,3,1]);
+ assert.deepEqual([...$('rebuy-ledger').innerHTML.matchAll(/data-operation="(\d+)"/g)].map(m=>+m[1]),[3,2,1,0]);
+ assert.deepEqual([...$('rebuy-ledger').innerHTML.matchAll(/data-index="(\d+)"/g)].map(m=>+m[1]),[3,2,1,0]);
  assert.equal(ledger.entries[0].player,3);
+ assert.equal($('history').hidden,false);
+ assert.doesNotMatch($('rebuy-ledger').innerHTML,/op-chips|op-toggle|data-chips|ном\.|200×5/);
+ assert.deepEqual(ledger.entries[1].rows,[{denom:5,count:200}]);
  // Simulate undo of the newest departure and verify its return to active players.
  const corrected=M.cancelOperation(gameBase,ledger,2);
  assert.equal(corrected.ok,true);
  c.ledger=corrected.ledger;c.ledgerEntries=()=>c.ledger.entries;c.seats=()=>M.accounts(gameBase,c.ledger).people;
  c.renderLedger();
- assert.deepEqual([...$('rebuy-ledger').innerHTML.matchAll(/data-operation="(\d+)"/g)].map(m=>+m[1]),[0,2,1]);
+ assert.deepEqual([...$('rebuy-ledger').innerHTML.matchAll(/data-operation="(\d+)"/g)].map(m=>+m[1]),[2,1,0]);
+ c.ledger.entries=[];$('history').open=true;c.renderLedger();
+ assert.equal($('history').hidden,true);assert.equal($('history').open,false);assert.equal($('rebuy-ledger').innerHTML,'');
 });
 
 test('final stack calculator is chips-only, updates the inline amount and preserves early-exit modes',()=>{
@@ -280,4 +285,23 @@ test('whole-bank exit automatically persists results and can be corrected withou
 });
 test('final actions prioritize correction above sharing with distinct button styles',()=>{
  assert.match(template,/<button id="finish-review"[\s\S]*?<button id="reopen-result" class="suggest"[^>]*>Исправить расчёт<\/button>\s*<button id="share-results" class="quiet"/);
+});
+
+test('live roster adds a rebuy count only for players with rebuys, and personal history omits denominations',()=>{
+ const ledger={entries:[{kind:'rebuy',player:1,amount:1000,rows:[{denom:5,count:100}]},{kind:'rebuy',player:1,amount:500,rows:[{denom:5,count:50}]}]};
+ const {context:c,$}=harness(ledger);
+ c.seats=()=>M.accounts(base,c.ledger).people;
+ c.action=(name,id,label)=>label;
+ $('person-dialog').showModal=()=>{};
+ vm.runInContext(segment('function nextPlayerName(){', "$('rename').onsubmit"),c);
+ c.renderPeople();
+ assert.equal(($('people').innerHTML.match(/Докупки \(2\): 15 ₾/g)||[]).length,1);
+ assert.equal(($('people').innerHTML.match(/class="seat-details"/g)||[]).length,1);
+ c.editPlayer(c.seats()[0],false);
+ assert.doesNotMatch($('person-log').innerHTML,/100×5|50×5/);
+ assert.match($('person-log').innerHTML,/10 ₾/);
+ assert.match($('person-log').innerHTML,/5 ₾/);
+ c.ledger.entries=[];
+ c.renderPeople();
+ assert.doesNotMatch($('people').innerHTML,/seat-details/);
 });

@@ -123,7 +123,7 @@ function exercise(){
    const icons=[...get('modes').querySelectorAll('svg')].map(x=>x.getBoundingClientRect());
    check(icons.length===4&&icons.every(i=>Math.abs(i.top-icons[0].top)<1&&i.width===icons[0].width),'Выравнивание иконок');
    check(!q('#people .state')&&!q('#people .seat-sum span'),'Компактные карточки');
-   click('history-title');check(get('history').open&&!get('roster').hidden&&value('history-title','0'),'Пустая история');click('history-title');
+   check(get('history').hidden&&!get('roster').hidden&&!get('rebuy-ledger').textContent,'Пустая история скрыта');
    tap(1,'name');check(get('person-dialog').open&&get('person-name').value==='Игрок 1','Открытие редактора имени');input('person-name','<b>Саша</b>');get('rename').requestSubmit();
    check(value('people','<b>Саша</b>')&&!q('#people b'),'Имя');
    mode('join');check(get('buy-sheet').open&&!get('new-name-label').hidden&&!get('add-menu')&&get('rebuy-amount').value==='20','Прямой вход');
@@ -147,11 +147,11 @@ function exercise(){
    input('rebuy-amount','5');input('buy-stack','0');click('buy-stack-auto');check(get('rebuy-amount').value==='5'&&get('record-rebuy'),'Возврат к последнему выбранному взносу после ошибки');
    input('buy-stack',String(initialStack/2));check(!get('buy-stack-auto').hidden,'Повторное изменение');
    okWidth();click('record-rebuy');
-   check(value('live-bank','50\u00a0₾')&&value('people','30\u00a0₾'),'Докупка');
+   check(value('live-bank','50\u00a0₾')&&value('people','30\u00a0₾')&&value('people','Докупки (1)')&&!get('history').hidden,'Докупка и счётчик');
    check(!get('buy-sheet').open&&!get('roster').hidden,'Возврат к списку');
    const sum=q('#people .seat-sum strong');sum.scrollIntoView({block:'center'});sum.click();check(!get('person-dialog').open&&document.elementFromPoint(...center(sum))===sum,'Сумма не открывает карточку игрока');
    check(!get('undo-now')&&!q('.undo-history')&&!get('notice').textContent&&q('.op-cancel'),'Только крестик в истории');undo();
-   check(value('live-bank','40\u00a0₾'),'Сумма после отмены');
+   check(value('live-bank','40\u00a0₾')&&get('history').hidden&&!value('people','Докупки (1)'),'Сумма и счётчик после отмены');
    tap(1,'rebuy');input('rebuy-amount','10');click('record-rebuy');okWidth();
    mode('roster');tap(1,'profile');check(value('person-log','10\u00a0₾'),'История');click('person-back');
    const remaining=()=>Array.from(document.querySelectorAll('.distribution-table tbody .stock-remaining'),n=>n.textContent).join();
@@ -217,7 +217,7 @@ function exercise(){
    check(value('people','Ира · №4')&&value('people','Ира · №5'),'Тёзки');
    click('history-title');
    check(q('.op-row').textContent.includes('Ира · №5')&&q('.op-row:last-child').textContent.includes('Ира · №4'),'Порядок игроков при входе');
-   q('.op-toggle').click();check(!q('.op-row .op-chips').hidden,'Состав фишек');okWidth();
+   check(!q('.op-toggle')&&!q('.op-chips')&&JSON.parse(localStorage.getItem('chip-stack-game-v7')).ledger.entries.every(e=>e.rows.length),'Состав фишек сохранён, но скрыт в истории');okWidth();
    tap(4,'bust');check(q('.op-row').textContent.includes('Вылет')&&q('.op-row').textContent.includes('Ира · №4'),'Последнее событие сверху');
    check(!get('departed-filter')&&!get('all-ops')&&!get('departed')&&!get('rebuy-ledger').hidden&&q('.op-row.out').textContent.includes('-20'),'Единая история с результатом выбывшего');
    check(!q('.undo-history')&&!get('undo-now')&&!get('notice').textContent&&q('.op-cancel'),'Без уведомления и дублирования');mode('roster');
