@@ -794,3 +794,40 @@ test('adaptive stacks conserve value and inventory for one through thirty seats'
    assert.ok(r.rows.every(x=>(x.issued??x.count*p)<=stock[x.denom]));
  }
 });
+
+test('fractional 25 chip supports 455 GEL table, purchases and reload',()=>{
+ const d=[20,25,50,100,500,1000,5000,10000],a=[...Array(9).fill(5000),500];
+ const r=JSON.parse(JSON.stringify(M.fractionalOpening(d,a,5000,{},5000,10000)));
+ assert.ok(r.ok);assert.deepEqual(r.bundles.map(g=>g.nominal),[10000,1000]);
+ assert.equal(r.rows[1].unitCents,12.5);
+ assert.equal(M.countStack(r,{25:3}).cents,37.5);
+ assert.equal(M.gameTotals({...r,buyins:a,p:10},[]).bank,45500);
+ assert.equal(M.nominalFromCents(500,r.rate,25,r.ratio),1000);
+ assert.equal(M.centsFromNominal(25,r.rate,25,r.ratio),null);
+ for(const c of M.rebuyPresets(r.rows,5000,r.rate,{},r.ratio)){
+   const x=M.issue(r.rows,c,r.rate,{},r.ratio);
+   assert.ok(x.ok);assert.equal(M.nominalTotal(x.rows),2*c);assert.equal(x.total,c);
+ }
+ assert.equal(M.issue(r.rows,501,r.rate,{},r.ratio).ok,false);
+ assert.equal(M.fractionalOpening(d,a,5000,{20:0,25:0,50:0,100:0,500:0,1000:0,5000:0,10000:0},5000,10000).ok,false);
+});
+test('fractional payouts use largest remainder and stable seat ties',()=>{
+ const b={p:2,cents:5000,rows:[{denom:25,count:400}],ratio:{anchor:5000,target:10000,step:25},rate:.5};
+ const r=M.settlement(b,{entries:[],finals:{1:{25:521},2:{25:279}}});
+ assert.ok(r.ok);assert.deepEqual(r.people.map(p=>p.value),[6513,3487]);
+ assert.ok(!M.settlement(b,{entries:[],finals:{1:{25:520},2:{25:279}}}).ok);
+});
+test('early payments carry fractional remainders without changing paid exits',()=>{
+ const b={p:4,cents:100,rows:[{denom:25,count:8}],ratio:{anchor:100,target:200,step:25},rate:.5};
+ const entries=[];
+ for(const player of [1,2]){
+   const amount=M.exitAmount(b,entries,M.stackValue(b,entries,{25:1}));
+   entries.push({kind:'exit',player,amount,paid:true,rows:[{denom:25,count:1}]});
+ }
+ assert.deepEqual(entries.map(x=>x.amount),[13,12]);
+ const r=M.settlement(b,{entries,finals:{3:{25:15},4:{25:15}}});
+ assert.ok(r.ok);assert.equal(r.returned,400);assert.equal(r.paid,25);
+ const undo=M.cancelOperation(b,{entries},0,{});assert.ok(undo.ok);
+ const after=M.settlement(b,{...undo.ledger,finals:{1:{25:10},3:{25:10},4:{25:11}}});
+ assert.ok(after.ok);assert.equal(after.paid,12);assert.equal(after.returned,400);
+});

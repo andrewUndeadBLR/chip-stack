@@ -26,13 +26,51 @@
     const n=Number(raw.replace(/[ \u00a0\u202f]/g,''));
     return Number.isSafeInteger(n)&&n>0&&n<=9999999999?n:null;
   }
-  // Use the integer tetri value of a real chip, avoiding rounding the game rate.
-  function nominalFromCents(cents,rate,denom){
+  // Fractional games are solved in integer multiples of the denomination gcd.
+  // Only the saved ratio and printed counts are authoritative for payments.
+  function convertExact(n,a,b){
+    if(!Number.isSafeInteger(n)||n<1)return null;
+    const x=BigInt(n)*BigInt(a),y=BigInt(b);
+    return x%y||x/y>BigInt(Number.MAX_SAFE_INTEGER)?null:Number(x/y);
+  }
+  function fractionalOpening(d,amounts,standard,stock,anchor,target){
+    const step=d.reduce(gcd),ratio={anchor,target,step};
+    const units=amounts.map(c=>convertExact(c,target,anchor*step));
+    if(units.some(n=>!n||n>500000))return {ok:false,limited:units.some(n=>n>500000)};
+    const r=adaptiveOpening(d,units,convertExact(standard,target,anchor*step)||0,stock,1/step);
+    if(!r.ok)return r;
+    return priceDeal(r,ratio);
+  }
+  function priceDeal(r,ratio){
+    const {anchor,target,step}=ratio;
+    const price=n=>n*anchor/target;
+    const out={...r,rate:anchor/target,ratio};
+    for(const key of ['total','cents'])if(r[key]!=null)out[key]=convertExact(r[key],step*anchor,target);
+    if(r.rows)out.rows=r.rows.map(x=>({...x,unitCents:price(x.denom),subtotalCents:price(x.denom*x.count)}));
+    for(const key of ['groups','variants','bundles'])if(r[key])out[key]=r[key].map(g=>priceDeal(g,ratio));
+    return out;
+  }
+  function exitAmount(base,entries,stack){
+    if(!base.ratio)return stack.cents;
+    const {anchor,target}=base.ratio;
+    const value=BigInt(stack.nominal)*BigInt(anchor)+exitCarry(base,entries);
+    return Math.max(0,Number((2n*value+BigInt(target))/(2n*BigInt(target))));
+  }
+  function exitCarry(base,entries){
+    const {anchor,target}=base.ratio;
+    let value=0n;
+    for(const e of entries)if(e.kind==='exit'&&!e.moneyOnly)
+      value+=BigInt(nominalTotal(e.rows))*BigInt(anchor)-BigInt(e.amount)*BigInt(target);
+    return value;
+  }
+  function nominalFromCents(cents,rate,denom,ratio){
+    if(ratio)return convertExact(cents,ratio.target,ratio.anchor);
     if(!Number.isSafeInteger(cents)||cents<1||cents>500000||!validRate([denom],rate))return null;
     const n=cents*denom/unitCents(denom,rate);
     return Number.isSafeInteger(n)&&n>0?n:null;
   }
-  function centsFromNominal(n,rate,denom){
+  function centsFromNominal(n,rate,denom,ratio){
+    if(ratio){const c=convertExact(n,ratio.anchor,ratio.target);return c<=500000?c:null}
     if(!Number.isSafeInteger(n)||n<1||!validRate([denom],rate))return null;
     const product=n*unitCents(denom,rate);
     const cents=product/denom;
@@ -365,7 +403,13 @@
     return best?finish(best):{ok:false,reason:'pyramid'};
   }
   // Bounded reachability, in multiples of the smallest monetary step.
-  function rebuyPresets(rows,cents,rate,limits){
+  function rebuyPresets(rows,cents,rate,limits,ratio,filter){
+    if(ratio){
+      const n=convertExact(cents,ratio.target,ratio.anchor*ratio.step);
+      if(!n||n>500000)return [];
+      return rebuyPresets(rows,n,1/ratio.step,limits,null,ratio.target/gcd(ratio.target,ratio.step*ratio.anchor))
+        .map(x=>convertExact(x,ratio.step*ratio.anchor,ratio.target));
+    }
     const step=rows.map(x=>unitCents(x.denom,rate)).reduce(gcd);
     const max=Math.floor(cents/step);
     const left=new Int32Array(max+1).fill(-1);
@@ -381,7 +425,7 @@
     for(const quarter of [1,2,3,4]){
       let nearest=0,distance=Infinity;
       for(let i=1;i<=max;i++){
-        if(left[i]<0)continue;
+        if(left[i]<0||filter&&i%filter!==0)continue;
         const gap=Math.abs(4*i*step-quarter*cents);
         if(gap<distance){nearest=i*step;distance=gap}
       }
@@ -389,7 +433,13 @@
     }
     return [...choices];
   }
-  function issue(rows,cents,rate,limits){
+  function issue(rows,cents,rate,limits,ratio){
+    if(ratio){
+      const units=convertExact(cents,ratio.target,ratio.anchor*ratio.step);
+      if(!units||units>500000)return {ok:false,reason:'amount'};
+      const r=issue(rows,units,1/ratio.step,limits);
+      return r.ok?priceDeal(r,ratio):{ok:false,reason:'stock'};
+    }
     const d=rows.map(x=>x.denom);
     // Match the opening composition for a full rebuy when stock permits,
     // including a deliberately non-pyramidal starting deal.
@@ -904,8 +954,14 @@
       if(!/^\d*$/.test(raw))return {ok:false,denom,...(issued?{max:issued[denom]}:{reason:'count'})};
       if(!Number.isSafeInteger(n)||(issued&&n>issued[denom]))
         return {ok:false,denom,...(issued?{max:issued[denom]}:{reason:'range'})};
-      nominal+=denom*n;chips+=n;cents+=unitCents(denom,base.rate)*n;
+      nominal+=denom*n;chips+=n;if(!base.ratio)cents+=unitCents(denom,base.rate)*n;
       if(![nominal,chips,cents].every(Number.isSafeInteger))return {ok:false,denom,reason:'range',...(issued?{max:issued[denom]}:{})};
+    }
+    if(base.ratio){
+      const {anchor,target}=base.ratio;
+      const x=BigInt(nominal)*BigInt(anchor),y=BigInt(target);
+      if(x/y>BigInt(Number.MAX_SAFE_INTEGER))return {ok:false,reason:'range'};
+      cents=Number(x/y)+Number(x%y)/target;
     }
     return {ok:true,nominal,chips,cents};
   }
@@ -1274,6 +1330,7 @@
     // so undoing the cash-out restores the original seats automatically.
     const exhausted=remaining===0&&!unassigned.length&&people.some(p=>p.exit);
     let moneyOnly=people.some(p=>p.exit?.moneyOnly);
+    const fractions=[];
     let pending=0,returned=0,paid=0;
     for(const person of people){
       const exit=person.exit,counts=ledger.finals?.[person.id];
@@ -1297,10 +1354,28 @@
         const stack=stackValue(base,ledger.entries,counts);
         if(!stack.ok){pending++;continue}
         person.value=stack.cents;
+        if(base.ratio){
+          const x=BigInt(stack.nominal)*BigInt(base.ratio.anchor),y=BigInt(base.ratio.target);
+          person.value=Number(x/y);
+          fractions.push({person,remainder:Number(x%y)});
+        }
         for(const d of Object.keys(diff))diff[d]-=Number(counts[d]||0);
       }
       person.net=person.value-person.bought;
       returned+=person.value;
+    }
+    if(fractions.length){
+      const target=base.ratio.target;
+      const complete=!pending&&!moneyOnly&&Object.values(diff).every(v=>v===0);
+      const sum=fractions.reduce((n,f)=>n+f.remainder,0);
+      const carry=exitCarry(base,ledger.entries);
+      const rounded=Number((2n*(BigInt(sum)+carry)+BigInt(target))/(2n*BigInt(target)));
+      let extra=complete?totals.bank-returned:rounded;
+      fractions.sort((a,b)=>b.remainder-a.remainder||a.person.id-b.person.id);
+      for(const {person,remainder} of fractions){
+        if(extra<=0||!remainder)break;
+        person.value++;person.net++;returned++;extra--;
+      }
     }
     const gap=totals.bank-returned;
     const ok=remaining>=0&&!unassigned.length&&!pending&&!gap&&Object.values(diff).every(v=>moneyOnly?v>=0:v===0)&&people.reduce((s,x)=>s+x.net,0)===0;
@@ -1326,6 +1401,6 @@
     return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,
       completed,exhausted,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
   }
-  const api={adaptiveOpening,blindPayment,nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={fractionalOpening,exitAmount,adaptiveOpening,blindPayment,nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

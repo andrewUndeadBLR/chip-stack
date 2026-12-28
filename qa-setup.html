@@ -43,7 +43,7 @@ function exercise(){
    stock(80);check(get('start').disabled&&stack()==='1000'&&txt().includes('4 800'),'Уменьшение запаса снова показывает ошибку');
    stock(60);input('entry-5','10');
    check(get('start').disabled&&txt().includes('Необходимо 4 500, доступно 3 600')&&txt().includes('800 без резерва'),'Смешанные взносы и общий запас');
-   click('entry-clear');input('nominal-stack','999');check(get('start').disabled&&txt().includes('целым числом тетри')&&!txt().includes('Не хватает фишек'),'Отдельная причина для курса');
+   click('entry-clear');input('nominal-stack','999');check(get('start').disabled&&!txt().includes('целым числом тетри'),'Недоступная раскладка без запрета дробного курса');
    input('nominal-stack','1000');input('stock-5','');
    check(!txt().includes('доступно 3 300')&&!txt().includes('Не хватает фишек'),'Неизвестный запас не равен нулю');
    input('players',1);stock('');click('stack-auto');

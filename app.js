@@ -28,7 +28,7 @@ try{
     config={target:typeof saved.target==="string"?saved.target:"",targetCents:Number.isSafeInteger(saved.targetCents)&&saved.targetCents>0&&saved.targetCents<=500000?saved.targetCents:null,names:Object.fromEntries(Object.entries(saved.names||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==='string'&&v.length<=30)),players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
   }
 }catch{}
-const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2}).format(c/100)+'\u00a0₾';
+const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:3}).format(c/100)+'\u00a0₾';
 const rateMoney=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:6}).format(c/100)+'\u00a0₾';
 const activeStock=()=>Object.fromEntries(config.denoms.map(d=>[d,config.stock[d]]));
 const number=n=>new Intl.NumberFormat('ru-RU').format(n);
@@ -272,21 +272,20 @@ function calc(preserveStack=false){
     'Не удалось собрать точные стеки из выбранных номиналов и запасов.'+
     (capacity?.available==null?' Указаны не все запасы.':'')+' Измени стек, набор или верни автоматический стек.'+(r?.limited?' Поиск сложной раскладки достиг лимита.':''),suggestion());
   if(fixed!==null){
-    const incompatible=config.denoms.find(d=>!Number.isInteger(anchor*d/target));
-    if(incompatible!==undefined)return error('Стек недоступен','При таком стеке стоимость фишки номиналом '+number(incompatible)+' не выражается целым числом тетри. Измени стек, номиналы или верни автоматический стек.',suggestion());
     if(capacity?.required===null)return error('Стек недоступен','При таком курсе не все взносы переводятся в целые номиналы стеков. Измени стек или индивидуальные взносы.',suggestion());
     if(capacity?.insufficient)return error('Не хватает фишек',stockDetail+maxDetail+'Увеличь запас фишек или уменьши стек.',suggestion());
   }
+  const fractional=fixed!==null&&config.denoms.some(d=>anchor*d%target!==0);
   const individual=amounts.some(x=>x!==cents);
   if(individual){
-    const r=M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed);
+    const r=fractional?M.fractionalOpening(config.denoms,amounts,cents,activeStock(),anchor,target):M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed);
     if(!r.ok&&fixed!==null)return impossible(r);
     if(!r.ok)return error('Нет общей раскладки','Не удалось подобрать единый курс и точные стеки. Проверь взносы, номиналы и запас фишек.');
     status(true,'✓ Суммы точные');
     currentBase={...r,p,cents,buyins:amounts,nominal:r.bundles[0].nominal,key:JSON.stringify([p,cents,r.rate,amounts,r.rows])};
     renderDistribution(preserveStack);renderRebuy();return;
   }
-  const r=M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed);
+  const r=fractional?M.fractionalOpening(config.denoms,amounts,cents,activeStock(),anchor,target):M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed);
   if(!r.ok&&fixed!==null)return impossible(r);
   if(!r.ok){
     const suggestions=[];
@@ -308,7 +307,7 @@ function calc(preserveStack=false){
   }
   status(true,'✓ Сумма точная');
   const nominal=M.nominalTotal(r.rows);
-  currentBase={p,cents,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,pyramid:r.pyramid,blindPlan:r.blindPlan,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
+  currentBase={p,cents,ratio:r.ratio,rate:r.rate,rows:r.rows,groups:r.groups,nominal,chips:r.chips,strict:r.strict,pyramid:r.pyramid,blindPlan:r.blindPlan,key:JSON.stringify([p,cents,r.rate,r.groups||r.rows.map(row=>[row.denom,row.count])])};
   renderDistribution(preserveStack);
   renderRebuy();
 }
@@ -517,17 +516,20 @@ function cashPreview(){
  const values={};
  for(const field of $('cash-fields').querySelectorAll('input'))values[field.dataset.return]=field.value.trim();
  const result=M.stackValue(currentBase,ledger.entries,values);
- $('cash-sum').textContent=result.ok?'Стоимость стека '+money(result.cents):'Номинал '+result.denom+' · допустимо от 0 до '+result.max+' шт.';
- markCashError(!result.ok?$('cash-sum').textContent:result.cents>max?'Превышение на '+money(result.cents-max)+'. Доступно '+money(max):'');
- $('cash-save').disabled=!result.ok||!result.chips||result.cents>max;
- return result.ok&&result.cents<=max?{values,amount:result.cents}:null;
+ const preview=result.ok&&currentBase.ratio&&!early?M.settlement(currentBase,{...ledger,finals:{...ledger.finals,[cashId]:values}}):null;
+ const amount=preview?preview.people[cashId-1].value:result.ok&&currentBase.ratio?M.exitAmount(currentBase,ledger.entries,result):result.cents;
+ const over=preview?preview.gap<0:amount>max;
+ $('cash-sum').textContent=result.ok?'Стоимость стека '+money(result.cents)+(early&&amount!==result.cents?' · Выплата '+money(amount):''):'Номинал '+result.denom+' · допустимо от 0 до '+result.max+' шт.';
+ markCashError(!result.ok?$('cash-sum').textContent:over?'Превышение на '+money(preview?-preview.gap:amount-max)+'. Доступно '+money(max):'');
+ $('cash-save').disabled=!result.ok||!result.chips||over;
+ return result.ok&&!over?{values,amount}:null;
 }
 $('cash-fields').oninput=cashPreview;
 $('cash-back').onclick=()=>$('cash').close();
 $('copy-stack').onclick=()=>fillCash(counts);
 function recordCash(zero,id=cashId,exit=early){
  const data=zero?{values:{},amount:0}:cashPreview();
- if(!data||(!zero&&!data.amount))return;
+ if(!data||(!zero&&!data.amount&&!currentBase.ratio))return;
  const paid=exit&&data.amount>0&&ledger.mode!=='net';
  changeGame(()=>{
    const p=seats()[id-1];if(!p||p.exit)return;
@@ -799,10 +801,10 @@ function renderRebuy(source="amount"){
   const b=currentBase,entries=ledgerEntries();
   const reference=b.rows[0].denom;
   const requested=source==='stack'?M.parseNominal(stack.value):null;
-  const converted=source==='stack'?M.centsFromNominal(requested,b.rate,reference):null;
+  const converted=source==='stack'?M.centsFromNominal(requested,b.rate,reference,b.ratio):null;
   if(source==='stack')input.value=converted===null?'':String(converted/100).replace('.',',');
   else {
-    const nominal=M.nominalFromCents(M.parseMoney(input.value),b.rate,reference);
+    const nominal=M.nominalFromCents(M.parseMoney(input.value),b.rate,reference,b.ratio);
     stack.value=nominal===null?'':number(nominal);
   }
   $('rebuy-context').textContent='Курс: 1 единица = '+rateMoney(b.rate);
@@ -810,7 +812,7 @@ function renderRebuy(source="amount"){
   if(!limits){presets.innerHTML='';output.innerHTML='<div class="error">Проверь запасы фишек.</div>';return}
   const initial=buyInitialAmount();
   const original=b.bundles?.find(g=>g.cents===initial)||b;
-  const choices=M.rebuyPresets(b.rows,initial,b.rate,limits);
+  const choices=M.rebuyPresets(b.rows,initial,b.rate,limits,b.ratio);
   presets.innerHTML=choices.map(c=>'<button type="button" data-rebuy-cents="'+c+'">'+(c===initial?'Полный стек · '+money(c):money(c))+'</button>').join('');
   if(!choices.length&&b.rows.every(x=>limits[x.denom]===0)){
     statusEl.textContent='Фишки закончились';
@@ -828,7 +830,7 @@ function renderRebuy(source="amount"){
     statusEl.textContent='Проверь сумму';statusEl.classList.add('bad');
     output.innerHTML='<div class="error"><strong>Некорректная сумма</strong><p>Введи от 0,01 до 5 000 лари, не более двух десятичных знаков.</p></div>';return;
   }
-  const r=M.issue(original.rows,amount,b.rate,limits);
+  const r=M.issue(original.rows,amount,b.rate,limits,b.ratio);
   if(!r.ok){
     statusEl.textContent='Нет точной суммы';statusEl.classList.add('bad');stack.setAttribute('aria-invalid','true');
     const msg=r.reason==='step'?'Сумма должна быть кратна '+money(r.step)+'.':'Из оставшихся фишек эту сумму собрать нельзя.';
