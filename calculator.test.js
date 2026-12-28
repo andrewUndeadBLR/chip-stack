@@ -767,3 +767,30 @@ test('soft pyramid does not invalidate a feasible exact deal with scarce betting
  assert.equal(r.rows.reduce((s,x)=>s+x.unitCents*(x.issued??x.count*a.length),0),6000);
  if(r.blindPlan)for(const g of r.groups||[r])assert.ok(M.blindPayment(g.rows,r.blindPlan.small)&&M.blindPayment(g.rows,r.blindPlan.big));
 });
+
+test('adaptive pyramid includes useful colours and avoids oversize chips at five depths',()=>{
+ const d=[5,10,20,25,50,100,500,1000,5000],stock=Object.fromEntries(d.map(v=>[v,100]));
+ for(const n of [500,1000,2000,2500,5000]){
+   const r=M.adaptiveOpening(d,Array(5).fill(2000),2000,stock,2000/n);
+   assert.equal(M.nominalTotal(r.rows),n);
+   assert.ok(r.rows.every(x=>!x.count||x.denom*4<=n));
+   for(const v of [r.blindPlan.small,r.blindPlan.big])assert.ok(r.rows.find(x=>x.denom===v).count>=10);
+   if(n===500)assert.ok(r.rows.slice(0,6).every(x=>x.count));
+ }
+});
+test('mixed short stack keeps blind chips and useful 50 and 100 chips',()=>{
+ const d=[5,10,20,25,50,100],stock=Object.fromEntries(d.map(v=>[v,100]));
+ const r=M.adaptiveOpening(d,[2000,2000,2000,2000,2000,1000],2000,stock,2);
+ const short=r.bundles.find(g=>g.cents===1000);
+ assert.equal(M.nominalTotal(short.rows),500);
+ assert.ok(short.rows.every(x=>x.count>0));
+ assert.deepEqual(short.rows.slice(0,2).map(x=>x.count),[12,12]);
+});
+test('adaptive stacks conserve value and inventory for one through thirty seats',()=>{
+ const d=[5,10,20,25,50,100],stock=Object.fromEntries(d.map(v=>[v,200]));
+ for(let p=1;p<=30;p++){
+   const r=M.adaptiveOpening(d,Array(p).fill(2000),2000,stock,2);
+   assert.ok(r.ok);assert.equal(M.nominalTotal(r.rows),1000);
+   assert.ok(r.rows.every(x=>(x.issued??x.count*p)<=stock[x.denom]));
+ }
+});
