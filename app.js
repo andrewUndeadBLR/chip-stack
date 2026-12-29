@@ -1,6 +1,8 @@
 'use strict';
 const M=window.PokerMath, $=id=>document.getElementById(id);
 const colors={1:'#73818d',500:'#6555bc',1000:'#a97127',5000:'#b34581',10000:'#168c9a',5:'#d8d7cc',10:'#b8484c',15:'#477fb4',20:'#3f996e',25:'#8e66af',50:'#c4903a',100:'#343838'};
+// Preserve the denomination's colored rim; use a darker center when white digits need more contrast.
+const chipFaces={1:'#56616b',15:'#365e86',20:'#2e7454',25:'#6e4e89',1000:'#86591f',10000:'#116b76'};
 const defaults={players:'7',buyin:'20',denoms:[5,10,20,25],stock:{}};
 const storeKey='chip-stack-settings-v1';
 let config={...defaults,denoms:[...defaults.denoms],stock:{}};
@@ -33,7 +35,7 @@ const money=c=>currencyFormats[c%100?1:0].format(c/100)+'\u00a0₾';
 const rateMoney=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:6}).format(c/100)+'\u00a0₾';
 const activeStock=()=>Object.fromEntries(config.denoms.map(d=>[d,config.stock[d]]));
 const number=new Intl.NumberFormat('ru-RU').format;
-function chipHTML(d){return '<span class="chip'+(d>=10000?' chip-five':d>=1000?' chip-four':'')+'" style="--chip-color:'+colors[d]+';--chip-text:'+(d===5?'#1a2824':'#fff')+'">'+d+'</span>'}
+function chipHTML(d){return '<span class="chip'+(d>=10000?' chip-five':d>=1000?' chip-four':'')+'" style="--chip-color:'+colors[d]+';--chip-face:'+(chipFaces[d]||colors[d])+';--chip-text:'+(d===5||d===50?'#101a16':'#fff')+'">'+d+'</span>'}
 function save(){try{localStorage.setItem(storeKey,JSON.stringify(config))}catch{storageWarning()}}
 function formatStackField(input){
  const n=M.parseNominal(input.value);
@@ -392,7 +394,7 @@ function renderDistribution(preserveStack=false){
       button.setAttribute('aria-expanded',String(open));
       button.textContent=open?'Скрыть неиспользованные':'Не использованы · '+unused.length+' ▾';
     }
-    toggle(false);button.onclick=()=>toggle(unused[0].hidden);table.after(button);
+    toggle(false);button.onclick=()=>toggle(unused[0].hidden);(table.parentElement?.classList?.contains('table-scroll')?table.parentElement:table).after(button);
   }
   if(ledgerEntries().some(e=>e.exchanged))output.insertAdjacentHTML('afterbegin','<p class="inventory-alert">После размена остатки по номиналам приблизительные.</p>');
 }
@@ -419,17 +421,17 @@ function renderDistributionRows(preserveStack=false){
     const labels=playing?seats():M.labelSeats(Array.from({length:p},(_,i)=>({id:i+1,name:config.names?.[i+1]?.trim()||'Игрок '+(i+1)})));
     $('output').innerHTML='<p class="result-note">Точные стеки с разным составом фишек. Раздай по группам:</p>'+
       variants.map((v,i)=>'<div class="deal-variant"><strong>'+v.ids.map(id=>titleOf(labels[id-1])).join(', ')+'</strong><span class="muted small">'+number(v.chips)+' шт. на человека · '+money(cents)+'</span><div class="variant-chips">'+v.rows.filter(r=>r.count).map(r=>'<span>'+chipHTML(r.denom)+' × '+number(r.count)+'</span>').join('')+'</div></div>').join('')+
-      '<table class="result-table distribution-table"><thead><tr><th>Фишка</th><th>На всех</th><th>Остаток</th></tr></thead><tbody>'+
-      rows.map(r=>'<tr><td>'+chipHTML(r.denom)+'</td><td>'+number(r.issued)+'</td><td class="stock-remaining">'+(limits[r.denom]==null?'—':number(limits[r.denom]))+'</td></tr>').join('')+'</tbody></table>';
+      '<div class="table-scroll" role="region" aria-label="Распределение фишек" tabindex="0"><table class="result-table distribution-table"><thead><tr><th>Фишка</th><th>На всех</th><th>Остаток</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr><td>'+chipHTML(r.denom)+'</td><td>'+number(r.issued)+'</td><td class="stock-remaining">'+(limits[r.denom]==null?'—':number(limits[r.denom]))+'</td></tr>').join('')+'</tbody></table></div>';
     return;
   }
   if(b.groups){
     const [a,z]=b.groups;
     const qty=n=>n?number(n):'0';
     $('output').innerHTML='<p class="result-note">Одинаковых стеков не хватает. Раздай по столбцам А и Б. Каждый получит по '+money(cents)+'.</p>'+
-      '<table class="result-table distribution-table split"><thead><tr><th>Фишка</th><th>А<span class="th-unit">'+a.players+' чел.</span></th><th>Б<span class="th-unit">'+z.players+' чел.</span></th><th>На всех</th><th>Остаток</th></tr></thead><tbody>'+
+      '<div class="table-scroll" role="region" aria-label="Распределение фишек" tabindex="0"><table class="result-table distribution-table split"><thead><tr><th>Фишка</th><th>А<span class="th-unit">'+a.players+' чел.</span></th><th>Б<span class="th-unit">'+z.players+' чел.</span></th><th>На всех</th><th>Остаток</th></tr></thead><tbody>'+
       rows.map((r,i)=>'<tr><td>'+chipHTML(r.denom)+'<span class="denom-value">'+money(r.unitCents)+'</span></td><td>'+qty(a.rows[i].count)+'</td><td>'+qty(z.rows[i].count)+'</td><td class="all-quantity">'+number(r.issued)+'</td><td class="stock-remaining">'+(limits[r.denom]??'—')+'</td></tr>').join('')+
-      '</tbody><tfoot><tr><td>Итого</td><td>'+number(a.chips)+'</td><td>'+number(z.chips)+'</td><td>'+number(a.chips*a.players+z.chips*z.players)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
+      '</tbody><tfoot><tr><td>Итого</td><td>'+number(a.chips)+'</td><td>'+number(z.chips)+'</td><td>'+number(a.chips*a.players+z.chips*z.players)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table></div>'+
       '<p class="result-note">В столбцах А и Б указаны фишки на одного игрока каждой группы.</p>'+
       (a.ids&&z.ids?'<p class="result-note">А: '+a.ids.map(id=>titleOf(playing?seats()[id-1]:{displayName:config.names?.[id]||'Игрок '+id})).join(', ')+' · Б: '+z.ids.map(id=>titleOf(playing?seats()[id-1]:{displayName:config.names?.[id]||'Игрок '+id})).join(', ')+'</p>':'')+
       (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'');
@@ -438,11 +440,11 @@ function renderDistributionRows(preserveStack=false){
   const displayRows=group?.rows||rows;
   const max=Math.max(1,...displayRows.map(r=>r.count));
   const totalChips=rows.reduce((sum,r)=>sum+(r.issued??r.count*p),0);
-  $('output').innerHTML='<table class="result-table distribution-table with-stock"><thead><tr><th scope="col">Фишка</th><th scope="col">На игрока<span class="th-unit">шт. / сумма</span></th><th scope="col">На всех<span class="th-unit">шт.</span></th><th scope="col">Остаток<span class="th-unit">шт.</span></th></tr></thead><tbody>'+
+  $('output').innerHTML='<div class="table-scroll" role="region" aria-label="Распределение фишек" tabindex="0"><table class="result-table distribution-table with-stock"><thead><tr><th scope="col">Фишка</th><th scope="col">На игрока<span class="th-unit">шт. / сумма</span></th><th scope="col">На всех<span class="th-unit">шт.</span></th><th scope="col">Остаток<span class="th-unit">шт.</span></th></tr></thead><tbody>'+
     rows.map((row,i)=>'<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td>'+
       '<td>'+countHTML(displayRows[i],max,true)+'</td><td class="all-quantity"><strong class="quantity">'+number(row.issued??row.count*p)+'</strong></td>'+
       '<td class="stock-remaining'+(limits[row.denom]<0?' negative':'')+'">'+(limits[row.denom]==null?'—':number(limits[row.denom]))+'</td></tr>').join('')+
-    '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(totalChips)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table>'+
+    '</tbody><tfoot><tr><td>Итого</td><td><strong class="quantity">'+number(chips)+'</strong><span class="cell-money">'+money(cents)+'</span></td><td class="all-quantity">'+number(totalChips)+'</td><td class="stock-remaining">'+remainingTotal+'</td></tr></tfoot></table></div>'+
     (rows.length===1?'<p class="result-note">Используется один номинал.</p>':'')+
     (entries.length?'<p class="result-note">Остаток учитывает все выдачи.</p>':'')+
     (negative?'<p class="inventory-alert">Запаса недостаточно для уже учтённых выдач. Проверь количество фишек.</p>':'');
@@ -736,9 +738,9 @@ function renderResults(){
    const ranked=rankedResults(r,ledger.entries);
    const due=new Set(r.mode==='bank'?r.transfers.map(t=>t.to):[]);
    const payoutState=p=>p.exit?.paid?'paid':due.has(p.id)?'due':'';
-   $('scores').innerHTML='<table class="final-table"><thead><tr><th scope="col">Игрок</th><th scope="col">Внесено</th><th scope="col">Выплата</th><th scope="col">Результат</th></tr></thead><tbody>'+
+   $('scores').innerHTML='<div class="table-scroll" role="region" aria-label="Итоги по игрокам" tabindex="0"><table class="final-table"><thead><tr><th scope="col">Игрок</th><th scope="col">Внесено</th><th scope="col">Выплата</th><th scope="col">Результат</th></tr></thead><tbody>'+
      ranked.map(p=>'<tr><th scope="row"><button type="button" class="final-person" data-op="profile" data-seat="'+p.id+'">'+titleOf(p)+'</button>'+
-       (p.exit||(r.exhausted&&p.value===0)?'<small>'+(p.exit?.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table>';
+       (p.exit||(r.exhausted&&p.value===0)?'<small>'+(p.exit?.amount?'Вышел':'Вылетел')+'</small>':'')+'</th><td>'+money(p.bought)+'</td><td id="result-payout-'+p.id+'" data-payout-state="'+payoutState(p)+'">'+money(p.value)+'</td><td class="'+(p.net<0?'negative':p.net>0?'positive':'')+'"><strong>'+signed(p.net)+'</strong></td></tr>').join('')+'</tbody></table></div>';
  }else{
    $('scores').innerHTML=r.people.filter(p=>!p.exit).map(p=>{
      const amount=p.value==null?'':String(p.value/100).replace('.',',');
@@ -929,9 +931,9 @@ function renderRebuy(source="amount"){
   const allKnown=b.rows.every(row=>limits[row.denom]!=null);
   const stockColumn=b.rows.some(row=>limits[row.denom]!=null);
   const max=Math.max(...r.rows.map(row=>row.count));
-  output.innerHTML='<table class="result-table rebuy-table'+(stockColumn?' with-stock':'')+'"><thead><tr><th scope="col">Фишка</th><th scope="col">Выдать<span class="th-unit">шт.</span></th><th scope="col">Сумма</th>'+(stockColumn?'<th scope="col">Остаток<span class="th-unit">шт.</span></th>':'')+'</tr></thead><tbody>'+
+  output.innerHTML='<div class="table-scroll" role="region" aria-label="Выдача фишек" tabindex="0"><table class="result-table rebuy-table'+(stockColumn?' with-stock':'')+'"><thead><tr><th scope="col">Фишка</th><th scope="col">Выдать<span class="th-unit">шт.</span></th><th scope="col">Сумма</th>'+(stockColumn?'<th scope="col">Остаток<span class="th-unit">шт.</span></th>':'')+'</tr></thead><tbody>'+
     r.rows.map(row=>'<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td><td>'+countHTML(row,max,false)+'</td><td class="cell-amount">'+money(row.subtotalCents)+'</td>'+(stockColumn?'<td class="stock-remaining">'+(limits[row.denom]==null?'—':number(limits[row.denom]-row.count))+'</td>':'')+'</tr>').join('')+
-    '</tbody><tfoot><tr><td>Итого</td><td>'+number(r.chips)+' шт.</td><td class="cell-amount">'+money(r.total)+'</td>'+(stockColumn?'<td>—</td>':'')+'</tr></tfoot></table>' +
+    '</tbody><tfoot><tr><td>Итого</td><td>'+number(r.chips)+' шт.</td><td class="cell-amount">'+money(r.total)+'</td>'+(stockColumn?'<td>—</td>':'')+'</tr></tfoot></table></div>' +
     (amount<initial&&r.chips>original.chips?'<p class="inventory-alert">При этом курсе и запасе для точной суммы потребуется больше фишек, чем в стартовом стеке.</p>':'')+
     (entries.some(e=>e.exchanged)?'<p class="inventory-alert">После размена остатки расчётные. Проверь фишки перед выдачей.</p>':!allKnown?'<p class="inventory-alert">Не все запасы указаны. Проверь наличие фишек перед выдачей.</p>':'')+
     (mismatch?'<p class="inventory-alert">Для учёта этой докупки сначала верни прежнюю раскладку или очисти учёт предыдущей игры.</p>':'')+
@@ -1581,3 +1583,12 @@ if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)
    picker.onchange=()=>{const file=picker.files[0];picker.value='';analyze(file)};
  }
 })();
+
+// Navigation may grow with system text size. Keep bottom actions and feedback above it.
+if(typeof ResizeObserver==='function'){
+  const nav=$('modes');
+  if(nav)new ResizeObserver(()=>{
+    const height=nav.getBoundingClientRect().height;
+    if(height>0)document.documentElement.style.setProperty('--nav-height',Math.ceil(height)+'px');
+  }).observe(nav);
+}
