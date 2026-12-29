@@ -628,3 +628,9 @@ dialog{max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contai
 #modes button[aria-pressed=true]{color:var(--accent)}
 .playing:not(.settlement-view) .shell{padding-bottom:calc(var(--nav-height,6rem) + 1rem)}
 #feedback{bottom:calc(var(--nav-height,5.25rem) + .5rem)}
+/* Preserve complete column titles on the narrowest result tables. */
+@media(max-width:390px){
+ .final-table th:first-child{width:26%}
+ .final-table th:nth-child(2),.final-table th:nth-child(3){width:23%}
+ .final-table th:nth-child(4){width:28%}
+}
