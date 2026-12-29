@@ -18,11 +18,12 @@
 <header class="masthead">
   <div class="brand"><div class="brand-icon" aria-hidden="true">♠</div><div><h1>Chip Stack</h1><p>Калькулятор фишек</p></div></div>
 </header>
+<div id="storage-warning" role="alert" hidden></div>
 <section id="game" class="panel" hidden>
   <div id="balance" role="status" hidden></div>
   <div class="live-top"><span id="game-stage">Игра идёт</span><time id="elapsed" aria-label="Длительность игры"></time></div>
   <details id="game-info"><summary><span>За столом <strong id="live-players"></strong><span id="all-players"></span></span><span>Банк <strong id="live-bank"></strong></span></summary>
-  <div id="live-rate"></div></details>
+  <div id="live-rate"></div><button type="button" class="quiet" id="backup">Скачать копию игры</button></details>
   <nav id="modes" aria-label="Действия в игре"><button data-view="roster"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 3a4 4 0 1 0 .01 0 M17 4a4 4 0 0 1 0 7.5 M22 21v-2a4 4 0 0 0-3-4"/></svg>Игроки</button>
 <button data-view="deal"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7a9 4 0 1 0 18 0a9 4 0 1 0-18 0 M3 7v10c0 5 18 5 18 0V7 M3 12c0 5 18 5 18 0"/></svg>Раздача</button>
 <button data-view="join" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M19 7v7m-3.5-3.5h7"/></svg>Новый игрок</button>
@@ -87,18 +88,17 @@
     <div class="field"><label for="players">Игроков</label><div class="stepper"><button id="minus" type="button" aria-label="Уменьшить число игроков">−</button><input id="players" type="number" min="1" max="30" step="1" value="5" inputmode="numeric"><button id="plus" type="button" aria-label="Увеличить число игроков">+</button></div></div>
     <div class="field"><label for="buyin">Взнос по умолчанию</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
   </div>
-  <div id="custom-entries">
-    <div class="entry-labels">Игроки и взносы</div>
+  <details id="custom-entries" class="extra-denoms"><summary>Игроки и взносы <span class="inventory-summary" id="personal-summary"></span></summary>
     <div id="entry-fields"></div>
     <button id="entry-clear" class="quiet" type="button" hidden>Вернуть всем стандартный взнос</button>
-  </div>
+  </details>
   <div class="initial-bank"><div class="bank-main"><span>Начальный банк</span><strong id="bank">—</strong></div></div>
   <fieldset class="denoms"><legend>Номиналы фишек</legend>
     <div id="denoms"><div id="main-denoms" class="chips"></div>
     <details id="extra-denoms" class="extra-denoms"><summary><span>Дополнительные номиналы</span><span id="extra-summary" class="inventory-summary"></span></summary><div id="extra-chips" class="chips"></div></details></div>
   </fieldset>
   <details class="inventory" open>
-    <summary><span>Мой набор фишек</span></summary>
+    <summary><span>Мой набор фишек</span><span class="inventory-summary" id="kit-active"></span></summary>
     <div class="kit-tools"><button type="button" class="scan-action" id="kits-open">Загрузить набор</button>
     <button type="button" id="scan-open" class="scan-action"><span class="camera-icon" aria-hidden="true"></span>По фото</button></div>
     <p class="muted small">Прочерк — запас неизвестен, 0 — фишек нет.</p>
@@ -156,7 +156,7 @@
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><span>Расчёт на устройстве · v10.10.3</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><button type="button" class="quiet" id="restore">Загрузить игру</button><input hidden type="file" accept=".json,application/json" id="restore-file"><span>Расчёт на устройстве · v10.11.0</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

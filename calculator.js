@@ -272,7 +272,7 @@
       const row=baseRows.find(row=>row.denom===d);
       const initial=row?.issued??(row?.count??0)*players;
       const added=entries.reduce((sum,e)=>sum+(e.kind==='exit'?-1:1)*(e.rows.find(row=>row.denom===d)?.count??0),0);
-      limits[d]=available-initial-added;
+      limits[d]=Math.min(available,available-initial-added);
     }
     return limits;
   }
@@ -965,6 +965,16 @@
     }
     return {ok:true,nominal,chips,cents};
   }
+  // Exchange confirmation belongs to the recorded operation. Removing it
+  // restores strict denomination checks unless another exchange remains.
+  function needsExchange(base,ledger,id,values,early){
+    const left=gameTotals(base,ledger.entries).issued;
+    if(!early)for(const [seat,stack] of Object.entries(ledger.finals||{})){
+      if(+seat===+id||stack.money!=null)continue;
+      for(const d in left)left[d]-=Number(stack[d]||0);
+    }
+    return Object.keys(left).some(d=>Number(values[d]||0)>left[d]);
+  }
   function stackValue(base,entries,counts){
     return countStack(base,counts,gameTotals(base,entries).issued);
   }
@@ -1340,7 +1350,9 @@
     const issued=gameTotals(base,[]).issued;
     const limits=remainingStock(stock,base.rows,base.p,[]);
     if(!limits)return {ok:false,reason:'stock'};
+    let exchanged=false;
     for(const e of nextEntries){
+      exchanged ||= !!e.exchanged;
       if(e.kind==='join'){
         active.add(++seatCount);
         if(active.size>30)return {ok:false,reason:'players'};
@@ -1356,7 +1368,7 @@
       for(const row of e.rows){
         if(!Object.hasOwn(issued,row.denom))return {ok:false,reason:'stock'};
         issued[row.denom]+=sign*row.count;
-        if(issued[row.denom]<0)return {ok:false,reason:'chips'};
+        if(!exchanged&&issued[row.denom]<0)return {ok:false,reason:'chips'};
         if(Object.hasOwn(limits,row.denom)){
           limits[row.denom]-=sign*row.count;
           if(limits[row.denom]<0)return {ok:false,reason:'stock'};
@@ -1379,6 +1391,7 @@
     // so undoing the cash-out restores the original seats automatically.
     const exhausted=remaining===0&&!unassigned.length&&people.some(p=>p.exit);
     let moneyOnly=people.some(p=>p.exit?.moneyOnly);
+    const exchanged=ledger.entries.some(e=>e.exchanged)||Object.values(ledger.finals||{}).some(s=>s?.exchanged);
     const fractions=[];
     let pending=0,returned=0,paid=0;
     for(const person of people){
@@ -1400,7 +1413,7 @@
           returned+=person.value;
           continue;
         }
-        const stack=stackValue(base,ledger.entries,counts);
+        const stack=exchanged?countStack(base,counts):stackValue(base,ledger.entries,counts);
         if(!stack.ok){pending++;continue}
         person.value=stack.cents;
         if(base.ratio){
@@ -1413,9 +1426,13 @@
       person.net=person.value-person.bought;
       returned+=person.value;
     }
+    // Preserve exact nominal conservation even when two different totals
+    // would round to the same number of tetri.
+    const nominalGap=Object.entries(diff).reduce((sum,[d,n])=>sum+Number(d)*n,0);
+    const balanced=exchanged?(moneyOnly||exhausted||nominalGap===0):Object.values(diff).every(v=>moneyOnly?v>=0:v===0);
     if(fractions.length){
       const target=base.ratio.target;
-      const complete=!pending&&!moneyOnly&&Object.values(diff).every(v=>v===0);
+      const complete=!pending&&!moneyOnly&&balanced;
       const sum=fractions.reduce((n,f)=>n+f.remainder,0);
       const carry=exitCarry(base,ledger.entries);
       const rounded=Number((2n*(BigInt(sum)+carry)+BigInt(target))/(2n*BigInt(target)));
@@ -1427,7 +1444,7 @@
       }
     }
     const gap=totals.bank-returned;
-    const ok=remaining>=0&&!unassigned.length&&!pending&&!gap&&Object.values(diff).every(v=>moneyOnly?v>=0:v===0)&&people.reduce((s,x)=>s+x.net,0)===0;
+    const ok=remaining>=0&&!unassigned.length&&!pending&&!gap&&balanced&&people.reduce((s,x)=>s+x.net,0)===0;
     const transfers=[];
     const mode=paid||ledger.mode!=='net'?'bank':'net';
     if(ok&&mode==='bank'){
@@ -1447,9 +1464,9 @@
     const completed=!!(ok&&(survivor||exhausted));
     const bestNet=ok?Math.max(...people.map(p=>p.net)):null;
     const leaders=ok?people.filter(p=>p.net===bestNet).map(p=>p.id):[];
-    return {people,unassigned,paid,mode,pending,returned,moneyOnly,bank:totals.bank,gap,diff,ok,transfers,
+    return {people,unassigned,paid,mode,pending,returned,moneyOnly,exchanged,nominalGap,bank:totals.bank,gap,diff,ok,transfers,
       completed,exhausted,leaders,winner:completed&&leaders.length===1?leaders[0]:null};
   }
-  const api={fractionalOpening,exitAmount,adaptiveOpening,blindPayment,nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
+  const api={needsExchange,fractionalOpening,exitAmount,adaptiveOpening,blindPayment,nearestStack,manualStackStock,openingStack,cancelOperation,labelSeats,mixedStacks,accounts,settlement,splitStack,blinds,issue,rebuyPresets,gameTotals,stackValue,countStack,BASIC_DENOMINATIONS,EXTRA_DENOMINATIONS,DENOMINATIONS,RATES,parseMoney,parseNominal,nominalFromCents,centsFromNominal,parseStock,stockLimits,solve,autoStack,alternatives,nominalTotal,remainingStock,solveRebuy,solveExactChange};
   if(typeof module!=='undefined')module.exports=api; else root.PokerMath=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -17,7 +17,7 @@ try{
 }catch{}
 function saveLedger(){
  if(playing){writeGame();return}
- try{localStorage.setItem(ledgerKey,JSON.stringify(ledger))}catch{}
+ try{localStorage.setItem(ledgerKey,JSON.stringify(ledger))}catch{storageWarning()}
 }
 
 try{
@@ -28,12 +28,13 @@ try{
     config={target:typeof saved.target==="string"?saved.target:"",targetCents:Number.isSafeInteger(saved.targetCents)&&saved.targetCents>0&&saved.targetCents<=500000?saved.targetCents:null,names:Object.fromEntries(Object.entries(saved.names||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==='string'&&v.length<=30)),players:String(saved.players??defaults.players),buyin:String(saved.buyin??defaults.buyin),denoms:d,stock,overrides:Object.fromEntries(Object.entries(saved.overrides||{}).filter(([k,v])=>/^[1-9]\d?$/.test(k)&&+k<=30&&typeof v==="string"))};
   }
 }catch{}
-const money=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:3}).format(c/100)+'\u00a0₾';
+const currencyFormats=[0,2].map(minimumFractionDigits=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits,maximumFractionDigits:3}));
+const money=c=>currencyFormats[c%100?1:0].format(c/100)+'\u00a0₾';
 const rateMoney=c=>new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:6}).format(c/100)+'\u00a0₾';
 const activeStock=()=>Object.fromEntries(config.denoms.map(d=>[d,config.stock[d]]));
-const number=n=>new Intl.NumberFormat('ru-RU').format(n);
+const number=new Intl.NumberFormat('ru-RU').format;
 function chipHTML(d){return '<span class="chip'+(d>=10000?' chip-five':d>=1000?' chip-four':'')+'" style="--chip-color:'+colors[d]+';--chip-text:'+(d===5?'#1a2824':'#fff')+'">'+d+'</span>'}
-function save(){try{localStorage.setItem(storeKey,JSON.stringify(config))}catch{}}
+function save(){try{localStorage.setItem(storeKey,JSON.stringify(config))}catch{storageWarning()}}
 function formatStackField(input){
  const n=M.parseNominal(input.value);
  if(n!==null)input.value=number(n);
@@ -56,7 +57,7 @@ $('nominal-stack').oninput=e=>{
  if(selectedBuyin&&selectedBuyin!==standard)config.targetCents=selectedBuyin;
  else delete config.targetCents;
  if(!config.target)delete config.targetCents;
- calc(true);
+ calc(true,true);
 };
 $('nominal-stack').addEventListener('blur',()=>{
  if(!playing&&!config.target&&currentBase)renderStackValue(currentBase.bundles?.find(g=>g.cents===selectedBuyin)?.nominal??currentBase.nominal);
@@ -72,7 +73,8 @@ function renderStackValue(nominal,preserve=false){
  if(!preserve)input.value=nominal==null?(playing?'':config.target||''):number(nominal);
  $('stack-auto').hidden=playing||!config.target;
 }
-function setInputs(){if(!playing&&selectedBuyin===null&&config.targetCents)selectedBuyin=config.targetCents;$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock();$('extra-denoms').open=config.denoms.some(d=>M.EXTRA_DENOMINATIONS.includes(d))}
+function panelHasPreference(){try{return localStorage.getItem('chip-stack-panel-extra-denoms')!==null}catch{return false}}
+function setInputs(){if(!playing&&selectedBuyin===null&&config.targetCents)selectedBuyin=config.targetCents;$('players').value=config.players;$('buyin').value=config.buyin;renderChips();renderStock();if(!panelHasPreference())$('extra-denoms').open=config.denoms.some(d=>M.EXTRA_DENOMINATIONS.includes(d))}
 function renderChips(){
   const buttons=denoms=>denoms.map(d=>'<button type="button" class="chip-select" data-denom="'+d+'" aria-label="Номинал '+d+'" aria-pressed="'+config.denoms.includes(d)+'">'+chipHTML(d)+'<span class="checkmark" aria-hidden="true">'+(config.denoms.includes(d)?'✓':'—')+'</span></button>').join('');
   $('main-denoms').innerHTML=buttons(M.BASIC_DENOMINATIONS);
@@ -97,7 +99,7 @@ function syncStock(){
 }
 $('inventory-fields').addEventListener('input',e=>{
   const field=e.target.closest('[data-stock]');if(!field)return;
-  config.stock[Number(field.dataset.stock)]=field.value;syncStock();calc();
+  config.stock[Number(field.dataset.stock)]=field.value;syncStock();calc(false,true);
 });
 $('denoms').addEventListener('click',e=>{
   const btn=e.target.closest('button[data-denom]');if(!btn)return;
@@ -112,7 +114,7 @@ $('denoms').addEventListener('click',e=>{
  const read=()=>JSON.parse(localStorage.getItem(key)||'[]').filter(k=>
    typeof k?.name==='string'&&Array.isArray(k.denoms)&&k.denoms.length&&k.stock&&
    k.denoms.every(d=>M.DENOMINATIONS.includes(d)&&!Number.isNaN(M.parseStock(k.stock[d]))));
- const write=kits=>localStorage.setItem(key,JSON.stringify(kits));
+ const write=kits=>{localStorage.setItem(key,JSON.stringify(kits));displayKit()};
  const unavailable=target=>target.textContent='Не удалось открыть или сохранить наборы. Проверь хранилище браузера.';
  const sameName=(a,b)=>a.toLowerCase()===b.toLowerCase();
  function edit(kit=null){
@@ -178,6 +180,15 @@ $('denoms').addEventListener('click',e=>{
    }catch{unavailable(editorNote)}
  };
 })();
+function displayKit(){
+  const label=$('kit-active');
+  label.textContent='';
+  try{
+    const match=JSON.parse(localStorage.getItem('chip-stack-kits-v1')||'[]').find(k=>
+      k.denoms.length===config.denoms.length&&config.denoms.every(d=>k.denoms.includes(d)&&M.parseStock(k.stock[d])===M.parseStock(config.stock[d])));
+    if(match)label.textContent=match.name;
+  }catch{}
+}
 function status(ok,msg){$('status').textContent=ok?'':msg;$('status').classList.toggle('bad',!ok)}
 function error(title,message,options=[]){
   $('blinds').textContent='';status(false,'Нужна корректировка');
@@ -232,11 +243,41 @@ $('entry-fields').oninput=e=>{
   config.overrides??={};
   if(e.target.value.trim())config.overrides[id]=e.target.value;
   else delete config.overrides[id];
-  calc();
+  calc(false,true);
 };
 $('entry-clear').onclick=()=>{delete config.overrides;calc()};
-function calc(preserveStack=false){
+const solutions=new Map();
+let task=0,delay,worker;
+function cacheResult(key,result){
+  if(solutions.size>=12)solutions.delete(solutions.keys().next().value);
+  solutions.set(key,result);
+}
+function queueOpening(key,job,preserveStack,token){
+  currentBase=null;
+  $('start').disabled=true;
+  $('blinds').textContent='';
+  $('output').textContent='Подбираем фишки…';
+  status(true,'');
+  delay=setTimeout(()=>{
+    const done=result=>{
+      if(task!==token||playing)return;
+      if(result)cacheResult(key,result);
+      calc(preserveStack&&document.activeElement===$('nominal-stack'));
+    };
+    try{
+      const script=Array.from(document.scripts).find(el=>el.textContent.includes('const BASIC_DENOMINATIONS ='));
+      const url=URL.createObjectURL(new Blob([script.textContent,'\nself.onmessage=({data})=>self.postMessage(self.PokerMath[data.method](...data.args));'],{type:'text/javascript'}));
+      try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+      worker.onmessage=e=>done(e.data);
+      worker.onerror=e=>{e.preventDefault();done()};
+      worker.postMessage(job);
+    }catch{done()}
+  },180);
+}
+function calc(preserveStack=false,delayed=false){
   if(playing)return;
+  task++;clearTimeout(delay);worker?.terminate();worker=null;
+  displayKit();
   actions=[];$('bundle-list').hidden=true;
   const p=Number(config.players), cents=M.parseMoney(config.buyin);
   const playerValid=Number.isInteger(p)&&p>=1&&p<=30;
@@ -248,9 +289,12 @@ function calc(preserveStack=false){
   $('minus').disabled=!playerValid||p<=1;$('plus').disabled=!playerValid||p>=30;
   if(!playerValid)return error('Проверь число игроков','Введи целое число от 1 до 30.');
   if(!cents)return error('Проверь взнос','Введи сумму от 0,01 до 5 000 лари, не более двух десятичных знаков.');
+  $('personal-summary').textContent=amounts.some(v=>v!==cents)?'Разные взносы':'';
+  if(bad>=0)$('custom-entries').open=true;
   if(bad>=0)return error('Игрок '+(bad+1)+' · проверь взнос','Введи от 0,01 до 5 000 ₾ или очисти поле для стандартного взноса.');
   if(!config.denoms.length)return error('Выбери номиналы','Выбери хотя бы один номинал фишек.');
   const limits=M.stockLimits(activeStock(),p);
+  if(!limits)document.querySelector('.inventory').open=true;
   if(!limits)return error('Проверь запасы','Укажи целое число от 0 до 99 999 или оставь поле пустым.');
   const specified=config.denoms.some(d=>limits[d]!=null);
   const target=M.parseNominal(config.target||'');
@@ -276,16 +320,25 @@ function calc(preserveStack=false){
     if(capacity?.insufficient)return error('Не хватает фишек',stockDetail+maxDetail+'Увеличь запас фишек или уменьши стек.',suggestion());
   }
   const fractional=fixed!==null&&config.denoms.some(d=>anchor*d%target!==0);
+  const job={method:fractional?'fractionalOpening':'adaptiveOpening',
+    args:[config.denoms,amounts,cents,activeStock(),...(fractional?[anchor,target]:[fixed])]};
+  const key=JSON.stringify(job);
+  let r=solutions.get(key);
+  if(!r){
+    if(delayed)return queueOpening(key,job,preserveStack,task);
+    r=fractional?M.fractionalOpening(config.denoms,amounts,cents,activeStock(),anchor,target):M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed);
+    cacheResult(key,r);
+  }
   const individual=amounts.some(x=>x!==cents);
   if(individual){
-    const r=fractional?M.fractionalOpening(config.denoms,amounts,cents,activeStock(),anchor,target):M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed);
+
     if(!r.ok&&fixed!==null)return impossible(r);
     if(!r.ok)return error('Нет общей раскладки','Не удалось подобрать единый курс и точные стеки. Проверь взносы, номиналы и запас фишек.');
     status(true,'✓ Суммы точные');
     currentBase={...r,p,cents,buyins:amounts,nominal:r.bundles[0].nominal,key:JSON.stringify([p,cents,r.rate,amounts,r.rows])};
     renderDistribution(preserveStack);renderRebuy();return;
   }
-  const r=fractional?M.fractionalOpening(config.denoms,amounts,cents,activeStock(),anchor,target):M.adaptiveOpening(config.denoms,amounts,cents,activeStock(),fixed);
+
   if(!r.ok&&fixed!==null)return impossible(r);
   if(!r.ok){
     const suggestions=[];
@@ -318,6 +371,32 @@ function blindLabel(hint,playing,group){
   return hint?(playing?'Стартовые блайнды ':'Рекомендуемые блайнды ')+number(hint.small)+' / '+number(hint.big)+' · '+Number(hint.depth.toFixed(1)).toLocaleString('ru-RU')+' BB'+(group?' · по меньшему стеку':''):'';
 }
 function renderDistribution(preserveStack=false){
+  if(!currentBase)return;
+  renderDistributionRows(preserveStack);
+  const output=$('output'),table=output.querySelector('table');
+  if(!table)return;
+  if(currentBase.rows.every(r=>M.parseStock(config.stock[r.denom])===null)){
+    for(const tr of table.rows)tr.lastElementChild.remove();
+    table.classList.remove('with-stock');
+    table.classList.add('no-stock');
+    output.querySelectorAll('.result-note').forEach(n=>{if(n.textContent.startsWith('Остаток'))n.remove()});
+  }
+  const unused=Array.from(table.tBodies[0].rows).filter((tr,i)=>{
+    const r=currentBase.rows[i];return (r.issued??r.count)===0&&!tr.querySelector('.negative');
+  });
+  if(unused.length){
+    const button=document.createElement('button');
+    button.type='button';button.className='quiet';
+    function toggle(open){
+      unused.forEach(tr=>tr.hidden=!open);
+      button.setAttribute('aria-expanded',String(open));
+      button.textContent=open?'Скрыть неиспользованные':'Не использованы · '+unused.length+' ▾';
+    }
+    toggle(false);button.onclick=()=>toggle(unused[0].hidden);table.after(button);
+  }
+  if(ledgerEntries().some(e=>e.exchanged))output.insertAdjacentHTML('afterbegin','<p class="inventory-alert">После размена остатки по номиналам приблизительные.</p>');
+}
+function renderDistributionRows(preserveStack=false){
   const b=currentBase;if(!b)return;
   const {p,rows}=b;
   const group=b.bundles?.find(g=>g.cents===selectedBuyin)||b.bundles?.[0];
@@ -512,11 +591,21 @@ function cashPreview(){
  }
  const values={};
  for(const field of $('cash-fields').querySelectorAll('input'))values[field.dataset.return]=field.value.trim();
- const result=M.stackValue(currentBase,ledger.entries,values);
+ const result=M.countStack(currentBase,values);
+ const exchange=result.ok&&M.needsExchange(currentBase,ledger,cashId,values,early);
+ if(exchange)values.exchanged=true;
  const preview=result.ok&&currentBase.ratio&&!early?M.settlement(currentBase,{...ledger,finals:{...ledger.finals,[cashId]:values}}):null;
  const amount=preview?preview.people[cashId-1].value:result.ok&&currentBase.ratio?M.exitAmount(currentBase,ledger.entries,result):result.cents;
  const over=preview?preview.gap<0:amount>max;
- $('cash-sum').textContent=result.ok?'Стоимость стека '+money(result.cents)+(early&&amount!==result.cents?' · Выплата '+money(amount):''):'Номинал '+result.denom+' · допустимо от 0 до '+result.max+' шт.';
+ if(result.ok&&early&&currentBase.ratio&&!ledger.entries.some(e=>e.moneyOnly)){
+   const issued=M.gameTotals(currentBase,ledger.entries).issued;
+   const left=Object.entries(issued).reduce((v,[d,n])=>v+Number(d)*n,0);
+   if(result.nominal>left){
+     $('cash-sum').textContent='В игре осталось '+number(left)+' ед.';
+     markCashError('Стек превышает оставшийся номинал.');$('cash-save').disabled=true;return null;
+   }
+ }
+ $('cash-sum').textContent=result.ok?'Стоимость стека '+money(result.cents)+(early&&amount!==result.cents?' · Выплата '+money(amount):''):'Введи целое неотрицательное количество фишек.';
  markCashError(!result.ok?$('cash-sum').textContent:over?'Превышение на '+money(preview?-preview.gap:amount-max)+'. Доступно '+money(max):'');
  $('cash-save').disabled=!result.ok||!result.chips||over;
  return result.ok&&!over?{values,amount}:null;
@@ -527,6 +616,7 @@ $('copy-stack').onclick=()=>fillCash(counts);
 function recordCash(zero,id=cashId,exit=early){
  const data=zero?{values:{},amount:0}:cashPreview();
  if(!data||(!zero&&!data.amount&&!currentBase.ratio))return;
+ if(data.values.exchanged&&!ledger.entries.some(e=>e.exchanged)&&(exit||!Object.values(ledger.finals||{}).some(v=>v.exchanged))&&!confirm('Фишек этого номинала больше, чем учтено в раздаче. Был размен? После подтверждения проверим общую стоимость стека.'))return;
  const paid=exit&&data.amount>0&&ledger.mode!=='net';
  changeGame(()=>{
    const p=seats()[id-1];if(!p||p.exit)return;
@@ -536,7 +626,7 @@ function recordCash(zero,id=cashId,exit=early){
      if(active.length===1&&data.amount!==outstanding){alert('Последний игрок должен получить оставшийся банк: '+money(outstanding)+'.');return}
      if(!resetFinals())return;
      const rows=currentBase.rows.map(({denom})=>({denom,count:Number(data.values[denom]||0)})).filter(r=>r.count);
-     ledger.entries.push({kind:'exit',player:id,rows,amount:data.amount,paid,moneyOnly:!!data.moneyOnly});
+     ledger.entries.push({kind:'exit',player:id,rows,amount:data.amount,paid,exchanged:!!data.values.exchanged,moneyOnly:!!data.moneyOnly});
      if(M.settlement(currentBase,ledger).completed)ledger.endedAt=Date.now();
    }else{
      ledger.finals??={};ledger.finals[id]=data.values;
@@ -672,9 +762,9 @@ function updateSummary(r,invalid=false,edited=0){
  const entered=active.length-r.pending;
  const bank=r.bank-r.people.reduce((sum,p)=>sum+(p.exit?.amount||0),0);
  const excess=r.gap<0;
- const badChips=Object.values(r.diff).some(n=>n<0||(!r.pending&&!r.moneyOnly&&n>0));
+ const badChips=r.exchanged?(!r.pending&&!r.moneyOnly&&!r.ok&&!!r.nominalGap):Object.values(r.diff).some(n=>n<0||(!r.pending&&!r.moneyOnly&&n>0));
  const error=invalid||excess||badChips||(!r.pending&&!r.ok&&!r.unassigned.length);
- rest.hidden=finished||error||!(r.pending===1&&last&&r.gap>=0&&!r.unassigned.length&&Object.values(r.diff).every(v=>v>=0));
+ rest.hidden=finished||error||!(r.pending===1&&last&&r.gap>=0&&!r.unassigned.length&&(r.exchanged||Object.values(r.diff).every(v=>v>=0)));
  if(!rest.hidden)rest.textContent='Подтвердить остаток · '+last.displayName+' · '+money(r.gap);
  const target=active.find(p=>p.id===edited&&p.value>0)?.id||active.find(p=>p.value>0)?.id;
  for(const field of $('scores').querySelectorAll('[data-final]')){
@@ -689,7 +779,7 @@ function updateSummary(r,invalid=false,edited=0){
  $('finish-review').hidden=false;
  $('finish-review').disabled=!ready;
  balance.dataset.state=error?'error':ready?'ok':'pending';
- const delta=Object.entries(r.diff).filter(([,v])=>v<0||(!r.pending&&!r.moneyOnly&&v>0)).map(([d,n])=>d+' · '+(n>0?'не хватает ':'лишних ')+Math.abs(n)+' шт.').join(', ');
+ const delta=r.exchanged?'Разница в номинале стеков · '+number(Math.abs(r.nominalGap)):Object.entries(r.diff).filter(([,v])=>v<0||(!r.pending&&!r.moneyOnly&&v>0)).map(([d,n])=>d+' · '+(n>0?'не хватает ':'лишних ')+Math.abs(n)+' шт.').join(', ');
  const status=excess?'Превышение банка на '+money(-r.gap):invalid?'Проверь сумму':ready?'✓ Баланс сходится':r.unassigned.length?'Уточни докупки':!r.pending&&r.gap?'Не хватает '+money(r.gap):badChips?'Проверь фишки':'Расчёт выплат';
  balance.innerHTML='<div class="summary-cols"><div>Банк<b>'+money(bank)+'</b></div><div>Учтено<b>'+money(bank-r.gap)+'</b></div><div>'+(excess?'Превышение':'Осталось')+'<b>'+money(Math.abs(r.gap))+'</b></div></div>'+
  '<div class="summary-status"><b>'+status+'</b><span>Стеки '+entered+' из '+active.length+'</span></div>'+
@@ -740,9 +830,9 @@ $('unassigned').onclick=e=>{
 };
 $('take-rest').onclick=()=>changeGame(()=>{
  const r=M.settlement(currentBase,ledger),last=r.people.find(p=>p.value==null);
- if(r.pending!==1||!last||r.gap<0||r.unassigned.length||Object.values(r.diff).some(v=>v<0))return;
+ if(r.pending!==1||!last||r.gap<0||r.unassigned.length||(!r.exchanged&&Object.values(r.diff).some(v=>v<0)))return;
  ledger.finals??={};
- ledger.finals[last.id]=r.moneyOnly?{money:r.gap}:r.diff;
+ ledger.finals[last.id]=r.moneyOnly||r.exchanged?{money:r.gap}:r.diff;
  writeGame();redraw();
 });
 $('resume').onclick=()=>showView('roster');
@@ -843,7 +933,7 @@ function renderRebuy(source="amount"){
     r.rows.map(row=>'<tr><td><div class="denom-cell">'+chipHTML(row.denom)+'<span class="denom-value">'+money(row.unitCents)+'</span></div></td><td>'+countHTML(row,max,false)+'</td><td class="cell-amount">'+money(row.subtotalCents)+'</td>'+(stockColumn?'<td class="stock-remaining">'+(limits[row.denom]==null?'—':number(limits[row.denom]-row.count))+'</td>':'')+'</tr>').join('')+
     '</tbody><tfoot><tr><td>Итого</td><td>'+number(r.chips)+' шт.</td><td class="cell-amount">'+money(r.total)+'</td>'+(stockColumn?'<td>—</td>':'')+'</tr></tfoot></table>' +
     (amount<initial&&r.chips>original.chips?'<p class="inventory-alert">При этом курсе и запасе для точной суммы потребуется больше фишек, чем в стартовом стеке.</p>':'')+
-    (!allKnown?'<p class="inventory-alert">Не все запасы указаны. Проверь наличие фишек перед выдачей.</p>':'')+
+    (entries.some(e=>e.exchanged)?'<p class="inventory-alert">После размена остатки расчётные. Проверь фишки перед выдачей.</p>':!allKnown?'<p class="inventory-alert">Не все запасы указаны. Проверь наличие фишек перед выдачей.</p>':'')+
     (mismatch?'<p class="inventory-alert">Для учёта этой докупки сначала верни прежнюю раскладку или очисти учёт предыдущей игры.</p>':'')+
     '<button type="button" class="primary-action" id="record-rebuy"'+(mismatch||needPlayer?' disabled':'')+'>'+(buyMode==='join'?'Добавить игрока за '+money(r.total):needPlayer?'Сначала выбери игрока':'Выдать фишки за '+money(r.total))+'</button>';
 }
@@ -939,8 +1029,8 @@ $('players').addEventListener('change',()=>{
   const p=Number(config.players);
   if(Number.isInteger(p)&&p>=1&&p<=30){trimSeats(p);save()}
 });
-$('players').addEventListener('input',()=>{config.players=$('players').value;calc()});
-$('buyin').addEventListener('input',()=>{config.buyin=$('buyin').value;calc()});
+$('players').addEventListener('input',()=>{config.players=$('players').value;calc(false,true)});
+$('buyin').addEventListener('input',()=>{config.buyin=$('buyin').value;calc(false,true)});
 for(const [id,delta] of [['minus',-1],['plus',1]])$(id).addEventListener('click',()=>{config.players=String(Math.min(30,Math.max(1,(Number(config.players)||1)+delta)));$('players').value=config.players;calc()});
 // Keep saved chip inventory even when resetting game settings.
 $('reset').addEventListener('click',()=>{if(!confirm('Сбросить число игроков, имена, взносы, выбранные номиналы и настройки стека? Запас фишек и сохранённые наборы останутся.'))return;config={...defaults,denoms:[...defaults.denoms],stock:config.stock};setInputs();calc()});
@@ -953,9 +1043,48 @@ let snapshot=null,gameId='',revision=0,pending=false;
 function saveTab(){
  try{sessionStorage.setItem(tabKey,JSON.stringify({gameId,view,counts}))}catch{}
 }
+const backupKey=sessionKey+'-previous';
+function storageWarning(message='Не удалось сохранить данные на устройстве. Проверь свободное место и настройки браузера.'){
+ const box=$('storage-warning');box.hidden=false;box.textContent=message;
+}
+function readGame(raw){
+ try{
+   const g=JSON.parse(raw),{config:c,base:b,ledger:l}=g;
+   const integer=n=>Number.isSafeInteger(n)&&n>=0;
+   const validRows=rows=>Array.isArray(rows)&&rows.every(r=>c.denoms.includes(r.denom)&&
+     integer(r.count??r.issued)&&(r.issued==null||integer(r.issued)));
+   if((g.gameId!=null&&typeof g.gameId!=='string')||typeof c.stock!=='object'||
+     !Array.isArray(c.denoms)||!c.denoms.every(d=>M.DENOMINATIONS.includes(d))||!c.stock||
+     !integer(b.p)||b.p<2||b.p>30||!integer(b.cents)||!b.cents||!Number.isFinite(b.rate)||b.rate<=0||
+     !validRows(b.rows)||!b.rows.length||!Array.isArray(l.entries)||!l.entries.every(e=>integer(e.amount)&&validRows(e.rows))||
+     !Object.values(l.names||{}).every(n=>typeof n==='string')||!Object.values(c.names||{}).every(n=>typeof n==='string')||
+     (b.buyins&&(!Array.isArray(b.buyins)||b.buyins.length!==b.p||!b.buyins.every(integer)))||
+     (b.ratio&&(!integer(b.ratio.anchor)||!integer(b.ratio.target)||!b.ratio.target))||
+     (g.revision!=null&&!integer(g.revision)))return null;
+   for(const item of [...(b.groups||[]),...(b.bundles||[]),...(b.bundles||[]).flatMap(x=>x.variants||[])]){
+     if(!validRows(item.rows)||item.rows.length!==b.rows.length||!integer(item.chips)||
+       (item.ids&&!item.ids.every(id=>integer(id)&&id>0&&id<=b.p)))return null;
+   }
+   if(b.blindPlan&&!Number.isFinite(b.blindPlan.depth))return null;
+   if(b.bundles&&(!b.bundles.length||!b.bundles.every(item=>Array.isArray(item.ids))))return null;
+   if(b.groups&&b.groups.length<2)return null;
+   if(Object.values(c.overrides||{}).some(v=>typeof v!=='string'))return null;
+   if(JSON.stringify([b,l.entries,l.finals]).includes('<'))return null;
+   if(!Object.values(l.finals||{}).every(v=>v.money!=null?integer(v.money):M.countStack(b,v).ok))return null;
+   const result=M.settlement(b,l);
+   if(!integer(result.bank)||result.paid>result.bank)return null;
+   return g;
+ }catch{return null}
+}
+function persistGame(next,previous){
+ if(!previous)localStorage.setItem(sessionKey,next);
+ try{localStorage.setItem(backupKey,previous||next)}
+ catch{storageWarning('Не удалось обновить резервную копию. Скачай игру перед закрытием страницы.')}
+ if(previous)localStorage.setItem(sessionKey,next);
+}
 function writeGame(){
  const next=JSON.stringify({gameId,revision:revision+1,config,base:currentBase,ledger});
- localStorage.setItem(sessionKey,next);
+ persistGame(next,revision?snapshot:null);
  snapshot=next;revision++;
 }
 function syncGame(){
@@ -963,7 +1092,8 @@ function syncGame(){
  try{raw=localStorage.getItem(sessionKey)}catch{return}
  if(raw===snapshot)return;
  // A different game, start or end needs a fresh setup. No writes on restoration.
- const saved=raw&&JSON.parse(raw);
+ const saved=readGame(raw);
+ if(raw&&!saved){storageWarning('Повреждено сохранение игры. Скачай текущую копию перед перезагрузкой.');return}
  if(!playing||!saved||(saved.gameId||'legacy')!==gameId){location.reload();return}
  snapshot=raw;revision=saved.revision||0;ledger=saved.ledger;
  closeBuy();
@@ -991,7 +1121,7 @@ async function changeGame(commit){
    else apply();
  }catch(error){
    console.error(error);
-   if(snapshot){
+   if(readGame(snapshot)){
      const previous=JSON.parse(snapshot);
      ledger=previous.ledger;renderDistribution();renderRebuy();
    }
@@ -1162,7 +1292,7 @@ function nextGame(discard){
    }
    const next={...config,names};
    localStorage.setItem(storeKey,JSON.stringify(next));
-   localStorage.removeItem(sessionKey);snapshot=null;gameId='';revision=0;
+   localStorage.removeItem(backupKey);localStorage.removeItem(sessionKey);snapshot=null;gameId='';revision=0;
    try{sessionStorage.removeItem(tabKey)}catch{}
    clearInterval(clock);notify('');document.body.classList.remove('playing','settlement-view');$('game-info').open=false;
    config=next;
@@ -1175,8 +1305,53 @@ function nextGame(discard){
    $('rebuy-amount').value='';notify('');setInputs();calc();window.scrollTo(0,0);
  });
 };
+for(const panel of [$('extra-denoms'),$('custom-entries'),document.querySelector('.inventory')]){
+ const key='chip-stack-panel-'+(panel.id||'inventory');
+ const restorePanel=()=>{
+   try{
+     const state=localStorage.getItem(key);
+     if(state!==null)panel.open=state==='1';
+     else if(panel.id==='custom-entries')panel.open=!!(Object.keys(config.names||{}).length||Object.keys(config.overrides||{}).length);
+   }catch{}
+ };
+ restorePanel();
+ panel.addEventListener('toggle',()=>{try{localStorage.setItem(key,panel.open?'1':'0')}catch{}});
+}
 let saved=null;
-try{snapshot=localStorage.getItem(sessionKey);saved=JSON.parse(snapshot)}catch{}
+try{
+ snapshot=localStorage.getItem(sessionKey);
+ saved=readGame(snapshot);
+ if(!saved){
+   const previous=localStorage.getItem(backupKey),fallback=readGame(previous);
+   if(fallback){
+     localStorage.setItem(sessionKey,previous);
+     snapshot=previous;saved=fallback;
+     storageWarning('Игра восстановлена из резервной копии. Проверь последнее действие в истории.');
+   }else if(snapshot)storageWarning('Сохранение повреждено. Загрузи копию игры до начала новой партии.');
+ }
+}catch{storageWarning()}
+$('backup').onclick=()=>{
+ if(!playing||!snapshot)return;
+ const url=URL.createObjectURL(new Blob([snapshot],{type:'application/json'}));
+ const link=document.createElement('a');link.href=url;link.download='chip-stack-'+Date.now()+'.json';
+ link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+$('restore').onclick=()=>{if(!playing)$('restore-file').click()};
+$('restore-file').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file||playing)return;
+ try{
+   if(file.size>10000000)throw Error();
+   const data=readGame(await file.text());
+   if(!data)throw Error();
+   if(playing||!confirm('Восстановить игру? Игроков в начале — '+data.base.p+', банк с докупками — '+money(M.gameTotals(data.base,data.ledger.entries).bank)+'.'))return;
+   await changeGame(()=>{
+     if(playing||readGame(localStorage.getItem(sessionKey)))return;
+     data.gameId=(data.gameId?.split('-')[0]||Date.now().toString(36))+'-'+Date.now();delete data.view;delete data.counts;
+     persistGame(JSON.stringify(data),null);location.reload();
+   });
+ }catch{alert('Не удалось открыть копию. Выбери файл игры Chip Stack в формате JSON до 10 МБ.')}
+};
 if(saved?.base?.rows?.length&&saved.config&&Array.isArray(saved.ledger?.entries)){
  config=saved.config;delete config.reserve;delete config.rate;delete config.allowEqual;delete config.blinds;
  currentBase=saved.base;ledger=saved.ledger;

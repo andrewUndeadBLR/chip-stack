@@ -473,3 +473,12 @@ html:has(.sheet[open]){overflow:hidden}
 #share-results svg{width:17px;height:17px;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #share-status{margin-top:8px;text-align:center}
 #share-text{font:inherit;min-height:160px;max-height:48dvh;resize:vertical;white-space:pre-wrap}
+#custom-entries summary{min-height:44px}
+#kit-active{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#output .distribution-table :is(td,th){padding-block:6px}
+#output .distribution-table.no-stock th{width:auto}
+#output .distribution-table.no-stock:not(.split) th:nth-child(2){width:39%}
+#output .quiet,#backup,#restore{min-height:44px}
+.playing #restore{display:none}
+#storage-warning{color:#ffcaab;padding:12px;background:#412e25;border-radius:12px}
+footer{flex-wrap:wrap}
