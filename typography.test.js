@@ -43,3 +43,15 @@ test('Font sizes are relative, and viewport settings permit zoom',()=>{
  const template=fs.readFileSync('template.html','utf8');
  assert.doesNotMatch(template,/user-scalable\s*=\s*no|maximum-scale\s*=/);
 });
+test('Primary field labels share one font scale, weight, line-height and color',()=>{
+ const rule=css.match(/label,legend,\.field-label,\.inventory>summary,\.extra-denoms>summary,#kits label,\s*\.initial-bank \.bank-main span,\.editable-stack>label,\.nominal-line>span\s*\{([^}]+)\}/);
+ assert.ok(rule);
+ for(const token of ['font-size:var(--type-body)','font-weight:var(--weight-label)','line-height:1.4','color:var(--text)'])assert.ok(rule[1].includes(token),token);
+});
+test('Custom disclosure chevrons have a fixed geometric box and centered alignment',()=>{
+ assert.doesNotMatch(css,/content:'⌄'/);
+ assert.match(css,/\.inventory>summary::after,\.extra-denoms>summary::after,#game-info>summary::after\{[^}]*width:\.75rem;height:\.75rem;flex:0 0 \.75rem;\s*align-self:center[^}]*clip-path:polygon/);
+ assert.match(css,/#game-info>summary::after\{[^}]*top:50%;transform:translateY\(-50%\)/);
+ assert.match(css,/\.inventory\[open\]>summary::after,\.extra-denoms\[open\]>summary::after\{transform:rotate\(180deg\)\}/);
+ assert.match(fs.readFileSync('template.html','utf8'),/<summary><span>Игроки и взносы<\/span><span/);
+});

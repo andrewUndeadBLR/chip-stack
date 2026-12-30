@@ -34,7 +34,7 @@ footer{display:flex;justify-content:space-between;gap:8px;color:var(--muted);fon
 dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:24px}dialog::backdrop{background:#0009}dialog p{margin:12px 0;font-size:0.875rem;color:var(--muted)}
 @media(max-width:430px){.shell{padding-left:12px;padding-right:12px}.panel{padding:16px}.chips{grid-template-columns:repeat(4,1fr);gap:8px}.chip{width:44px;height:44px}.chip-select{padding:8px 0 4px}.denom-cell{flex-direction:column;gap:4px;align-items:flex-start}.result-table th:first-child{width:20%}.result-table th:nth-child(2){width:31%}}
 @media(min-width:540px){.panel{padding:24px}.chip{width:50px;height:50px;font-size:0.9375rem}.result-table .chip{width:40px;height:40px}}
-.inventory{margin:0 0 21px;padding:15px;border:1px solid var(--line);border-radius:15px;background:#102a24}.inventory>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:0.9375rem;list-style:none}.inventory>summary::-webkit-details-marker{display:none}.inventory>summary::after{content:'⌄';font-size:1.125rem;color:var(--accent);line-height:1}.inventory[open]>summary::after{transform:rotate(180deg)}.inventory-summary{color:var(--muted);font-size:0.6875rem;font-weight:600;margin-left:auto;text-align:right}.inventory[open]>p{margin:10px 0 12px}.inventory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stock-field{display:flex;align-items:center;gap:7px;min-width:0;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.stock-field .chip{width:33px;height:33px;font-size:0.625rem;border-width:3px}.stock-field label{margin:0;flex-shrink:0}.stock-field input{width:100%;min-width:0;text-align:right;font-weight:700;font-size:1rem;padding:9px 2px}.stock-field input::placeholder{color:var(--muted);font-weight:400}.stock-field .stock-unit{font-size:0.6875rem;color:var(--muted)}.stock-field.unselected{opacity:.7}.stock-field.invalid{border-color:var(--err)}.result-table.with-stock th:first-child{width:21%}.result-table.with-stock th:nth-child(2){width:27%}.result-table.with-stock td:not(:first-child){font-size:0.75rem}.result-table.with-stock td strong{font-size:0.875rem}.inventory-alert{color:var(--accent);font-size:0.75rem;margin-top:9px}.result-table td.stock-remaining{color:var(--green)}@media(min-width:540px){.inventory-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.result-table.with-stock th:first-child{width:23%}.result-table.with-stock th:nth-child(2){width:25%}}@media(max-width:370px){.result-table.with-stock td:not(:first-child){font-size:0.6875rem}.result-table.with-stock th{font-size:0.625rem}.result-table.with-stock td strong{font-size:0.75rem}.result-table.with-stock td:nth-child(2){padding-left:4px;padding-right:4px}}
+.inventory{margin:0 0 21px;padding:15px;border:1px solid var(--line);border-radius:15px;background:#102a24}.inventory>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:0.9375rem;list-style:none}.inventory>summary::-webkit-details-marker{display:none}.inventory-summary{color:var(--muted);font-size:0.6875rem;font-weight:600;margin-left:auto;text-align:right}.inventory[open]>p{margin:10px 0 12px}.inventory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stock-field{display:flex;align-items:center;gap:7px;min-width:0;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.stock-field .chip{width:33px;height:33px;font-size:0.625rem;border-width:3px}.stock-field label{margin:0;flex-shrink:0}.stock-field input{width:100%;min-width:0;text-align:right;font-weight:700;font-size:1rem;padding:9px 2px}.stock-field input::placeholder{color:var(--muted);font-weight:400}.stock-field .stock-unit{font-size:0.6875rem;color:var(--muted)}.stock-field.unselected{opacity:.7}.stock-field.invalid{border-color:var(--err)}.result-table.with-stock th:first-child{width:21%}.result-table.with-stock th:nth-child(2){width:27%}.result-table.with-stock td:not(:first-child){font-size:0.75rem}.result-table.with-stock td strong{font-size:0.875rem}.inventory-alert{color:var(--accent);font-size:0.75rem;margin-top:9px}.result-table td.stock-remaining{color:var(--green)}@media(min-width:540px){.inventory-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.result-table.with-stock th:first-child{width:23%}.result-table.with-stock th:nth-child(2){width:25%}}@media(max-width:370px){.result-table.with-stock td:not(:first-child){font-size:0.6875rem}.result-table.with-stock th{font-size:0.625rem}.result-table.with-stock td strong{font-size:0.75rem}.result-table.with-stock td:nth-child(2){padding-left:4px;padding-right:4px}}
 .rebuy .section-head{margin-bottom:8px}.rebuy-input{margin-top:16px}.rebuy-input input::placeholder{color:var(--muted);font-size:1rem;font-weight:400}.rebuy-presets{display:flex;gap:8px;margin:9px 0 15px;flex-wrap:wrap}.rebuy-presets button{border:1px solid var(--line);padding:7px 12px;background:var(--surface);border-radius:9px;font-size:0.8125rem;color:var(--accent)}.rebuy-table th:first-child{width:25%}.rebuy-table th:nth-child(2){width:25%}.rebuy-table td:nth-child(2){font-weight:700}.rebuy-note{font-size:0.75rem;color:var(--muted);margin:10px 0 0}.rebuy-ledger{border-top:1px solid var(--line);margin-top:18px;padding-top:15px}.rebuy-ledger h3{font-size:0.9375rem;margin:0 0 9px}.ledger-item{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);gap:8px;font-size:0.8125rem}.ledger-item span{color:var(--muted)}.ledger-actions{display:flex;gap:8px;margin-top:10px}.ledger-actions button{flex:1;font-size:0.75rem;background:none;border:1px solid var(--line);color:var(--accent);padding:10px 8px;border-radius:10px}.game-bank{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:0.875rem}.game-bank strong{font-size:1.1875rem;color:var(--green)}button:disabled{opacity:.45;cursor:not-allowed}
 
 .initial-bank,.nominal-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-variant-numeric:tabular-nums}
@@ -150,17 +150,16 @@ dialog{max-width:min(390px,calc(100vw - 36px));background:var(--panel);color:var
 @media(max-width:360px){#finish{padding:18px}}
 #counter .nominal-line strong{white-space:nowrap;font-size:clamp(1.0625rem,5vw,1.375rem)}
 
-.extra-denoms{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.extra-denoms summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:0.875rem;list-style:none;min-height:28px}
+.extra-denoms{margin-top:12px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.extra-denoms>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none;min-height:3.125rem;padding-block:8px}
+.extra-denoms[open]{padding-bottom:10px}
 .extra-denoms summary::-webkit-details-marker{display:none}
-.extra-denoms summary::after{content:'⌄';font-size:1.125rem;color:var(--accent);line-height:1;margin-left:auto}
-.extra-denoms[open] summary::after{transform:rotate(180deg)}
 #extra-chips{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:8px;gap:4px}
 .chip.chip-four{font-size:0.625rem;letter-spacing:-.4px}
 .chip.chip-five{font-size:0.5625rem;letter-spacing:-.6px}
 .stock-field .chip.chip-four,.result-table .chip.chip-four,.count-row .chip.chip-four{font-size:0.5rem}
 .stock-field .chip.chip-five,.result-table .chip.chip-five,.count-row .chip.chip-five{font-size:0.4375rem}
-@media(max-width:370px){#extra-chips{grid-template-columns:repeat(4,minmax(0,1fr))}.extra-denoms summary{font-size:0.8125rem}.stock-field .chip.chip-five{font-size:0.375rem}}
+@media(max-width:370px){#extra-chips{grid-template-columns:repeat(4,minmax(0,1fr))}.stock-field .chip.chip-five{font-size:0.375rem}}
 .scan-action{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;width:100%;margin:14px 0 10px;border:1px solid var(--accent);border-radius:12px;background:transparent;color:var(--accent);font-size:0.9375rem;font-weight:600}
 .scan-action:hover{background:#e5c78110}
 .camera-icon{display:grid;place-items:center;position:relative;width:20px;height:15px;border:1.6px solid;border-radius:4px}
@@ -271,10 +270,8 @@ html:has(.playing){scroll-padding:145px 0 100px}
 #end:active{background:#543730}
 #finish{max-height:90dvh;overflow:auto}
 @media(max-width:360px){#end{padding-inline:6px;font-size:0.8125rem}.live-top{gap:5px;font-size:0.8125rem}}
-#game-info summary{min-height:46px;list-style:none;cursor:pointer;flex-wrap:wrap;line-height:1.3;font-size:0.875rem;color:var(--muted);padding:6px 18px 6px 0;position:relative}
+#game-info summary{min-height:46px;list-style:none;cursor:pointer;flex-wrap:wrap;line-height:1.3;font-size:0.875rem;color:var(--muted);padding:6px 1.25rem 6px 0;position:relative}
 #game-info summary::-webkit-details-marker{display:none}
-#game-info summary:after{content:'';position:absolute;right:2px;top:38%;width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
-#game-info[open] summary:after{transform:rotate(225deg)}
 #game-info summary>span+span{margin-left:auto}
 #game-info strong{color:var(--text);font-size:1.125rem}
 #game-info #live-bank{color:var(--accent);white-space:nowrap;font-size:clamp(1.3125rem,5.5vw,1.5rem);font-variant-numeric:tabular-nums}
@@ -487,7 +484,6 @@ html:has(.sheet[open]){overflow:hidden}
 #share-results svg{width:17px;height:17px;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #share-status{margin-top:8px;text-align:center}
 #share-text{font:inherit;min-height:160px;max-height:48dvh;resize:vertical;white-space:pre-wrap}
-#custom-entries summary{min-height:44px}
 #kit-active{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #output .distribution-table :is(td,th){padding-block:6px}
 #output .distribution-table.no-stock th{width:auto}
@@ -510,8 +506,26 @@ body{font-size:var(--type-body);line-height:1.45;overflow-wrap:anywhere}
 h1{font-size:var(--type-title);font-weight:700;line-height:1.2;letter-spacing:-.025em}
 h2,.seat-dialog h2{font-size:var(--type-heading);font-weight:700;line-height:1.3}
 h3{font-size:var(--type-name);font-weight:700;line-height:1.35}
-label,legend,.field-label,.inventory>summary,.extra-denoms summary,#kits label{font-size:var(--type-secondary);font-weight:600;line-height:1.4}
-.inventory>summary,.extra-denoms summary{font-size:var(--type-body)}
+/* All primary form labels use the same typography; numeric totals retain their emphasis. */
+label,legend,.field-label,.inventory>summary,.extra-denoms>summary,#kits label,
+.initial-bank .bank-main span,.editable-stack>label,.nominal-line>span{
+ font-size:var(--type-body);font-weight:var(--weight-label);line-height:1.4;color:var(--text)}
+.editable-stack>label{margin:0}
+/* A geometric chevron has a centered, fixed flex box, independent of font metrics. */
+.inventory>summary,.extra-denoms>summary{align-items:center;justify-content:space-between}
+.inventory>summary{min-height:2.75rem}
+.inventory>summary>span:first-child,.extra-denoms>summary>span:first-child{
+ flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.inventory-summary{flex:0 1 auto;min-width:0;max-width:45%;margin-left:auto}
+.inventory-summary:empty{display:none}
+.inventory>summary::after,.extra-denoms>summary::after,#game-info>summary::after{
+ content:"";display:block;box-sizing:border-box;width:.75rem;height:.75rem;flex:0 0 .75rem;
+ align-self:center;margin:0;background:var(--accent);pointer-events:none;
+ clip-path:polygon(0 32%,14% 18%,50% 54%,86% 18%,100% 32%,50% 82%);
+ transform:none}
+.inventory[open]>summary::after,.extra-denoms[open]>summary::after{transform:rotate(180deg)}
+#game-info>summary::after{position:absolute;right:.125rem;top:50%;transform:translateY(-50%)}
+#game-info[open]>summary::after{transform:translateY(-50%) rotate(180deg)}
 .small,.brand p,.result-note,.inventory-alert,.rebuy-note,dialog p,#scanner p,#blinds,
 #cash-note,#game-info #live-rate,.seat-details,.seat-sum span,.op-note,.op-type,.status,
 .result-breakdown span,.champion .prize-label,#roster>h2 span,#roster-total,#final-duration,
@@ -531,11 +545,10 @@ button{font-weight:600}
 input:not([type=file]),select,textarea,.session-field,.seat-dialog .session-field,
 .scan-row select,.scan-row select:first-child,.count-row input,#entry-fields input,
 .settlement-player .inline-stack input::placeholder{font-size:var(--type-body);line-height:1.4}
-.money-input input,.stepper input{font-size:var(--type-name);font-weight:700}
+.money-input input,.stepper input,#entry-fields .money-input input,.stock-field input{font-size:var(--type-name);font-weight:700}
 .money-input span{font-size:var(--type-body)}
 input[inputmode],.initial-bank,.nominal-line,.seat-sum,.op-amount,.summary-cols,.prize,.count-row output{
  font-variant-numeric:tabular-nums}
-.initial-bank .bank-main span{font-size:var(--type-name)}
 .initial-bank strong,.game-bank strong,#game-info #live-bank,#counter .nominal-line strong,
 .nominal-line strong,.stack-controls input{font-size:var(--type-value);font-weight:700;color:var(--accent);line-height:1.25}
 .stack-controls input[aria-invalid=true]{color:var(--err)}
@@ -568,7 +581,6 @@ input[inputmode],.initial-bank,.nominal-line,.seat-sum,.op-amount,.summary-cols,
 .inventory-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr))}
 .stock-field{gap:4px;min-height:3.25rem;padding:5px}
 .stock-field label{flex:none}
-.stock-field input{font-size:var(--type-body);font-weight:700}
 .stock-field .stock-unit{font-size:var(--type-caption);flex:none}
 .table-scroll{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;
  scrollbar-color:var(--line) var(--surface);scrollbar-width:thin;padding-bottom:2px}
@@ -726,7 +738,7 @@ dialog{max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contai
     <div class="field"><label for="players">Игроков</label><div class="stepper"><button id="minus" type="button" aria-label="Уменьшить число игроков">−</button><input id="players" type="number" min="1" max="30" step="1" value="5" inputmode="numeric"><button id="plus" type="button" aria-label="Увеличить число игроков">+</button></div></div>
     <div class="field"><label for="buyin">Взнос по умолчанию</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
   </div>
-  <details id="custom-entries" class="extra-denoms"><summary>Игроки и взносы <span class="inventory-summary" id="personal-summary"></span></summary>
+  <details id="custom-entries" class="extra-denoms"><summary><span>Игроки и взносы</span><span class="inventory-summary" id="personal-summary"></span></summary>
     <div id="entry-fields"></div>
     <button id="entry-clear" class="quiet" type="button" hidden>Вернуть всем стандартный взнос</button>
   </details>
@@ -794,7 +806,7 @@ dialog{max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contai
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><button type="button" class="quiet" id="restore">Загрузить игру</button><input hidden type="file" accept=".json,application/json" id="restore-file"><span>Расчёт на устройстве · v10.11.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><button type="button" class="quiet" id="restore">Загрузить игру</button><input hidden type="file" accept=".json,application/json" id="restore-file"><span>Расчёт на устройстве · v10.11.2</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

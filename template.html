@@ -88,7 +88,7 @@
     <div class="field"><label for="players">Игроков</label><div class="stepper"><button id="minus" type="button" aria-label="Уменьшить число игроков">−</button><input id="players" type="number" min="1" max="30" step="1" value="5" inputmode="numeric"><button id="plus" type="button" aria-label="Увеличить число игроков">+</button></div></div>
     <div class="field"><label for="buyin">Взнос по умолчанию</label><div class="money-input"><input id="buyin" type="text" value="20" inputmode="decimal" autocomplete="off"><span>₾</span></div></div>
   </div>
-  <details id="custom-entries" class="extra-denoms"><summary>Игроки и взносы <span class="inventory-summary" id="personal-summary"></span></summary>
+  <details id="custom-entries" class="extra-denoms"><summary><span>Игроки и взносы</span><span class="inventory-summary" id="personal-summary"></span></summary>
     <div id="entry-fields"></div>
     <button id="entry-clear" class="quiet" type="button" hidden>Вернуть всем стандартный взнос</button>
   </details>
@@ -156,7 +156,7 @@
   <button id="confirm-end" class="primary-action" type="button">Завершить без расчёта</button>
   <button id="cancel-end" class="quiet" type="button" autofocus>Отменить</button>
 </dialog>
-<footer><button type="button" class="quiet" id="restore">Загрузить игру</button><input hidden type="file" accept=".json,application/json" id="restore-file"><span>Расчёт на устройстве · v10.11.1</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
+<footer><button type="button" class="quiet" id="restore">Загрузить игру</button><input hidden type="file" accept=".json,application/json" id="restore-file"><span>Расчёт на устройстве · v10.11.2</span><button id="reset" type="button">Сбросить настройки игры</button></footer>
 </main>
 <dialog id="scanner" aria-labelledby="scan-title">
  <div class="section-head"><h2 id="scan-title">Фишки на фото · β</h2><button class="icon-button close-icon" id="scan-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
